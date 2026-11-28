@@ -2025,7 +2025,8 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
     applyTheme(theme === "dark" ? "dark" : "light");
     // 뷰를 띄우면 시뮬레이터가 초기화되면서 슬라이더 값까지 복원된다.
     // 다만 __initSim은 이 스크립트보다 뒤에서 정의되므로 문서 파싱이 끝난 뒤에 전환한다.
-    if(view === "sim" || view === "cmp"){
+    // views에 등록된 탭이면 모두 허용한다 — 탭이 늘어도 공유 링크가 따라간다.
+    if(view && views[view]){
       if(document.readyState === "loading"){
         document.addEventListener("DOMContentLoaded", function(){ show(view); });
       } else {
