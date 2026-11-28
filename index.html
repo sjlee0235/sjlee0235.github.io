@@ -459,6 +459,22 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 #view-sim .tagstrip{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.06em;
   color:var(--ink-dim);display:flex;gap:16px;flex-wrap:wrap;}
 #view-sim .tagstrip b{color:var(--fluid);font-weight:500}
+#view-sim .mast-right{display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+#view-sim .sharebtn{display:inline-flex;align-items:center;gap:6px;
+  font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.06em;
+  color:var(--ink-dim);background:transparent;border:1px solid var(--rule);
+  border-radius:3px;padding:5px 10px;cursor:pointer;
+  transition:color .15s,border-color .15s;}
+#view-sim .sharebtn:hover{color:var(--ink-hi);border-color:var(--fluid)}
+#view-sim .sharebtn:focus-visible{outline:2px solid var(--fluid);outline-offset:2px}
+#view-sim .sharebtn.copied{color:var(--fluid);border-color:var(--fluid)}
+#view-sim .sharebtn.copyfail{color:var(--waste);border-color:var(--waste)}
+#view-sim .sharebtn .share-done,
+#view-sim .sharebtn .share-fail{display:none}
+#view-sim .sharebtn.copied .share-idle,
+#view-sim .sharebtn.copyfail .share-idle{display:none}
+#view-sim .sharebtn.copied .share-done{display:inline}
+#view-sim .sharebtn.copyfail .share-fail{display:inline}
 #view-sim .stage{position:relative;background:var(--plate);
   border:1px solid var(--rule);border-radius:3px;overflow:hidden;}
 #view-sim .stage canvas{display:block;width:100%;height:auto}
@@ -942,11 +958,14 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <h1>Polymer-Assisted TFF · 공정 흐름 시뮬레이터</h1>
 <div class="sub">투명한 껍데기 안에 붉은 유전자가 보이면 진짜 치료제(Full), 비어 있으면 빈 캡시드(Empty)입니다.</div>
 </div>
+<div class="mast-right">
 <div class="tagstrip">
 <span>DWG <b>PID-001</b></span>
 <span>REV <b>MVP</b></span>
 <span>BASIS <b>ΔpI 0.4</b></span>
 <span>SCALE <b>1 입자 = 캡시드 1개</b></span>
+</div>
+<button class="sharebtn" id="btnShare" type="button" aria-label="현재 공정 조건을 담은 링크 복사"><span aria-hidden="true">🔗</span><span class="share-idle"><span class="ko-only">공유</span><span class="en-only">Share</span></span><span class="share-done"><span class="ko-only">복사됨!</span><span class="en-only">Copied!</span></span><span class="share-fail"><span class="ko-only">주소창에 있어요</span><span class="en-only">See address bar</span></span></button>
 </div>
 </div>
 <div class="stage">
@@ -1459,8 +1478,97 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
     applyTheme(cur === "dark" ? "light" : "dark");
   });
 
-  applyLang("ko");
-  applyTheme("light");
+  /* --- 공유 링크: 상태 ↔ URL 쿼리 문자열 ---
+     시뮬레이터 슬라이더 값은 __initSim 쪽에서 등록한 훅으로 주고받는다.
+     (슬라이더 복원은 시뮬레이터 첫 진입 시 __initSim 내부에서 처리) */
+  function numToParam(v){
+    var n = Number(v);
+    return isFinite(n) ? String(n) : "";
+  }
+  function encodeStateToQuery(){
+    var q = new URLSearchParams();
+    var st = (typeof window.__simGetState === "function") ? window.__simGetState() : null;
+    if(st){
+      Object.keys(st).forEach(function(k){
+        var s = numToParam(st[k]);
+        if(s !== "") q.set(k, s);
+      });
+    }
+    q.set("theme", document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+    q.set("lang", curLang);
+    q.set("view", curTab);
+    return q.toString();
+  }
+  function shareUrl(){
+    return location.origin + location.pathname + "?" + encodeStateToQuery();
+  }
+  function decodeQueryToState(){
+    var q;
+    try{ q = new URLSearchParams(location.search); }catch(e){ q = null; }
+    var lang  = q && q.get("lang");
+    var theme = q && q.get("theme");
+    var view  = q && q.get("view");
+    applyLang(lang === "en" ? "en" : "ko");
+    applyTheme(theme === "dark" ? "dark" : "light");
+    // 뷰를 띄우면 시뮬레이터가 초기화되면서 슬라이더 값까지 복원된다.
+    // 다만 __initSim은 이 스크립트보다 뒤에서 정의되므로 문서 파싱이 끝난 뒤에 전환한다.
+    if(view === "sim" || view === "cmp"){
+      if(document.readyState === "loading"){
+        document.addEventListener("DOMContentLoaded", function(){ show(view); });
+      } else {
+        show(view);
+      }
+    }
+  }
+
+  // 구형·비보안 환경(file:// 등)을 위한 예비 복사 경로
+  function legacyCopy(text){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try{ ok = document.execCommand("copy"); }catch(e){ ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyText(text){
+    if(navigator.clipboard && window.isSecureContext){
+      return navigator.clipboard.writeText(text).catch(function(){
+        // 권한 거부 등으로 막히면 예비 경로를 한 번 더 시도
+        if(legacyCopy(text)) return;
+        throw new Error("copy failed");
+      });
+    }
+    return legacyCopy(text) ? Promise.resolve() : Promise.reject(new Error("copy failed"));
+  }
+
+  var shareBtn = document.getElementById("btnShare");
+  var shareTimer = null;
+  if(shareBtn){
+    shareBtn.addEventListener("click", function(){
+      var url = shareUrl();
+      // 주소창도 같이 갱신해 두면 새로고침·수동 복사에도 상태가 유지된다
+      try{ history.replaceState(null, "", url); }catch(e){}
+      function flash(cls, ms){
+        shareBtn.classList.remove("copied", "copyfail");
+        shareBtn.classList.add(cls);
+        if(shareTimer) clearTimeout(shareTimer);
+        shareTimer = setTimeout(function(){ shareBtn.classList.remove(cls); }, ms);
+      }
+      copyText(url).then(function(){
+        flash("copied", 1000);
+      }).catch(function(){
+        // 복사가 막힌 환경에서도 주소창에는 링크가 들어가 있다
+        flash("copyfail", 2500);
+      });
+    });
+  }
+
+  decodeQueryToState();
 
   /* ── 누적 조회수 카운터 (키 불필요·CORS 지원 무료 카운터, 서버 없이 공유 집계) ── */
   (function(){
@@ -2475,6 +2583,34 @@ SPEC.forEach(s=>{
   s.sync=sync; sync();
 });
 function syncAll(){ SPEC.forEach(s=>s.sync()); }
+
+/* ── 공유 링크 연동 ────────────────────────────────────────
+   __simGetState : 지금 슬라이더 값을 바깥 스크립트(공유 버튼)에 넘겨준다
+   아래 즉시실행 : URL 쿼리에 값이 있으면 슬라이더에 되돌려 놓는다.
+   복원 뒤 solve()·resetBatch()는 이 스크립트 끝에서 어차피 한 번 실행되므로
+   여기서 따로 부르지 않는다. */
+window.__simGetState = function(){
+  const out = {};
+  SPEC.forEach(s => { out[s.k] = P[s.k]; });
+  return out;
+};
+(function restoreFromQuery(){
+  let q;
+  try{ q = new URLSearchParams(location.search); }catch(e){ return; }
+  let touched = false;
+  SPEC.forEach(s => {
+    if(!q.has(s.k)) return;
+    let v = parseFloat(q.get(s.k));
+    if(!isFinite(v)) return;
+    v = Math.min(s.max, Math.max(s.min, v));          // 범위 밖 값은 끝으로 잘라냄
+    v = s.min + Math.round((v - s.min) / s.step) * s.step;  // 슬라이더 눈금에 맞춤
+    v = parseFloat(v.toFixed(6));                     // 부동소수 오차 정리
+    v = Math.min(s.max, Math.max(s.min, v));
+    P[s.k] = v;
+    touched = true;
+  });
+  if(touched) syncAll();
+})();
 
 /* 프리셋 */
 const PRESETS={
