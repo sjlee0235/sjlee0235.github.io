@@ -765,6 +765,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 .cfill.gP{background:var(--ink-dim)}
 .cfill.gT{background:var(--aex)}
 .cfill.gX{background:var(--waste)}
+.cfill.gN{background:var(--fluid)}
 .crow.weak .ctrack{outline:1.5px solid var(--aex);outline-offset:1px}
 .crow .cg{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.05em;
   color:var(--ink-dim);text-align:right}
@@ -1744,7 +1745,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 
 <h2 data-en="How these data enter the simulator" data-ko="이 데이터가 시뮬레이터에 들어가는 방식">이 데이터가 시뮬레이터에 들어가는 방식</h2>
 <ul class="deflist">
-<li><span class="dt" data-en="Effect anchor" data-ko="효과 기준점">효과 기준점</span><span class="dd" data-en="The CSF tau reduction under LX1001 sets the upper scale for a simulated therapeutic effect. A predicted effect larger than this is treated as a modelling error until something measured says otherwise." data-ko="LX1001의 CSF 타우 감소폭이 시뮬레이션 치료 효과의 위쪽 눈금을 정합니다. 이보다 큰 효과가 예측되면, 측정된 근거가 나오기 전까지는 모델 오류로 간주합니다.">LX1001의 CSF 타우 감소폭이 시뮬레이션 치료 효과의 위쪽 눈금을 정합니다. 이보다 큰 효과가 예측되면, 측정된 근거가 나오기 전까지는 모델 오류로 간주합니다.</span></li>
+<li><span class="dt" data-en="Reference point" data-ko="기준선">기준선</span><span class="dd" data-rich data-en="The simulator does not predict an effect. It shows the LX1001 lowest-dose cohort — total tau down 4–22 % at 12 months — beside your design, as a &lt;b&gt;distance in dose&lt;/b&gt;. With a magnitude from only three people, and counts rather than magnitudes from the larger cohorts, there is nothing to calibrate a dose–effect curve against." data-ko="시뮬레이터는 효과를 예측하지 않습니다. LX1001 최저 용량군의 실측 — 12개월 총 타우 4–22 % 감소 — 을 지금 설계 옆에 &lt;b&gt;용량의 거리&lt;/b&gt;로 놓습니다. 크기가 3명에게서만 나왔고 더 큰 코호트는 크기 대신 사람 수만 보고해, 용량–효과 곡선을 맞출 대상이 없습니다.">시뮬레이터는 효과를 예측하지 않습니다. LX1001 최저 용량군의 실측 — 12개월 총 타우 4–22 % 감소 — 을 지금 설계 옆에 <b>용량의 거리</b>로 놓습니다. 크기가 3명에게서만 나왔고 더 큰 코호트는 크기 대신 사람 수만 보고해, 용량–효과 곡선을 맞출 대상이 없습니다.</span></li>
 <li><span class="dt" data-en="Delivery gate" data-ko="전달 관문">전달 관문</span><span class="dd" data-en="CERE-110 enters as a hard rule: effect is multiplied by the fraction of vector that actually arrives. A gene that does not reach its cells produces no effect at all, however strong the biology." data-ko="CERE-110은 규칙으로 들어갑니다. 효과에는 실제로 도달한 벡터의 비율이 곱해집니다. 세포에 닿지 못한 유전자는 생물학이 아무리 강해도 효과가 0입니다.">CERE-110은 규칙으로 들어갑니다. 효과에는 실제로 도달한 벡터의 비율이 곱해집니다. 세포에 닿지 못한 유전자는 생물학이 아무리 강해도 효과가 0입니다.</span></li>
 <li><span class="dt" data-en="Output form" data-ko="출력 형태">출력 형태</span><span class="dd" data-en="With only two human anchors behind the whole delivery axis, the simulator returns a band rather than a number, and labels which anchor each edge of the band came from." data-ko="전달 축 전체를 받치는 사람 기준점이 둘뿐이므로, 시뮬레이터는 숫자 하나가 아니라 띠를 돌려주고 띠의 각 경계가 어느 기준점에서 나왔는지 표시합니다.">전달 축 전체를 받치는 사람 기준점이 둘뿐이므로, 시뮬레이터는 숫자 하나가 아니라 띠를 돌려주고 띠의 각 경계가 어느 기준점에서 나왔는지 표시합니다.</span></li>
 <li><span class="dt" data-en="Safety window" data-ko="안전창">안전창</span><span class="dd" data-en="Dose is bounded above by the hepatotoxicity and DRG thresholds listed under Capsids, so the problem solved is the best effect inside the window, not the best effect." data-ko="용량은 캡시드 탭의 간독성·DRG 역치로 위가 막힙니다. 그래서 푸는 문제는 최고의 효과가 아니라 안전창 안에서의 최고 효과입니다.">용량은 캡시드 탭의 간독성·DRG 역치로 위가 막힙니다. 그래서 푸는 문제는 최고의 효과가 아니라 안전창 안에서의 최고 효과입니다.</span></li>
@@ -1785,7 +1786,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <div class="wrap">
 <h1 data-en="Brain delivery simulator — delivery axis" data-ko="뇌 전달 시뮬레이터 — 전달 축">뇌 전달 시뮬레이터 — 전달 축</h1>
 <p class="lede" data-en="Pick a capsid, a route and a dose, and this estimates how much vector would reach the brain of an adult, what fraction of neurons that might transduce, whether the dose stays inside the safety window, and what it would cost to make. Every output is a band, never a single number." data-ko="캡시드와 투여 경로와 용량을 고르면, 성인의 뇌에 벡터가 얼마나 닿을지, 그것이 뉴런의 몇 퍼센트를 형질도입할지, 그 용량이 안전창 안에 있는지, 그리고 만드는 데 얼마가 들지를 추정합니다. 모든 출력은 단일 숫자가 아니라 띠입니다.">캡시드와 투여 경로와 용량을 고르면, 성인의 뇌에 벡터가 얼마나 닿을지, 그것이 뉴런의 몇 퍼센트를 형질도입할지, 그 용량이 안전창 안에 있는지, 그리고 만드는 데 얼마가 들지를 추정합니다. 모든 출력은 단일 숫자가 아니라 띠입니다.</p>
-<div class="keynote" data-rich data-en="&lt;b&gt;Delivery axis only.&lt;/b&gt; This computes gates G1–G5 — dose, neutralising antibodies, barrier crossing, brain distribution and transduction — plus the safety window and the manufacturing cost. The therapeutic-effect axis (G6–G7) is deliberately absent: the direction of the LX1001 biomarker change is known but its magnitude is not, and a number invented to fill that gap would be worse than no number. &lt;b&gt;No gene is selected here&lt;/b&gt; because, on the evidence available, delivery does not depend on which gene is carried." data-ko="&lt;b&gt;전달 축만 계산합니다.&lt;/b&gt; 관문 G1–G5 — 용량, 중화항체, 장벽 통과, 뇌 분포, 형질도입 — 과 안전창, 제조 원가까지입니다. 치료 효과 축(G6–G7)은 일부러 비워 두었습니다. LX1001 바이오마커 변화의 방향은 알지만 크기를 모르고, 그 자리를 지어낸 숫자로 메우는 것은 숫자가 없는 것보다 나쁩니다. &lt;b&gt;유전자를 고르지 않는 이유&lt;/b&gt;는 확보된 근거 안에서 전달 효율이 어떤 유전자를 싣는지에 좌우되지 않기 때문입니다."><b>전달 축만 계산합니다.</b> 관문 G1–G5 — 용량, 중화항체, 장벽 통과, 뇌 분포, 형질도입 — 과 안전창, 제조 원가까지입니다. 치료 효과 축(G6–G7)은 일부러 비워 두었습니다. LX1001 바이오마커 변화의 방향은 알지만 크기를 모르고, 그 자리를 지어낸 숫자로 메우는 것은 숫자가 없는 것보다 나쁩니다. <b>유전자를 고르지 않는 이유</b>는 확보된 근거 안에서 전달 효율이 어떤 유전자를 싣는지에 좌우되지 않기 때문입니다.</div>
+<div class="keynote" data-rich data-en="&lt;b&gt;Delivery axis only.&lt;/b&gt; This computes gates G1–G5 — dose, neutralising antibodies, barrier crossing, brain distribution and transduction — plus the safety window and the manufacturing cost. &lt;b&gt;It does not predict a therapeutic effect.&lt;/b&gt; Only one magnitude has ever been measured in a human, in three people at the lowest dose of one trial, and the larger cohorts report only how many participants improved rather than by how much — far too little to calibrate an effect model. Instead the last section sets your design beside that one measured point, as a distance. &lt;b&gt;No gene is selected here&lt;/b&gt; because, on the evidence available, delivery does not depend on which gene is carried." data-ko="&lt;b&gt;전달 축만 계산합니다.&lt;/b&gt; 관문 G1–G5 — 용량, 중화항체, 장벽 통과, 뇌 분포, 형질도입 — 과 안전창, 제조 원가까지입니다. &lt;b&gt;치료 효과를 예측하지는 않습니다.&lt;/b&gt; 사람에서 크기가 측정된 적은 한 시험의 최저 용량군 3명뿐이고, 더 큰 코호트는 몇 명에서 좋아졌는지만 보고해 효과 모델의 눈금을 세울 수 없습니다. 대신 마지막 절에서 그 측정된 한 지점 옆에 지금 설계를 거리로 놓습니다. &lt;b&gt;유전자를 고르지 않는 이유&lt;/b&gt;는 확보된 근거 안에서 전달 효율이 어떤 유전자를 싣는지에 좌우되지 않기 때문입니다."><b>전달 축만 계산합니다.</b> 관문 G1–G5 — 용량, 중화항체, 장벽 통과, 뇌 분포, 형질도입 — 과 안전창, 제조 원가까지입니다. <b>치료 효과를 예측하지는 않습니다.</b> 사람에서 크기가 측정된 적은 한 시험의 최저 용량군 3명뿐이고, 더 큰 코호트는 몇 명에서 좋아졌는지만 보고해 효과 모델의 눈금을 세울 수 없습니다. 대신 마지막 절에서 그 측정된 한 지점 옆에 지금 설계를 거리로 놓습니다. <b>유전자를 고르지 않는 이유</b>는 확보된 근거 안에서 전달 효율이 어떤 유전자를 싣는지에 좌우되지 않기 때문입니다.</div>
 <div class="gpkey">
 <span class="gp gp-c" data-en="Clinical · measured in humans" data-ko="임상 · 사람 실측">임상 · 사람 실측</span>
 <span class="gp" data-en="Preclinical · animal" data-ko="비임상 · 동물">비임상 · 동물</span>
@@ -1811,7 +1812,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </div>
 <div class="dfield">
 <label for="d_dose"><span data-en="Total dose" data-ko="총 투여량">총 투여량</span><span class="v" id="d_dosev"></span></label>
-<input id="d_dose" max="16" min="12" step="0.05" type="range" value="14.5"/>
+<input id="d_dose" max="16" min="11" step="0.05" type="range" value="14.5"/>
 <p class="dhint" id="d_doseper"></p>
 </div>
 <div class="dfield">
@@ -1840,6 +1841,11 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <div class="verdict-box" id="d_conf"></div>
 </section>
 </div>
+
+<h2 data-en="The one point confirmed in humans" data-ko="사람에서 확인된 유일한 지점">사람에서 확인된 유일한 지점</h2>
+<p class="sectnote" data-rich data-en="Rather than predict an effect, this places your design next to the only condition in which an AAV therapy has measurably moved an Alzheimer's biomarker in a human being. &lt;b&gt;It is a distance, not a prediction.&lt;/b&gt; Nothing here is calculated from your inputs except the dose ratio." data-ko="효과를 예측하는 대신, AAV 치료제가 사람의 알츠하이머 바이오마커를 실제로 움직인 유일한 조건 옆에 지금 설계를 나란히 놓습니다. &lt;b&gt;예측이 아니라 거리입니다.&lt;/b&gt; 여기서 입력값으로부터 계산되는 것은 용량 비율뿐입니다.">효과를 예측하는 대신, AAV 치료제가 사람의 알츠하이머 바이오마커를 실제로 움직인 유일한 조건 옆에 지금 설계를 나란히 놓습니다. <b>예측이 아니라 거리입니다.</b> 여기서 입력값으로부터 계산되는 것은 용량 비율뿐입니다.</p>
+<div class="dchain" id="d_ref"></div>
+<div class="verdict-box" id="d_refnote"></div>
 
 <h2 data-en="Narrowing the band" data-ko="이 띠를 좁히려면">이 띠를 좁히려면</h2>
 <p class="sectnote" data-en="Each bar shows how much the transduction band would shrink if that one constant were measured and the others left as they are. The longest bar is what to measure first. A constant showing 0% does not enter the calculation for the route or capsid currently selected. The shares overlap, so they do not add to 100%." data-ko="각 막대는 그 상수 하나만 측정되고 나머지는 그대로일 때 형질도입 띠가 얼마나 좁아지는지를 보여 줍니다. 가장 긴 막대가 먼저 재야 할 값입니다. 0 %로 나오는 상수는 지금 고른 경로나 캡시드에서는 계산에 들어가지 않는 값입니다. 기여분끼리 겹치는 부분이 있어 합이 100 %가 되지는 않습니다.">각 막대는 그 상수 하나만 측정되고 나머지는 그대로일 때 형질도입 띠가 얼마나 좁아지는지를 보여 줍니다. 가장 긴 막대가 먼저 재야 할 값입니다. 0 %로 나오는 상수는 지금 고른 경로나 캡시드에서는 계산에 들어가지 않는 값입니다. 기여분끼리 겹치는 부분이 있어 합이 100 %가 되지는 않습니다.</p>
@@ -6354,6 +6360,15 @@ var COST_PER_E14 = [30000, 25000, 20000]; // 10^14 vg당 USD — 보수가 비�
 var HEPATO_VGKG = 5e13;                // 중증 간독성 역치 (vg/kg로 읽음)
 var DRG_TOTAL   = 4.2e14;              // DRG 독성 임상 보고 용량 (척수강내 총 vg)
 
+/* 사람에서 효과 크기가 보고된 유일한 조건.
+   용량과 효과 크기를 같은 출처(CTAD 2022 보도)에서 가져와 서로 어긋나지
+   않게 했다. 코호트 용량을 gc/mL로 적은 다른 보도와는 단위가 다르다. */
+var REF = {
+  dose: 1e12, capsid: "AAVrh.10", route: "it", n: 3,
+  tau: [4, 22], ptau: [9, 16]
+};
+var LOGMIN = 11, LOGMAX = 16;
+
 var S = {capsid:"aav9", route:"iv", logDose:14.5, weight:70, nab:"neg"};
 var PINS = ["scale","cons","k","surrogate"];
 
@@ -6530,6 +6545,57 @@ function renderOut(){
   box.innerHTML = msg;
 }
 
+/* 기준선 — 사람에서 확인된 지점과의 거리.
+   용량 비율만 계산한다. 캡시드와 경로가 다르므로 전달량 비교가 아니다. */
+function logPos(total){
+  return Math.max(2, Math.min(100, 100 * (Math.log10(total) - LOGMIN) / (LOGMAX - LOGMIN)));
+}
+function renderRef(){
+  var total = Math.pow(10, S.logDose), c = capsid(), r = ROUTES[S.route];
+  var rows = [
+    {ko:"LX1001 최저 용량군", en:"LX1001 lowest-dose cohort", grade:"C",
+     w: logPos(REF.dose),
+     meta: sci(REF.dose) + " vg · " + L("척수강내","Intrathecal") + " · " + REF.capsid},
+    {ko:"지금 설계", en:"Your design", grade:"N",
+     w: logPos(total),
+     meta: sci(total) + " vg · " + L(r.ko, r.en) + " · " + c.name}
+  ];
+  $("d_ref").innerHTML = rows.map(function(row){
+    return '<div class="crow"><span class="ck">' + L(row.ko, row.en) +
+      "<small>" + row.meta + "</small></span>" +
+      '<span class="ctrack"><span class="cfill g' + row.grade + '" style="width:' +
+      row.w.toFixed(1) + '%"></span></span>' +
+      '<span class="cg">' + (row.grade === "C"
+        ? L("n=" + REF.n, "n=" + REF.n)
+        : L("지금", "now")) + "</span></div>";
+  }).join("");
+
+  function fmtRatio(x){
+    var s = x >= 100 ? String(Math.round(x)) : x >= 10 ? x.toFixed(1) : x.toFixed(2);
+    return s.replace(/\.0+$/, "");
+  }
+  var ratio = total / REF.dose;
+  var mult = ratio >= 1 ? fmtRatio(ratio) + L("배", "×")
+                        : fmtRatio(1 / ratio) + L("분의 1", "× lower");
+  var sameRoute = (S.route === REF.route);
+  $("d_refnote").className = "verdict-box warn";
+  $("d_refnote").innerHTML = L(
+    "<b>LX1001 최저 용량군에서 실제로 관찰된 변화</b> — 12개월째 CSF 총 타우 " +
+      REF.tau[0] + "–" + REF.tau[1] + " % 감소, 인산화 타우 " +
+      REF.ptau[0] + "–" + REF.ptau[1] + " % 감소. n=" + REF.n +
+      "이고 통계적으로 유의하지 않습니다.<br/>지금 설계의 투여량은 그 조건의 <b>" + mult +
+      "</b>입니다. 다만 캡시드가 " + REF.capsid + "과 " + c.name + "으로 다르고" +
+      (sameRoute ? "" : " 투여 경로도 다르므로") +
+      ", 이 비율은 <b>용량 비교이지 뇌에 도달한 양의 비교가 아닙니다</b>.",
+    "<b>What was actually observed in the LX1001 lowest-dose cohort</b> — at 12 months, CSF total tau down " +
+      REF.tau[0] + "–" + REF.tau[1] + " % and phospho-tau down " +
+      REF.ptau[0] + "–" + REF.ptau[1] + " %. n=" + REF.n +
+      ", and not statistically significant.<br/>Your design's dose is <b>" + mult +
+      "</b> that condition. But the capsid differs (" + REF.capsid + " vs " + c.name + ")" +
+      (sameRoute ? "" : " and so does the route") +
+      ", so this ratio is <b>a comparison of dose, not of how much reaches the brain</b>.");
+}
+
 var PIN_LABEL = {
   scale:     ["종간 스케일링 (CSF 부피 / 뇌 질량)", "Cross-species scaling"],
   cons:      ["수용체 종간 보존 계수", "Receptor conservation"],
@@ -6567,7 +6633,7 @@ function render(){
       b.setAttribute("aria-pressed", String(b.dataset.v === cur));
     });
   });
-  renderChain(); renderSafety(); renderOut(); renderSens();
+  renderChain(); renderSafety(); renderOut(); renderRef(); renderSens();
 }
 window.__delRender = render;
 
