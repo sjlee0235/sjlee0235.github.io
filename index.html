@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
-<title>SJ LABS — 고가 의약품 제조공정 원가 저감 연구</title>
-<meta content="AAV 유전자치료제 정제 공정을 물리 모델로 기술하고 현행 공정과 정량 비교하는 오픈 시뮬레이터. 이성진, 중앙대학교 약학대학." name="description"/>
+<title>SJ LABS — AAV 뇌질환 유전자치료제 연구</title>
+<meta content="혈액뇌장벽을 넘는 AAV 캡시드로 뇌질환 유전자치료제를 설계하고, 그 치료 단가를 낮추는 공개 연구. 전달 효율과 제조 공정을 물리 모델로 기술하며 모든 수치에 임상·비임상 근거 등급을 붙입니다. 이성진, 중앙대학교 약학대학." name="description"/>
 <meta content="이성진 (중앙대학교 약학대학 약학과)" name="author"/>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
@@ -358,6 +358,8 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 .badge i{width:8px;height:8px;border-radius:50%;display:block;flex:none}
 .g3 i{background:var(--aex)} .g2 i{background:var(--aex);opacity:.45}
 .g1 i{background:transparent;border:1.5px dashed var(--fluid)}
+.gc i{background:var(--genome)}
+.gx i{background:transparent;border:1.5px solid var(--genome)}
 .grades-note{font-size:12.5px;line-height:1.7;color:var(--ink-dim);max-width:74ch;margin:14px 0 0}
 
 .terms-intro{font-size:14px;line-height:1.72;color:var(--ink);max-width:76ch;margin:0 0 22px}
@@ -677,10 +679,10 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <header class="cover">
 <div class="cover-top">
 <div class="cover-lead">
-<div class="kicker" data-en="Cutting therapy cost through process innovation" data-ko="제조공정 혁신으로 치료제 원가를 낮춘다">제조공정 혁신으로 치료제 원가를 낮춘다</div>
+<div class="kicker" data-en="Gene therapy that reaches the brain — at a price that reaches patients" data-ko="뇌에 닿는 유전자치료제, 그리고 닿을 수 있는 가격">뇌에 닿는 유전자치료제, 그리고 닿을 수 있는 가격</div>
 <h1>
-<span class="ko-only">같은 치료제,<br/><em>더 낮은 원가로</em>.</span>
-<span class="en-only">The same therapy,<br/><em>at a lower cost</em>.</span>
+<span class="ko-only">뇌에 닿는 치료제,<br/><em>닿을 수 있는 값으로</em>.</span>
+<span class="en-only">A therapy that reaches the brain,<br/><em>at a price that reaches</em>.</span>
 </h1>
 <div class="author-line">
 <span class="ko-only">중앙대학교 약학대학 약학과 6학년 <b>이성진</b></span>
@@ -749,16 +751,16 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </svg>
 </div>
 </div>
-<p class="tagline" data-en="The more advanced the technology, the higher the price. Among the reasons is a cost burden rooted in the technical limits of manufacturing. As more of these therapies arrive, the strain on patients and payers grows with them — until a therapy exists but remains out of reach.<br><br>So the subject here is not the drug but the process that makes it. The full process is rebuilt as a physical model, and the room left to lower cost is established by calculation." data-ko="기술이 앞설수록 약가는 높아집니다. 여러 요인이 있지만, 제조 공정의 기술적 한계에서 오는 원가 부담이 그중 하나입니다. 신약이 늘수록 환자와 보험 재정의 부담도 함께 커지고, 결국 치료법은 있으나 비용 때문에 닿지 못하는 사각지대가 생깁니다.<br><br>그래서 약이 아니라 약을 만드는 공정을 봅니다. 공정 전 구간을 물리 모델로 다시 세우고, 원가를 낮출 여지가 어디에 남아 있는지 계산으로 확인합니다.">
-      기술이 앞설수록 약가는 높아집니다. 여러 요인이 있지만, 제조 공정의 기술적 한계에서 오는 원가 부담이 그중 하나입니다. 신약이 늘수록 환자와 보험 재정의 부담도 함께 커지고, 결국 치료법은 있으나 비용 때문에 닿지 못하는 사각지대가 생깁니다.<br><br>그래서 약이 아니라 약을 만드는 공정을 봅니다. 공정 전 구간을 물리 모델로 다시 세우고, 원가를 낮출 여지가 어디에 남아 있는지 계산으로 확인합니다.
+<p class="tagline" data-en="Two walls stand between a brain disease and its treatment. The first is the blood-brain barrier: most of an intravenous dose never reaches the brain, and a therapy that does not arrive cannot work, however well it is designed. The second is price — the few therapies that do arrive are listed in the millions per dose.<br><br>So both walls are taken together. Which capsids actually reach the human brain is settled from clinical evidence first and then built into a model; how far the cost of making such a therapy can fall is calculated from a process model. Which figures come from humans and which from animals is marked on every number." data-ko="뇌질환 치료제 앞에는 벽이 둘 있습니다. 하나는 혈액뇌장벽입니다. 정맥으로 넣은 약의 대부분은 뇌에 닿지 못하고, 닿지 못한 약은 아무리 잘 설계해도 효과가 없습니다. 다른 하나는 가격입니다. 겨우 닿게 만든 치료제에는 1회 투여에 수십억 원이 붙습니다.<br><br>그래서 두 벽을 같이 봅니다. 어떤 캡시드가 사람의 뇌에 실제로 닿는지를 임상 근거부터 따져 모델로 세우고, 그렇게 만든 치료제의 제조 원가를 어디까지 낮출 수 있는지를 공정 모델로 계산합니다. 어떤 수치가 사람에서 나온 것이고 어떤 수치가 동물에서 나온 것인지는 숫자마다 표기합니다.">
+      뇌질환 치료제 앞에는 벽이 둘 있습니다. 하나는 혈액뇌장벽입니다. 정맥으로 넣은 약의 대부분은 뇌에 닿지 못하고, 닿지 못한 약은 아무리 잘 설계해도 효과가 없습니다. 다른 하나는 가격입니다. 겨우 닿게 만든 치료제에는 1회 투여에 수십억 원이 붙습니다.<br><br>그래서 두 벽을 같이 봅니다. 어떤 캡시드가 사람의 뇌에 실제로 닿는지를 임상 근거부터 따져 모델로 세우고, 그렇게 만든 치료제의 제조 원가를 어디까지 낮출 수 있는지를 공정 모델로 계산합니다. 어떤 수치가 사람에서 나온 것이고 어떤 수치가 동물에서 나온 것인지는 숫자마다 표기합니다.
     </p>
 </header>
 <!-- ═══ 프로젝트 선택 (히어로 바로 뒤) ═══ -->
 <section class="projsel">
 <div class="projsel-h">
 <h2 data-en="Projects" data-ko="프로젝트">프로젝트</h2>
-<p data-en="Projects that lower manufacturing cost by redesigning the process. The therapy and the process differ in each, but the principle holds: validate with a physical model, publish the calculations and the code. The tools for Project 01 are in the tabs above." data-ko="공정을 다시 설계해 제조 원가를 낮추는 프로젝트입니다. 대상 치료제와 공정은 저마다 다르지만, 물리 모델로 검증하고 계산과 코드를 공개한다는 원칙은 같습니다. 프로젝트 01의 도구는 상단 탭에 있습니다.">
-        공정 단계의 혁신으로 제조 원가를 낮추는 프로젝트들입니다. 프로젝트마다 대상 치료제와 공정은 다르지만, 물리 모델로 검증하고 계산과 코드를 공개한다는 원칙은 같습니다. 프로젝트 01의 도구는 상단의 '공정 시뮬레이터'·'공정 비교' 탭에서 볼 수 있습니다.
+<p data-en="AAV therapies for brain disease, and what they cost to make. Delivery and cost are two different axes, but the principle holds across both: start from clinical evidence, validate with a physical model, publish the calculations and the code. The tools for Project 01 are in the tabs above." data-ko="AAV로 뇌질환 치료제를 설계하고, 그 치료제의 제조 원가를 낮추는 프로젝트입니다. 전달과 원가라는 서로 다른 두 축을 다루지만, 임상 근거에서 출발해 물리 모델로 검증하고 계산과 코드를 공개한다는 원칙은 같습니다. 프로젝트 01의 도구는 상단 탭에 있습니다.">
+        AAV로 뇌질환 치료제를 설계하고, 그 치료제의 제조 원가를 낮추는 프로젝트입니다. 전달과 원가라는 서로 다른 두 축을 다루지만, 임상 근거에서 출발해 물리 모델로 검증하고 계산과 코드를 공개한다는 원칙은 같습니다. 프로젝트 01의 도구는 상단의 '공정 시뮬레이터'·'공정 비교' 탭에서 볼 수 있습니다.
       </p>
 </div>
 <div class="projgrid">
@@ -769,18 +771,18 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <span class="pc-badge live" data-en="Active" data-ko="진행 중">진행 중</span>
 </div>
 <h3 data-en="AAV vector purification — Full / empty separation" data-ko="AAV 벡터 정제 — Full / Empty 분리">AAV 벡터 정제 — Full / Empty 분리</h3>
-<p data-en="Most of an AAV batch is empty capsid, and the step that removes it accounts for much of the cost. Polymer-assisted tangential-flow filtration (PA-TFF) is examined as an alternative to current chromatography." data-ko="AAV 생산물의 대부분은 유전자가 없는 빈 캡시드이고, 이를 걸러내는 정제 단계가 원가의 큰 몫을 차지합니다. 현행 크로마토그래피의 대안으로 고분자 보조 접선흐름여과(PA-TFF)를 검토합니다.">AAV 생산물의 대부분은 유전자가 없는 빈 캡시드이고, 이를 걸러내는 정제 단계가 원가의 큰 몫을 차지합니다. 현행 크로마토그래피의 대안으로 고분자 보조 접선흐름여과(PA-TFF)를 검토합니다.</p>
+<p data-en="Most of an AAV batch is empty capsid, and the step that removes it accounts for much of the cost. Reaching the brain demands a higher dose, which makes that burden heavier still. Polymer-assisted tangential-flow filtration (PA-TFF) is examined as an alternative to current chromatography." data-ko="AAV 생산물의 대부분은 유전자가 없는 빈 캡시드이고, 이를 걸러내는 정제 단계가 원가의 큰 몫을 차지합니다. 뇌까지 닿게 하려면 용량을 키워야 하므로 이 부담은 더 무거워집니다. 현행 크로마토그래피의 대안으로 고분자 보조 접선흐름여과(PA-TFF)를 검토합니다.">AAV 생산물의 대부분은 유전자가 없는 빈 캡시드이고, 이를 걸러내는 정제 단계가 원가의 큰 몫을 차지합니다. 뇌까지 닿게 하려면 용량을 키워야 하므로 이 부담은 더 무거워집니다. 현행 크로마토그래피의 대안으로 고분자 보조 접선흐름여과(PA-TFF)를 검토합니다.</p>
 <span class="pc-go" data-en="Open from the tabs above →" data-ko="위 탭에서 열람 →">위 탭에서 열람 →</span>
 </div>
 <!-- 프로젝트 02 (준비 중) — 이후 AAV처럼 내용을 채워 넣을 수 있는 구조 -->
 <div aria-disabled="true" class="projcard soon">
 <div class="pc-top">
 <span class="pc-no">Project 02</span>
-<span class="pc-badge prep" data-en="Coming soon" data-ko="준비 중">준비 중</span>
+<span class="pc-badge prep" data-en="In design" data-ko="설계 중">설계 중</span>
 </div>
-<h3 data-en="Next project" data-ko="다음 프로젝트">다음 프로젝트</h3>
-<p data-en="The next therapy and process are in preparation, and will be published in the same form as Project 01." data-ko="다음 대상 치료제와 공정을 준비하고 있습니다. 준비되는 대로 프로젝트 01과 같은 형식으로 공개합니다.">다음 대상 치료제와 공정을 준비하고 있습니다. 준비되는 대로 프로젝트 01과 같은 형식으로 공개합니다.</p>
-<span class="pc-go" data-en="Coming soon" data-ko="준비 중">준비 중</span>
+<h3 data-en="Brain delivery — BBB-crossing capsids and vector design" data-ko="뇌 전달 — BBB 통과 캡시드와 벡터 설계">뇌 전달 — BBB 통과 캡시드와 벡터 설계</h3>
+<p data-en="Choosing an AAV capsid that crosses the blood-brain barrier, loading a target gene for Alzheimer's disease, and estimating — on clinical evidence where it exists — the delivery and the therapeutic effect that could be expected in humans. The source review is complete; the simulator is in design." data-ko="혈액뇌장벽을 넘는 AAV 캡시드를 고르고 알츠하이머 표적 유전자를 실어 벡터를 설계했을 때, 사람에서 기대되는 전달 효율과 치료 효과를 임상 근거 위에서 추정합니다. 1차 자료 조사를 마쳤고 시뮬레이터를 설계하고 있습니다.">혈액뇌장벽을 넘는 AAV 캡시드를 고르고 알츠하이머 표적 유전자를 실어 벡터를 설계했을 때, 사람에서 기대되는 전달 효율과 치료 효과를 임상 근거 위에서 추정합니다. 1차 자료 조사를 마쳤고 시뮬레이터를 설계하고 있습니다.</p>
+<span class="pc-go" data-en="In design" data-ko="설계 중">설계 중</span>
 </div>
 </div>
 </section>
@@ -792,7 +794,17 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </div>
 <div class="why">
 <div class="why-block">
-<h3 data-en="1. Extreme pricing is the norm here, not the exception" data-ko="1. 초고가는 예외가 아니라 이 분야의 기본값이다">1. 초고가는 예외가 아니라 이 분야의 기본값이다</h3>
+<h3 data-en="1. Most brain-disease therapies never reach the brain" data-ko="1. 뇌질환 치료제는 대부분 뇌에 닿지 못한다">1. 뇌질환 치료제는 대부분 뇌에 닿지 못한다</h3>
+<p data-en="The blood-brain barrier protects the brain and blocks its medicines in the same motion. Among approved AAV therapies, only the AAV9 lineage has a record of reaching the brain after intravenous dosing. As of 2026, not one capsid engineered specifically to cross that barrier has clinical efficacy data in humans.<br><br>What that gap costs is already on record. CERE-110, an AAV gene therapy for Alzheimer's, showed no cognitive benefit at 24 months in a randomised Phase 2 of 49 patients — and the reason lay in delivery, not in the gene: more than 80% of the injections missed their intended target. Arrival, not the choice of gene, decided the outcome." data-ko="혈액뇌장벽은 뇌를 지키는 장벽이면서 동시에 치료제를 막는 장벽입니다. 승인된 AAV 치료제 가운데 정맥 투여로 뇌까지 닿은 실적을 가진 것은 AAV9 계열뿐이고, 2026년 현재 혈액뇌장벽 통과를 목적으로 공학된 캡시드 중 사람에서 효능을 입증한 것은 하나도 없습니다.<br><br>그 공백이 무엇을 낳는지는 이미 기록으로 남아 있습니다. 알츠하이머 유전자치료제 CERE-110은 49명이 참여한 무작위 2상에서 24개월 인지 개선이 전혀 없었습니다. 원인은 유전자가 아니라 전달이었습니다. 주입의 80% 이상이 표적을 빗나갔습니다. 어떤 유전자를 골랐는지가 아니라 거기 닿았는지가 결과를 갈랐습니다.">혈액뇌장벽은 뇌를 지키는 장벽이면서 동시에 치료제를 막는 장벽입니다. 승인된 AAV 치료제 가운데 정맥 투여로 뇌까지 닿은 실적을 가진 것은 AAV9 계열뿐이고, 2026년 현재 혈액뇌장벽 통과를 목적으로 공학된 캡시드 중 사람에서 효능을 입증한 것은 하나도 없습니다.<br/><br/>그 공백이 무엇을 낳는지는 이미 기록으로 남아 있습니다. 알츠하이머 유전자치료제 CERE-110은 49명이 참여한 무작위 2상에서 24개월 인지 개선이 전혀 없었습니다. 원인은 유전자가 아니라 전달이었습니다. 주입의 80% 이상이 표적을 빗나갔습니다. 어떤 유전자를 골랐는지가 아니라 거기 닿았는지가 결과를 갈랐습니다.</p>
+<div class="mkt-callout">
+<div class="mc-item"><div class="mc-v">&gt;80%</div><div class="mc-k" data-en="Share of CERE-110 Phase 2 injections that missed their target." data-ko="CERE-110 2상에서 표적을 빗나간 주입의 비율.">CERE-110 2상에서 표적을 빗나간 주입의 비율.</div></div>
+<div class="mc-item"><div class="mc-v">0</div><div class="mc-k" data-en="BBB-engineered capsids with human efficacy data, as of 2026." data-ko="2026년 현재 사람 효능 데이터를 가진 BBB 통과 공학 캡시드의 수.">2026년 현재 사람 효능 데이터를 가진 BBB 통과 공학 캡시드의 수.</div></div>
+<div class="mc-item"><div class="mc-v">1</div><div class="mc-k" data-en="AAV therapies that have moved a human Alzheimer's biomarker (LX1001)." data-ko="사람 알츠하이머 바이오마커를 실제로 움직인 AAV 치료제의 수 (LX1001).">사람 알츠하이머 바이오마커를 실제로 움직인 AAV 치료제의 수 (LX1001).</div></div>
+</div>
+<p class="mkt-src"><span data-en="Sources: Rafii et al., AAV2-NGF (CERE-110) randomized Phase 2, JAMA Neurology 2018." data-ko="출처: Rafii 외, AAV2-NGF(CERE-110) 무작위 2상, JAMA Neurology 2018.">출처: Rafii 외, AAV2-NGF(CERE-110) 무작위 2상, JAMA Neurology 2018.</span> <a href="https://jamanetwork.com/journals/jamaneurology/fullarticle/2675302" rel="noopener" target="_blank">JAMA Neurol</a> · <span data-en="AAV-mediated gene therapy for Alzheimer's disease: mechanisms and translational challenges (2025)." data-ko="AAV 매개 알츠하이머 유전자치료 리뷰 — 기전과 중개 과제 (2025).">AAV 매개 알츠하이머 유전자치료 리뷰 — 기전과 중개 과제 (2025).</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13621402/" rel="noopener" target="_blank">PMC</a> · <span data-en="LX1001 Phase 1/2 topline, APOE4/4 homozygotes." data-ko="LX1001 1/2상 톱라인, APOE4 동형접합.">LX1001 1/2상 톱라인, APOE4 동형접합.</span> <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12739747/" rel="noopener" target="_blank">PMC</a></p>
+</div>
+<div class="why-block">
+<h3 data-en="2. Extreme pricing is the norm here, not the exception" data-ko="2. 초고가는 예외가 아니라 이 분야의 기본값이다">2. 초고가는 예외가 아니라 이 분야의 기본값이다</h3>
 <p data-en="Recently approved AAV therapies list in the millions per dose — Hemgenix at about US$3.5M, Zolgensma at about US$2.1M. This is not one company's pricing but the band the whole modality now occupies." data-ko="최근 승인된 AAV 치료제의 1회 투여 정가는 대부분 수백만 달러입니다. 헴제닉스 약 350만 달러, 졸겐스마 약 210만 달러. 개별 기업의 가격 정책이 아니라 이 치료 방식 전체가 도달한 가격대입니다.">최근 승인된 AAV 치료제의 1회 투여 정가는 대부분 수백만 달러입니다. 헴제닉스 약 350만 달러, 졸겐스마 약 210만 달러. 개별 기업의 가격 정책이 아니라 이 치료 방식 전체가 도달한 가격대입니다.</p>
 <figure class="mkt-fig">
 <figcaption data-en="List price per single dose, approved AAV gene therapies (US$ millions)" data-ko="승인된 주요 AAV 유전자치료제의 1회 투여 정가 (백만 달러)">승인된 주요 AAV 유전자치료제의 1회 투여 정가 (백만 달러)</figcaption>
@@ -807,7 +819,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </figure>
 </div>
 <div class="why-block">
-<h3 data-en="2. Much of that price comes from the cost of making it" data-ko="2. 이 가격의 상당 부분은 제조 원가에서 온다">2. 이 가격의 상당 부분은 "만들기 어렵다"는 제조 원가에서 온다</h3>
+<h3 data-en="3. Much of that price comes from the cost of making it" data-ko="3. 이 가격의 상당 부분은 제조 원가에서 온다">3. 이 가격의 상당 부분은 "만들기 어렵다"는 제조 원가에서 온다</h3>
 <p data-en="An industry analysis (Cell &amp; Gene Therapy Insights, 2024) names four drivers of high cost-of-goods: low production yields, product loss during purification, limited scalability, and expensive raw materials. Overall downstream yield from cell lysate runs 33–38%, so more than 60% is lost along the way.<br><br>The same analysis puts antibody-drug economics within reach at a 2–3× cost reduction. Cost is not an immovable wall; it is a stretch of process no one has reworked yet." data-ko="산업 분석(Cell &amp; Gene Therapy Insights, 2024)은 높은 제조원가의 요인을 네 가지로 짚습니다. 낮은 생산 수율, 정제 과정의 제품 손실, 제한된 확장성, 비싼 원자재입니다. 실제로 세포 용해물에서 출발한 전체 정제 수율은 33~38%에 그쳐, 60% 이상이 공정 도중 사라집니다.<br><br>같은 분석은 제조원가를 2~3배만 낮춰도 항체의약품 수준의 경제성에 닿는다고 봅니다. 원가는 넘을 수 없는 벽이 아니라, 아직 손대지 않은 공정 구간입니다.">산업 분석(Cell &amp; Gene Therapy Insights, 2024)은 높은 제조원가의 요인을 네 가지로 짚습니다. 낮은 생산 수율, 정제 과정의 제품 손실, 제한된 확장성, 비싼 원자재입니다. 실제로 세포 용해물에서 출발한 전체 정제 수율은 33~38%에 그쳐, 60% 이상이 공정 도중 사라집니다.<br><br>같은 분석은 제조원가를 2~3배만 낮춰도 항체의약품 수준의 경제성에 닿는다고 봅니다. 원가는 넘을 수 없는 벽이 아니라, 아직 손대지 않은 공정 구간입니다.</p>
 <div class="mkt-callout">
 <div class="mc-item"><div class="mc-v">33–38%</div><div class="mc-k" data-en="Overall downstream yield from lysate. More than 60% is lost along the way." data-ko="세포 용해물 기준 전체 정제 수율. 60% 이상이 공정 중 사라집니다.">세포 용해물 기준 전체 정제 수율. 60% 이상이 공정 중 사라집니다.</div></div>
@@ -817,7 +829,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <p class="mkt-src"><span data-en="Sources: Thakur et al., Cell &amp; Gene Therapy Insights 2024; 10(3):479–499 (DOI 10.18609/cgti.2024.061)." data-ko="출처: Thakur 외, Cell &amp; Gene Therapy Insights 2024; 10(3):479–499 (DOI 10.18609/cgti.2024.061).">출처: Thakur 외, Cell &amp; Gene Therapy Insights 2024; 10(3):479–499 (DOI 10.18609/cgti.2024.061).</span> <a href="https://doi.org/10.18609/cgti.2024.061" rel="noopener" target="_blank">DOI</a> · <span data-en="Overall yield 33–38%: Lonza, ASGCT 2023 downstream case study." data-ko="전체 수율 33–38%: Lonza, ASGCT 2023 다운스트림 정제 사례.">전체 수율 33–38%: Lonza, ASGCT 2023 다운스트림 정제 사례.</span> <a href="https://www.lonza.com/knowledge-center/cellgene/post/downstream-purification-aav-asgct2023" rel="noopener" target="_blank">Lonza</a></p>
 </div>
 <div class="why-block">
-<h3 data-en="3. As the market grows, the burden falls on producers" data-ko="3. 시장이 커질수록 부담은 생산자에게 쏠린다">3. 시장이 커질수록 부담은 생산자에게 쏠린다</h3>
+<h3 data-en="4. As the market grows, the burden falls on producers" data-ko="4. 시장이 커질수록 부담은 생산자에게 쏠린다">4. 시장이 커질수록 부담은 생산자에게 쏠린다</h3>
 <p data-en="Forecasts diverge — from about US$2.7B in 2024 to somewhere between US$23.5B (26% CAGR) and US$78.6B (40% CAGR) by 2034. The spread is wide; the direction is not. The volume that must be produced grows by tens of times.<br><br>At that scale, low yield and limited scalability stop being a per-batch nuisance and become an industry bottleneck. It is why analysts name CDMOs and vector facilities as the fastest-growing segment." data-ko="시장 전망은 2024년 약 27억 달러에서 2034년 235억 달러(연 26%)와 786억 달러(연 40%) 사이로 갈립니다. 숫자의 폭은 크지만 방향은 하나입니다. 생산해야 할 총량이 수십 배로 늘어납니다.<br><br>그 규모에서 낮은 수율과 제한된 확장성은 배치 하나의 문제가 아니라 산업 전체의 병목이 됩니다. 여러 분석이 CDMO와 벡터 생산 시설을 가장 빠르게 크는 부문으로 꼽는 이유도 여기에 있습니다.">시장 전망은 2024년 약 27억 달러에서 2034년 235억 달러(연 26%)와 786억 달러(연 40%) 사이로 갈립니다. 숫자의 폭은 크지만 방향은 하나입니다. 생산해야 할 총량이 수십 배로 늘어납니다.<br><br>그 규모에서 낮은 수율과 제한된 확장성은 배치 하나의 문제가 아니라 산업 전체의 병목이 됩니다. 여러 분석이 CDMO와 벡터 생산 시설을 가장 빠르게 크는 부문으로 꼽는 이유도 여기에 있습니다.</p>
 <figure class="mkt-fig">
 <figcaption data-en="AAV gene therapy market size forecast (US$ billions) — two research houses" data-ko="AAV 유전자치료제 시장 규모 전망 (십억 달러) — 두 조사기관 비교">AAV 유전자치료제 시장 규모 전망 (십억 달러) — 두 조사기관 비교</figcaption>
@@ -830,20 +842,20 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </figure>
 </div>
 <div class="mkt-close">
-<p data-en="The chain — extreme price to cost-of-goods to the technical limits of the process — is borne out by the market data, and the weight of it shifts toward producers as the market grows. The projects here take the last link, the process itself, rebuild it as a physical model, and look for where cost can come down. Which figures are calculated and which are measured is marked by grade throughout." data-ko="초고가에서 제조원가로, 제조원가에서 공정의 기술적 한계로 이어지는 사슬은 시장 자료로 확인됩니다. 시장이 커질수록 그 무게는 생산자 쪽으로 쏠립니다. 여기서 다루는 프로젝트는 사슬의 마지막 고리인 공정을 물리 모델로 다시 세워, 원가를 낮출 수 있는 지점을 찾습니다. 어떤 수치가 계산이고 어떤 수치가 실측인지는 등급으로 구분해 둡니다.">초고가에서 제조원가로, 제조원가에서 공정의 기술적 한계로 이어지는 사슬은 시장 자료로 확인됩니다. 시장이 커질수록 그 무게는 생산자 쪽으로 쏠립니다. 여기서 다루는 프로젝트는 사슬의 마지막 고리인 공정을 물리 모델로 다시 세워, 원가를 낮출 수 있는 지점을 찾습니다. 어떤 수치가 계산이고 어떤 수치가 실측인지는 등급으로 구분해 둡니다.</p>
+<p data-en="A therapy that cannot reach the brain, and a price that patients cannot reach, are not two problems but two ends of one chain. The weaker the delivery, the more vector must be given; the larger the dose, the higher the cost of making it — and the market data show that weight shifting toward producers as the field grows. The projects here rebuild both ends of that chain as physical models: which capsid actually arrives, and what the dose it demands costs to produce. Which figures are measured in humans, which in animals, and which are calculated is marked by grade throughout." data-ko="뇌에 닿지 못하는 치료제와, 닿더라도 환자가 닿을 수 없는 가격. 이 둘은 따로 있는 문제가 아니라 같은 사슬의 양끝입니다. 전달이 약할수록 더 많은 벡터를 넣어야 하고, 투여량이 커질수록 제조 원가가 그대로 따라 오릅니다. 시장 자료는 그 무게가 생산자 쪽으로 쏠려 간다는 것을 보여 줍니다. 여기서 다루는 프로젝트는 그 사슬의 양끝을 각각 물리 모델로 다시 세웁니다. 어떤 캡시드가 실제로 도달하는가, 그리고 그렇게 필요해진 용량을 만드는 데 얼마가 드는가. 어떤 수치가 사람에서 측정된 것이고 어떤 수치가 동물에서 나온 것이며 어떤 수치가 계산인지는 등급으로 구분해 둡니다.">뇌에 닿지 못하는 치료제와, 닿더라도 환자가 닿을 수 없는 가격. 이 둘은 따로 있는 문제가 아니라 같은 사슬의 양끝입니다. 전달이 약할수록 더 많은 벡터를 넣어야 하고, 투여량이 커질수록 제조 원가가 그대로 따라 오릅니다. 시장 자료는 그 무게가 생산자 쪽으로 쏠려 간다는 것을 보여 줍니다. 여기서 다루는 프로젝트는 그 사슬의 양끝을 각각 물리 모델로 다시 세웁니다. 어떤 캡시드가 실제로 도달하는가, 그리고 그렇게 필요해진 용량을 만드는 데 얼마가 드는가. 어떤 수치가 사람에서 측정된 것이고 어떤 수치가 동물에서 나온 것이며 어떤 수치가 계산인지는 등급으로 구분해 둡니다.</p>
 </div>
 </div>
 </section>
 <!-- ═══ 프로젝트 01 상세 ═══ -->
 <section>
 <h2 data-en="Approach" data-ko="접근 방법">접근 방법</h2>
-<p class="lead" data-en="We describe the whole process with governing equations and predict outcomes as conditions change. It is not a replacement for experiments, but a tool for deciding where to spend limited experimental resources first." data-ko="공정 전 구간을 지배 방정식으로 기술하고, 조건을 바꿔가며 결과를 예측합니다. 실험을 대신하려는 것이 아니라, 한정된 실험 자원을 어디에 먼저 쓸지 정하기 위한 도구입니다.">
-      공정 전 구간을 지배 방정식으로 기술하고, 조건을 바꿔가며 결과를 예측합니다. 실험을 대신하려는 것이 아니라, 한정된 실험 자원을 어디에 먼저 쓸지 정하기 위한 도구입니다.
+<p class="lead" data-en="Both halves — how the vector reaches the brain, and how it is manufactured — are described with governing equations, and outcomes are predicted as conditions change. It replaces neither the bench nor the clinic; it is a tool for deciding where limited resources should go first." data-ko="벡터가 뇌에 닿는 과정과 그것을 만드는 공정, 두 구간을 모두 지배 방정식으로 기술하고 조건을 바꿔가며 결과를 예측합니다. 실험이나 임상을 대신하려는 것이 아니라, 한정된 자원을 어디에 먼저 쓸지 정하기 위한 도구입니다.">
+      벡터가 뇌에 닿는 과정과 그것을 만드는 공정, 두 구간을 모두 지배 방정식으로 기술하고 조건을 바꿔가며 결과를 예측합니다. 실험이나 임상을 대신하려는 것이 아니라, 한정된 자원을 어디에 먼저 쓸지 정하기 위한 도구입니다.
     </p>
 <div class="method">
 <div class="mcard"><div class="n">01 · <span data-en="Physical modeling" data-ko="물리 모델링">물리 모델링</span></div>
-<h3 data-en="Whole-process formulation" data-ko="공정 전 구간의 수식화">공정 전 구간의 수식화</h3>
-<p data-en="Surface charge, ionic screening, binding energy, competitive adsorption, sieving, membrane resistance and thermal denaturation — 11 equations and 26 variables." data-ko="표면 전하, 이온 차폐, 결합 에너지, 경쟁 흡착, 체거름, 막 저항, 열 변성까지 방정식 11개와 독립변수 26개로 기술합니다.">표면 전하, 이온 차폐, 결합 에너지, 경쟁 흡착, 체거름, 막 저항, 열 변성까지 방정식 11개와 독립변수 26개로 기술합니다.</p></div>
+<h3 data-en="Formulating both halves" data-ko="두 구간의 수식화">두 구간의 수식화</h3>
+<p data-en="Purification: surface charge, ionic screening, binding energy, competitive adsorption, sieving, membrane resistance and thermal denaturation — 11 equations and 26 variables. Delivery: capsid–receptor binding, cross-species conservation of that receptor, and dose scaling, being built the same way." data-ko="정제 쪽은 표면 전하, 이온 차폐, 결합 에너지, 경쟁 흡착, 체거름, 막 저항, 열 변성까지 방정식 11개와 독립변수 26개로 기술합니다. 전달 쪽은 캡시드–수용체 결합, 그 수용체의 종간 보존성, 용량 스케일링을 같은 방식으로 세우고 있습니다.">정제 쪽은 표면 전하, 이온 차폐, 결합 에너지, 경쟁 흡착, 체거름, 막 저항, 열 변성까지 방정식 11개와 독립변수 26개로 기술합니다. 전달 쪽은 캡시드–수용체 결합, 그 수용체의 종간 보존성, 용량 스케일링을 같은 방식으로 세우고 있습니다.</p></div>
 <div class="mcard"><div class="n">02 · <span data-en="Verifiable structure" data-ko="검증 가능한 구조">검증 가능한 구조</span></div>
 <h3 data-en="One-to-one equation–code mapping" data-ko="수식과 코드의 1:1 대응">수식과 코드의 1:1 대응</h3>
 <p data-en="Every equation is a stateless pure function that can be tested in isolation. 53 regression tests automatically check physical directionality and literature values." data-ko="모든 수식은 상태 없는 순수 함수로 구현해 개별 검증이 가능합니다. 회귀 시험 53건이 물리적 방향성과 문헌 대조값을 자동으로 확인합니다.">모든 수식은 상태 없는 순수 함수로 구현해 개별 검증이 가능합니다. 회귀 시험 53건이 물리적 방향성과 문헌 대조값을 자동으로 확인합니다.</p></div>
@@ -852,7 +864,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <p data-en="Six unmeasured constants were swept across literature ranges over 29 scenarios to quantify which ones drive the conclusion and which are irrelevant." data-ko="미측정 보정상수 6종을 문헌 범위에서 흔들며 29개 시나리오를 계산했습니다. 어떤 상수가 결론을 좌우하고 어떤 상수가 무관한지 수치로 구분됩니다.">미측정 보정상수 6종을 문헌 범위에서 흔들며 29개 시나리오를 계산했습니다. 어떤 상수가 결론을 좌우하고 어떤 상수가 무관한지 수치로 구분됩니다.</p></div>
 <div class="mcard"><div class="n">04 · <span data-en="Data grading" data-ko="데이터 등급제">데이터 등급제</span></div>
 <h3 data-en="Confidence grade on every number" data-ko="모든 수치에 신뢰 등급 부여">모든 수치에 신뢰 등급 부여</h3>
-<p data-en="Measurement, literature range, and theoretical estimate are marked distinctly on screen. No number appears without a grade." data-ko="실측, 문헌 범위, 이론 추정을 화면에서 구분해 표기합니다. 등급이 없는 숫자는 싣지 않습니다.">실측, 문헌 범위, 이론 추정을 화면에서 구분해 표기합니다. 등급이 없는 숫자는 싣지 않습니다.</p></div>
+<p data-en="Human clinical measurement, measurement in literature, literature range and theoretical estimate are marked distinctly on screen. Where a preclinical figure had to be extrapolated to humans, the basis for the correction is stated beside it. No number appears without a grade." data-ko="사람 임상 실측, 문헌 실측, 문헌 범위, 이론 추정을 화면에서 구분해 표기합니다. 비임상값을 사람으로 외삽한 경우에는 어떤 근거로 보정했는지를 옆에 함께 적습니다. 등급이 없는 숫자는 싣지 않습니다.">사람 임상 실측, 문헌 실측, 문헌 범위, 이론 추정을 화면에서 구분해 표기합니다. 비임상값을 사람으로 외삽한 경우에는 어떤 근거로 보정했는지를 옆에 함께 적습니다. 등급이 없는 숫자는 싣지 않습니다.</p></div>
 </div>
 <div class="stack">
 <b data-en="Implementation" data-ko="구현">구현</b> Python 3.12 · NumPy · SciPy · pandas · SQLite · Plotly  | 
@@ -860,11 +872,13 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
       <b data-en="Architecture" data-ko="구조">구조</b> <span data-en="6 modules · factory pattern · MVP/V2 inheritance" data-ko="모듈 6개 · 팩토리 패턴 · MVP/V2 상속 확장">모듈 6개 · 팩토리 패턴 · MVP/V2 상속 확장</span>
 </div>
 <div class="grades">
+<span class="badge gc"><i></i><span data-en="Clinical — measured in humans: trial, registry or autopsy data" data-ko="임상 — 사람 실측: 임상시험·레지스트리·부검 데이터">임상 — 사람 실측: 임상시험·레지스트리·부검 데이터</span></span>
+<span class="badge gx"><i></i><span data-en="P→C — a preclinical value extrapolated to humans; the basis is stated with it" data-ko="P→C — 비임상값의 임상 외삽: 보정 근거를 함께 표기">P→C — 비임상값의 임상 외삽: 보정 근거를 함께 표기</span></span>
 <span class="badge g3"><i></i><span data-en="Grade 3 — measured: values reported in papers or vendor app-notes" data-ko="등급 3 — 실측: 논문·제조사 응용노트에 보고된 값">등급 3 — 실측: 논문·제조사 응용노트에 보고된 값</span></span>
 <span class="badge g2"><i></i><span data-en="Grade 2 — literature range: the spread across several reports" data-ko="등급 2 — 문헌 범위: 여러 보고가 이루는 폭">등급 2 — 문헌 범위: 여러 보고가 이루는 폭</span></span>
 <span class="badge g1"><i></i><span data-en="Grade 1 — theory/simulation: not yet experimentally validated" data-ko="등급 1 — 이론·시뮬레이션: 실험 검증 전">등급 1 — 이론·시뮬레이션: 실험 검증 전</span></span>
 </div>
-<p class="grades-note" data-en="Every figure carries one of these grades. On the yield–purity chart under Comparison, amber is measured literature (Grade 3) and teal is simulation (Grade 1)." data-ko="모든 수치에는 이 등급 중 하나가 붙습니다. 공정 비교 탭의 수율–순도 그래프에서도 주황은 문헌 실측(등급 3), 청록은 시뮬레이션(등급 1)입니다.">모든 수치에는 이 등급 중 하나가 붙습니다. 공정 비교 탭의 수율–순도 그래프에서도 주황은 문헌 실측(등급 3), 청록은 시뮬레이션(등급 1)입니다.</p>
+<p class="grades-note" data-en="Every figure carries one of these grades. Where a human measurement exists it is used first; a preclinical value is extrapolated only in its absence, and then the basis for the correction — CSF volume, brain mass, or cross-species conservation of the receptor — is always given. Because those bases disagree with one another, an extrapolated figure is published as a range, never as a single number. On the yield–purity chart under Comparison, amber is measured literature (Grade 3) and teal is simulation (Grade 1)." data-ko="모든 수치에는 이 등급 중 하나가 붙습니다. 사람에서 측정된 값이 있으면 그것을 먼저 쓰고, 없을 때만 비임상값을 외삽하며 그 경우에는 보정 근거 — CSF 부피, 뇌 질량, 수용체의 종간 보존성 — 를 반드시 함께 적습니다. 이 근거들끼리도 서로 값이 어긋나기 때문에, 외삽한 수치는 하나의 숫자가 아니라 범위로 싣습니다. 공정 비교 탭의 수율–순도 그래프에서 주황은 문헌 실측(등급 3), 청록은 시뮬레이션(등급 1)입니다.">모든 수치에는 이 등급 중 하나가 붙습니다. 사람에서 측정된 값이 있으면 그것을 먼저 쓰고, 없을 때만 비임상값을 외삽하며 그 경우에는 보정 근거 — CSF 부피, 뇌 질량, 수용체의 종간 보존성 — 를 반드시 함께 적습니다. 이 근거들끼리도 서로 값이 어긋나기 때문에, 외삽한 수치는 하나의 숫자가 아니라 범위로 싣습니다. 공정 비교 탭의 수율–순도 그래프에서 주황은 문헌 실측(등급 3), 청록은 시뮬레이션(등급 1)입니다.</p>
 </section>
 <section>
 <h2 data-en="Two principles" data-ko="두 가지 원칙">두 가지 원칙</h2>
@@ -879,8 +893,8 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </section>
 <section>
 <h2 data-en="Tools — simulator and comparison" data-ko="도구 — 시뮬레이터와 공정 비교">도구 — 시뮬레이터와 공정 비교</h2>
-<p class="lead" data-en="Project 01 is visible through two tools. The simulator shows capsids separating particle by particle; the comparison sets the result beside measured AEX data and lets them be judged together." data-ko="프로젝트 01은 두 가지 도구로 볼 수 있습니다. 시뮬레이터는 캡시드가 분리되는 과정을 입자 단위로 보여주고, 공정 비교는 현행 AEX 실측값과 나란히 놓아 우열을 따집니다.">
-      프로젝트 01은 두 가지 도구로 볼 수 있습니다. 시뮬레이터는 캡시드가 분리되는 과정을 입자 단위로 보여주고, 공정 비교는 현행 AEX 실측값과 나란히 놓아 우열을 따집니다.
+<p class="lead" data-en="Project 01 is visible through two tools. The simulator shows capsids separating particle by particle; the comparison sets the result beside measured AEX data and lets them be judged together. The brain-delivery simulator for Project 02 is still in design and will appear here as a third tool." data-ko="프로젝트 01은 두 가지 도구로 볼 수 있습니다. 시뮬레이터는 캡시드가 분리되는 과정을 입자 단위로 보여주고, 공정 비교는 현행 AEX 실측값과 나란히 놓아 우열을 따집니다. 프로젝트 02의 뇌 전달 시뮬레이터는 아직 설계 중이며, 완성되면 세 번째 도구로 여기에 함께 놓입니다.">
+      프로젝트 01은 두 가지 도구로 볼 수 있습니다. 시뮬레이터는 캡시드가 분리되는 과정을 입자 단위로 보여주고, 공정 비교는 현행 AEX 실측값과 나란히 놓아 우열을 따집니다. 프로젝트 02의 뇌 전달 시뮬레이터는 아직 설계 중이며, 완성되면 세 번째 도구로 여기에 함께 놓입니다.
     </p>
 <div class="proj">
 <button class="card" data-go="sim">
@@ -906,6 +920,8 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <li data-en="The constants that drive the conclusion have been narrowed to three. Varying the polymer–capsid binding strength within its literature range moves predicted yield from 0.3 % to 84 %; by contrast, a 32× change in bridging number does not move yield at all." data-ko="결론을 좌우하는 미측정 상수를 3개로 좁혔습니다. 그중 고분자–캡시드 결합 세기를 문헌 범위 안에서 움직이면 예측 수율이 0.3 %에서 84 %까지 이동합니다. 반면 브리징 응집수는 32배를 바꿔도 수율이 꿈쩍하지 않습니다."><b>결론을 지배하는 미측정 상수를 3개로 좁혔습니다.</b> 그중 고분자–캡시드 결합 세기를 문헌 범위 안에서 변화시키면 예측 수율이 0.3 %에서 84 %까지 이동합니다. 반면 브리징 응집수는 32배를 변화시켜도 수율이 움직이지 않습니다.</li>
 <li data-en="The model identified four errors in its own design: a viscosity-constant typo, circular reasoning in the complex-size assumption, non-determinacy of the optimal polymer dose, and the inability of the second filtration to separate the polymer. All four are disclosed." data-ko="모델이 자체 설계의 오류 4건을 잡아냈습니다. 점도 상수 오기, 복합체 크기 가정의 순환논리, 고분자 투입량 최적값의 비확정성, 2차 여과의 고분자 분리 불가. 네 건 모두 그대로 공개해 두었습니다."><b>모델이 자체 설계의 오류 4건을 식별했습니다.</b> 점도 상수 오기, 복합체 크기 가정의 순환논리, 고분자 투입량 최적값의 비확정성, 2차 여과의 고분자 분리 불가 문제입니다. 네 건 모두 공개해 두었습니다.</li>
 <li data-en="The next step is not raising performance but shrinking uncertainty. A single polystyrene-bead experiment (about ₩2M) tests the core premise of the process." data-ko="다음 단계는 성능 향상이 아니라 불확실성 축소입니다. 폴리스티렌 비드 검증 실험 한 건, 약 200만 원이면 공정 성립의 핵심 전제가 판별됩니다."><b>다음 단계는 성능 향상이 아니라 불확실성 축소입니다.</b> 폴리스티렌 비드를 이용한 검증 실험 1건(약 200만 원)이 공정 성립의 핵심 전제를 판별합니다.</li>
+<li data-en="On the delivery side there are only two human anchors: the autopsy biodistribution of onasemnogene abeparvovec, and the CSF and tau-PET biomarker change under LX1001. Everything else — every BBB-crossing capsid, every fold-improvement over AAV9 — is preclinical. The delivery simulator is therefore designed to output a range rather than a single value, and to show which anchor each bound came from." data-ko="전달 쪽은 사람 기준점이 둘뿐입니다. 오나셈노진 아베파르보벡의 사람 부검 생체분포, 그리고 LX1001의 CSF·타우 PET 바이오마커 변화. BBB 통과 캡시드도, AAV9 대비 몇 배라는 수치도 나머지는 전부 비임상입니다."><b>전달 쪽은 사람 기준점이 둘뿐입니다.</b> 오나셈노진 아베파르보벡의 사람 부검 생체분포, 그리고 LX1001의 CSF·타우 PET 바이오마커 변화. BBB 통과 캡시드도, AAV9 대비 몇 배라는 수치도 나머지는 전부 비임상입니다. 그래서 전달 시뮬레이터는 단일 값이 아니라 범위를 출력하고, 각 경계가 어느 기준점에서 나왔는지를 함께 표시하도록 설계합니다.</li>
+<li data-en="One preclinical lesson is built in as a hard rule: a capsid that works through a receptor humans do not have does not work in humans. AAV-PHP.eB reaches 40–50× AAV9 in mice through LY6A, a protein humans lack, and falls back to roughly AAV9 in primates. Cross-species conservation of the receptor is therefore a multiplier in the model, not a footnote." data-ko="비임상의 교훈 하나는 아예 규칙으로 박아 넣었습니다. 사람에게 없는 수용체를 통해 작동하는 캡시드는 사람에게서 작동하지 않습니다."><b>비임상의 교훈 하나는 아예 규칙으로 박아 넣었습니다.</b> 사람에게 없는 수용체를 통해 작동하는 캡시드는 사람에게서 작동하지 않습니다. AAV-PHP.eB는 마우스에서 AAV9의 40~50배에 이르지만 그 통로인 LY6A는 사람에게 없는 단백질이고, 영장류에서는 AAV9 수준으로 돌아갑니다. 그래서 수용체의 종간 보존성은 각주가 아니라 모델 안의 곱셈 항입니다.</li>
 </ul>
 </div>
 </section>
@@ -922,11 +938,11 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <p data-en="Suggestions, corrections, joint work, plain curiosity — all welcome. Email is the fastest route, and every message is read personally." data-ko="제언, 오류 제보, 공동 연구, 단순한 궁금증까지 모두 환영합니다. 이메일이 가장 빠르며, 보내 주신 메시지는 직접 읽습니다.">제언, 오류 제보, 공동 연구, 단순한 궁금증까지 모두 환영합니다. 이메일이 가장 빠르며, 보내 주신 메시지는 직접 읽습니다.</p>
 <a class="mailbtn" href="mailto:sjlee0235@gmail.com">sjlee0235@gmail.com</a></div>
 <div class="term"><h3 data-en="Citation" data-ko="인용">인용</h3>
-<p class="ko-only">이성진, <i>SJ LABS — AAV 벡터 정제 공정 시뮬레이터 (MVP)</i>, 중앙대학교 약학대학 약학과, 2026.</p>
-<p class="en-only">Sungjin Lee, <i>SJ LABS — AAV Vector Purification Process Simulator (MVP)</i>, College of Pharmacy, Chung-Ang University, 2026.</p>
-<p data-en="When citing, please note that the figures are simulation (Grade 1) and not yet experimentally validated. It keeps the record straight for the next reader." data-ko="인용하실 때는 해당 수치가 이론 시뮬레이션(등급 1)이며 실험 검증 전이라는 점을 함께 적어 주세요. 다음 독자를 위한 정확한 기록이 됩니다.">인용하실 때는 해당 수치가 이론 시뮬레이션(등급 1)이며 실험 검증 전이라는 점을 함께 적어 주세요. 다음 독자를 위한 정확한 기록이 됩니다.</p></div>
+<p class="ko-only">이성진, <i>SJ LABS — AAV 뇌질환 유전자치료제 연구</i>, 중앙대학교 약학대학 약학과, 2026.</p>
+<p class="en-only">Sungjin Lee, <i>SJ LABS — AAV Gene Therapy for Brain Disease</i>, College of Pharmacy, Chung-Ang University, 2026.</p>
+<p data-en="When citing, please carry the grade of the figure with it — whether it was measured in humans, extrapolated from animals, or produced by simulation (Grade 1, not yet experimentally validated). It keeps the record straight for the next reader." data-ko="인용하실 때는 해당 수치의 등급을 함께 적어 주세요. 사람에서 측정된 값인지, 동물 데이터를 외삽한 값인지, 이론 시뮬레이션(등급 1, 실험 검증 전) 출력인지를 밝혀 주시면 됩니다. 다음 독자를 위한 정확한 기록이 됩니다.">인용하실 때는 해당 수치의 등급을 함께 적어 주세요. 사람에서 측정된 값인지, 동물 데이터를 외삽한 값인지, 이론 시뮬레이션(등급 1, 실험 검증 전) 출력인지를 밝혀 주시면 됩니다. 다음 독자를 위한 정확한 기록이 됩니다.</p></div>
 <div class="term"><h3 data-en="Scope &amp; limitations" data-ko="범위와 한계">범위와 한계</h3>
-<p data-en="The analysis here is a theoretical estimate from public information and does not reflect any company's actual process. It evaluates no specific product; its subject is the room left for process improvement. It is not a basis for medical or investment decisions." data-ko="여기의 분석은 공개 자료에 근거한 이론적 추정이며, 특정 기업의 실제 제조공정을 반영하지 않습니다. 특정 제품을 평가하거나 비판하려는 것이 아니라 공정 개선의 여지를 다룹니다. 의학적·투자적 판단의 근거로는 쓸 수 없습니다.">여기의 분석은 공개 자료에 근거한 이론적 추정이며, 특정 기업의 실제 제조공정을 반영하지 않습니다. 특정 제품을 평가하거나 비판하려는 것이 아니라 공정 개선의 여지를 다룹니다. 의학적·투자적 판단의 근거로는 쓸 수 없습니다.</p></div>
+<p data-en="The analysis here is a theoretical estimate from public information and does not reflect any company's actual process. It evaluates no specific product; its subject is the room left for process improvement and the delivery efficiency that could be expected of a vector design. Nothing here is medical advice, a treatment recommendation, or a claim that any therapy works. It is not a basis for medical or investment decisions, and no patient should act on it." data-ko="여기의 분석은 공개 자료에 근거한 이론적 추정이며, 특정 기업의 실제 제조공정을 반영하지 않습니다. 특정 제품을 평가하거나 비판하려는 것이 아니라 공정 개선의 여지와 벡터 설계에서 기대되는 전달 효율을 다룹니다. 이 사이트의 어떤 내용도 의학적 조언이나 치료 권고가 아니며, 특정 치료제의 효과를 보증하지 않습니다. 의학적·투자적 판단의 근거로 쓸 수 없고, 환자 본인의 치료 결정에 사용해서는 안 됩니다.">여기의 분석은 공개 자료에 근거한 이론적 추정이며, 특정 기업의 실제 제조공정을 반영하지 않습니다. 특정 제품을 평가하거나 비판하려는 것이 아니라 공정 개선의 여지와 벡터 설계에서 기대되는 전달 효율을 다룹니다. 이 사이트의 어떤 내용도 의학적 조언이나 치료 권고가 아니며, 특정 치료제의 효과를 보증하지 않습니다. 의학적·투자적 판단의 근거로 쓸 수 없고, 환자 본인의 치료 결정에 사용해서는 안 됩니다.</p></div>
 </div>
 </section>
 </div></div>
@@ -1298,11 +1314,11 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <div class="sitefoot"><div class="in">
 <div>
 <p><b><span class="ko-only">이성진</span><span class="en-only">Sungjin Lee</span></b><span data-en=" · Chung-Ang University, College of Pharmacy" data-ko=" · 중앙대학교 약학대학 약학과 6학년"> · 중앙대학교 약학대학 약학과 6학년</span></p>
-<p data-en="SJ LABS — manufacturing-cost reduction for expensive medicines" data-ko="SJ LABS — 고가 의약품 제조공정 원가 저감 연구">SJ LABS — 고가 의약품 제조공정 원가 저감 연구</p>
+<p data-en="SJ LABS — AAV gene therapy for brain disease" data-ko="SJ LABS — AAV 뇌질환 유전자치료제 연구">SJ LABS — AAV 뇌질환 유전자치료제 연구</p>
 <p style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;margin-top:12px">SJL-2026-01 · REV. MVP · 2026-07</p>
 </div>
 <div class="disc">
-<b data-en="Notice" data-ko="고지">고지</b><span data-en=" — Independent theoretical research; not an official position of any affiliated institution. Grade 1 values are unvalidated and must not ground real process design or decisions. Free for research/education (PolyForm NC 1.0.0 / CC BY-NC-SA 4.0); commercial use requires prior agreement." data-ko=" — 개인 연구자가 수행하는 이론 연구이며 소속 기관의 공식 입장이 아닙니다. 등급 1로 표기된 값은 실험 검증 전이므로 실제 공정 설계나 의사결정의 근거로 사용될 수 없습니다. 연구·교육 목적 이용은 무료이며(PolyForm NC 1.0.0 / CC BY-NC-SA 4.0), 상업적 이용은 사전 협의가 필요합니다."> — 개인 연구자가 수행하는 이론 연구이며 소속 기관의 공식 입장이 아닙니다. 등급 1로 표기된 값은 실험 검증 전이므로 실제 공정 설계나 의사결정의 근거로 사용될 수 없습니다. 연구·교육 목적 이용은 무료이며(PolyForm NC 1.0.0 / CC BY-NC-SA 4.0), 상업적 이용은 사전 협의가 필요합니다.</span>
+<b data-en="Notice" data-ko="고지">고지</b><span data-en=" — Independent theoretical research; not an official position of any affiliated institution. Not medical advice and not a treatment recommendation. Grade 1 values are unvalidated and must not ground real process design or decisions; figures extrapolated from animal data are not evidence of effect in humans. Free for research/education (PolyForm NC 1.0.0 / CC BY-NC-SA 4.0); commercial use requires prior agreement." data-ko=" — 개인 연구자가 수행하는 이론 연구이며 소속 기관의 공식 입장이 아닙니다. 의학적 조언이나 치료 권고가 아닙니다. 등급 1로 표기된 값은 실험 검증 전이므로 실제 공정 설계나 의사결정의 근거로 사용될 수 없으며, 동물 데이터를 외삽한 수치는 사람에서의 효과를 뜻하지 않습니다. 연구·교육 목적 이용은 무료이며(PolyForm NC 1.0.0 / CC BY-NC-SA 4.0), 상업적 이용은 사전 협의가 필요합니다."> — 개인 연구자가 수행하는 이론 연구이며 소속 기관의 공식 입장이 아닙니다. 의학적 조언이나 치료 권고가 아닙니다. 등급 1로 표기된 값은 실험 검증 전이므로 실제 공정 설계나 의사결정의 근거로 사용될 수 없으며, 동물 데이터를 외삽한 수치는 사람에서의 효과를 뜻하지 않습니다. 연구·교육 목적 이용은 무료이며(PolyForm NC 1.0.0 / CC BY-NC-SA 4.0), 상업적 이용은 사전 협의가 필요합니다.</span>
 </div>
 </div></div>
 <script>
@@ -1434,8 +1450,8 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
     document.getElementById("lang-ko").setAttribute("aria-pressed", String(lang==="ko"));
     document.getElementById("lang-en").setAttribute("aria-pressed", String(lang==="en"));
     document.title = (lang==="ko")
-      ? "SJ LABS — 고가 의약품 제조공정 원가 저감 연구"
-      : "SJ LABS — Manufacturing-cost reduction for expensive medicines";
+      ? "SJ LABS — AAV 뇌질환 유전자치료제 연구"
+      : "SJ LABS — AAV gene therapy for brain disease";
     // 프로젝트 뷰가 이미 초기화됐으면 DOM 번역 + 캔버스 다시 그림
     ["sim","cmp"].forEach(function(k){ if(inited[k]) translateView(k); });
     document.dispatchEvent(new Event("sjrelayout"));
