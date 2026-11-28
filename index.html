@@ -716,6 +716,69 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
   .libview h1{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){.libview, .libview *{transition:none!important}}
+/* ═══ 전달 시뮬레이터 ═══════════════════════════════════ */
+.deldeck{display:grid;grid-template-columns:252px minmax(0,1fr) 244px;gap:14px;margin:20px 0 0;align-items:start}
+.dpanel{background:var(--plate);border:1px solid var(--rule);border-radius:3px;padding:14px 15px}
+.dpanel h3{margin:0 0 13px;font-size:10.5px;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink-dim)}
+.dfield{margin:0 0 14px}
+.dfield:last-child{margin-bottom:0}
+.dfield>label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  font-size:12px;color:var(--ink-dim);margin:0 0 6px}
+.dfield .v{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-hi)}
+.dfield select{width:100%;font-family:inherit;font-size:12.5px;padding:6px 7px;
+  background:var(--plate-2);color:var(--ink);border:1px solid var(--rule);border-radius:2px}
+.dfield input[type=range]{width:100%;accent-color:var(--fluid)}
+.seg{display:flex;gap:3px}
+.seg button{flex:1;font-family:inherit;font-size:11.5px;padding:5px 3px;background:transparent;
+  border:1px solid var(--rule);border-radius:2px;color:var(--ink-dim);cursor:pointer;transition:.13s}
+.seg button[aria-pressed="true"]{color:var(--fluid);border-color:var(--fluid);
+  background:color-mix(in srgb,var(--fluid) 10%,transparent)}
+.dhint{font-size:11px;line-height:1.65;color:var(--ink-dim);margin:7px 0 0}
+/* 손실 사슬 */
+/* 홈 뷰에 이미 .chain이 있으므로 이름을 분리한다 */
+.dchain{display:flex;flex-direction:column;gap:9px}
+.crow{display:grid;grid-template-columns:152px minmax(0,1fr) 74px;gap:11px;align-items:center}
+.crow .ck{font-size:12px;color:var(--ink);line-height:1.35}
+.crow .ck small{display:block;font-size:10.5px;color:var(--ink-dim)}
+.ctrack{display:block;height:24px;border-radius:2px;
+  background:color-mix(in srgb,var(--rule) 45%,transparent);overflow:hidden}
+/* span이라 display:block을 반드시 줘야 width·height가 먹는다 */
+.cfill{display:block;height:100%;border-radius:2px;transition:width .18s linear;min-width:2px}
+.cfill.gC{background:var(--genome)}
+.cfill.gP{background:var(--ink-dim)}
+.cfill.gT{background:var(--aex)}
+.cfill.gX{background:var(--waste)}
+.crow.weak .ctrack{outline:1.5px solid var(--aex);outline-offset:1px}
+.crow .cg{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.05em;
+  color:var(--ink-dim);text-align:right}
+/* 출력 */
+.orow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:9px 0;border-bottom:1px solid var(--rule);font-size:12px;color:var(--ink-dim)}
+.orow:last-child{border-bottom:0}
+.orow .ov{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-hi);text-align:right}
+.orow .ov small{display:block;font-size:10px;color:var(--ink-dim);font-family:inherit}
+.verdict-box{margin:12px 0 0;padding:10px 12px;border-radius:2px;font-size:11.5px;line-height:1.65;
+  border:1px solid var(--rule)}
+.verdict-box.ok{border-left:3px solid var(--fluid)}
+.verdict-box.warn{border-left:3px solid var(--aex)}
+.verdict-box.bad{border-left:3px solid var(--waste);color:var(--waste)}
+.verdict-box b{color:var(--ink-hi);font-weight:500}
+.verdict-box.bad b{color:var(--waste)}
+/* 민감도 */
+.sens{display:flex;flex-direction:column;gap:8px;margin:12px 0 0}
+.srow{display:grid;grid-template-columns:170px minmax(0,1fr) 54px;gap:11px;align-items:center;font-size:12px}
+.srow .sk{color:var(--ink)}
+.strack{display:block;height:9px;border-radius:2px;
+  background:color-mix(in srgb,var(--rule) 45%,transparent);overflow:hidden}
+.sfill{display:block;height:100%;background:var(--fluid);border-radius:2px;transition:width .18s}
+.srow .sv{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-dim);text-align:right}
+@media (max-width:1080px){.deldeck{grid-template-columns:1fr}}
+@media (max-width:560px){
+  .crow{grid-template-columns:118px minmax(0,1fr);row-gap:3px}
+  .crow .cg{grid-column:1 / -1;text-align:left}
+  .srow{grid-template-columns:130px minmax(0,1fr) 48px}
+}
 </style>
 </head>
 <body>
@@ -728,6 +791,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <button aria-selected="false" data-en="Comparison" data-go="cmp" data-ko="공정 비교" role="tab">공정 비교</button>
 <button aria-selected="false" data-en="Capsids" data-go="cap" data-ko="캡시드" role="tab">캡시드</button>
 <button aria-selected="false" data-en="Target genes" data-go="gene" data-ko="표적 유전자" role="tab">표적 유전자</button>
+<button aria-selected="false" data-en="Delivery simulator" data-go="del" data-ko="전달 시뮬레이터" role="tab">전달 시뮬레이터</button>
 <button aria-selected="false" data-en="Terms" data-go="terms" data-ko="이용 조건" role="tab">이용 조건</button>
 </div>
 </div>
@@ -1646,6 +1710,97 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 </ol></div>
 </div>
 </div>
+<!-- ══════════════════ 전달 시뮬레이터 ══════════════════ -->
+<div class="view libview" id="view-del">
+<div class="viewhead">
+<div class="crumb">SJ LABS / <span data-en="Project 02 · Brain delivery" data-ko="프로젝트 02 · 뇌 전달">프로젝트 02 · 뇌 전달</span> / SJL-2026-02-C</div>
+<div class="byline"><b><span class="ko-only">이성진</span><span class="en-only">Sungjin Lee</span></b><span data-en=" · Chung-Ang University, College of Pharmacy" data-ko=" · 중앙대학교 약학대학 약학과 6학년"> · 중앙대학교 약학대학 약학과 6학년</span><br/><span data-en="Delivery simulator · delivery axis" data-ko="전달 시뮬레이터 · 전달 축">전달 시뮬레이터 · 전달 축</span></div>
+</div>
+<div class="wrap">
+<h1 data-en="Brain delivery simulator — delivery axis" data-ko="뇌 전달 시뮬레이터 — 전달 축">뇌 전달 시뮬레이터 — 전달 축</h1>
+<p class="lede" data-en="Pick a capsid, a route and a dose, and this estimates how much vector would reach the brain of an adult, what fraction of neurons that might transduce, whether the dose stays inside the safety window, and what it would cost to make. Every output is a band, never a single number." data-ko="캡시드와 투여 경로와 용량을 고르면, 성인의 뇌에 벡터가 얼마나 닿을지, 그것이 뉴런의 몇 퍼센트를 형질도입할지, 그 용량이 안전창 안에 있는지, 그리고 만드는 데 얼마가 들지를 추정합니다. 모든 출력은 단일 숫자가 아니라 띠입니다.">캡시드와 투여 경로와 용량을 고르면, 성인의 뇌에 벡터가 얼마나 닿을지, 그것이 뉴런의 몇 퍼센트를 형질도입할지, 그 용량이 안전창 안에 있는지, 그리고 만드는 데 얼마가 들지를 추정합니다. 모든 출력은 단일 숫자가 아니라 띠입니다.</p>
+<div class="keynote" data-rich data-en="&lt;b&gt;Delivery axis only.&lt;/b&gt; This computes gates G1–G5 — dose, neutralising antibodies, barrier crossing, brain distribution and transduction — plus the safety window and the manufacturing cost. The therapeutic-effect axis (G6–G7) is deliberately absent: the direction of the LX1001 biomarker change is known but its magnitude is not, and a number invented to fill that gap would be worse than no number. &lt;b&gt;No gene is selected here&lt;/b&gt; because, on the evidence available, delivery does not depend on which gene is carried." data-ko="&lt;b&gt;전달 축만 계산합니다.&lt;/b&gt; 관문 G1–G5 — 용량, 중화항체, 장벽 통과, 뇌 분포, 형질도입 — 과 안전창, 제조 원가까지입니다. 치료 효과 축(G6–G7)은 일부러 비워 두었습니다. LX1001 바이오마커 변화의 방향은 알지만 크기를 모르고, 그 자리를 지어낸 숫자로 메우는 것은 숫자가 없는 것보다 나쁩니다. &lt;b&gt;유전자를 고르지 않는 이유&lt;/b&gt;는 확보된 근거 안에서 전달 효율이 어떤 유전자를 싣는지에 좌우되지 않기 때문입니다."><b>전달 축만 계산합니다.</b> 관문 G1–G5 — 용량, 중화항체, 장벽 통과, 뇌 분포, 형질도입 — 과 안전창, 제조 원가까지입니다. 치료 효과 축(G6–G7)은 일부러 비워 두었습니다. LX1001 바이오마커 변화의 방향은 알지만 크기를 모르고, 그 자리를 지어낸 숫자로 메우는 것은 숫자가 없는 것보다 나쁩니다. <b>유전자를 고르지 않는 이유</b>는 확보된 근거 안에서 전달 효율이 어떤 유전자를 싣는지에 좌우되지 않기 때문입니다.</div>
+<div class="gpkey">
+<span class="gp gp-c" data-en="Clinical · measured in humans" data-ko="임상 · 사람 실측">임상 · 사람 실측</span>
+<span class="gp" data-en="Preclinical · animal" data-ko="비임상 · 동물">비임상 · 동물</span>
+<span class="gp gp-pc" data-en="P→C · extrapolated" data-ko="P→C · 임상 외삽">P→C · 임상 외삽</span>
+<span class="gp gp-t" data-en="Theory · unverified" data-ko="이론 · 미검증">이론 · 미검증</span>
+</div>
+
+<div class="deldeck">
+<section class="dpanel">
+<h3 data-en="Design inputs" data-ko="설계 입력">설계 입력</h3>
+<div class="dfield">
+<label for="d_capsid"><span data-en="Capsid" data-ko="캡시드">캡시드</span></label>
+<select id="d_capsid"></select>
+<p class="dhint" id="d_capnote"></p>
+</div>
+<div class="dfield">
+<label><span data-en="Route" data-ko="투여 경로">투여 경로</span></label>
+<div class="seg" id="d_route">
+<button data-en="IV" data-ko="정맥" data-v="iv" type="button">정맥</button>
+<button data-en="Intrathecal" data-ko="척수강내" data-v="it" type="button">척수강내</button>
+<button data-en="ICM" data-ko="대수조내" data-v="icm" type="button">대수조내</button>
+</div>
+</div>
+<div class="dfield">
+<label for="d_dose"><span data-en="Total dose" data-ko="총 투여량">총 투여량</span><span class="v" id="d_dosev"></span></label>
+<input id="d_dose" max="16" min="12" step="0.05" type="range" value="14.5"/>
+<p class="dhint" id="d_doseper"></p>
+</div>
+<div class="dfield">
+<label for="d_weight"><span data-en="Body weight" data-ko="체중">체중</span><span class="v" id="d_weightv"></span></label>
+<input id="d_weight" max="100" min="3" step="1" type="range" value="70"/>
+</div>
+<div class="dfield">
+<label><span data-en="Pre-existing NAb" data-ko="기존 중화항체">기존 중화항체</span></label>
+<div class="seg" id="d_nab">
+<button data-en="Negative" data-ko="음성" data-v="neg" type="button">음성</button>
+<button data-en="Positive" data-ko="양성" data-v="pos" type="button">양성</button>
+<button data-en="Unknown" data-ko="모름" data-v="unk" type="button">모름</button>
+</div>
+</div>
+</section>
+
+<section class="dpanel">
+<h3 data-en="Loss cascade" data-ko="손실 사슬">손실 사슬</h3>
+<div class="dchain" id="d_chain"></div>
+<div class="verdict-box" id="d_safety"></div>
+</section>
+
+<section class="dpanel">
+<h3 data-en="Output" data-ko="출력">출력</h3>
+<div id="d_out"></div>
+<div class="verdict-box" id="d_conf"></div>
+</section>
+</div>
+
+<h2 data-en="Narrowing the band" data-ko="이 띠를 좁히려면">이 띠를 좁히려면</h2>
+<p class="sectnote" data-en="Each bar shows how much the transduction band would shrink if that one constant were measured and the others left as they are. The longest bar is what to measure first. A constant showing 0% does not enter the calculation for the route or capsid currently selected. The shares overlap, so they do not add to 100%." data-ko="각 막대는 그 상수 하나만 측정되고 나머지는 그대로일 때 형질도입 띠가 얼마나 좁아지는지를 보여 줍니다. 가장 긴 막대가 먼저 재야 할 값입니다. 0 %로 나오는 상수는 지금 고른 경로나 캡시드에서는 계산에 들어가지 않는 값입니다. 기여분끼리 겹치는 부분이 있어 합이 100 %가 되지는 않습니다.">각 막대는 그 상수 하나만 측정되고 나머지는 그대로일 때 형질도입 띠가 얼마나 좁아지는지를 보여 줍니다. 가장 긴 막대가 먼저 재야 할 값입니다. 0 %로 나오는 상수는 지금 고른 경로나 캡시드에서는 계산에 들어가지 않는 값입니다. 기여분끼리 겹치는 부분이 있어 합이 100 %가 되지는 않습니다.</p>
+<div class="sens" id="d_sens"></div>
+
+<h2 data-en="Assumptions and limits" data-ko="가정과 한계">가정과 한계</h2>
+<ul class="deflist">
+<li><span class="dt" data-en="Anchor-relative" data-ko="기준점 상대 계산">기준점 상대 계산</span><span class="dd" data-en="Nothing is computed from first principles. Every result is the measured anchor for that route, scaled by the dose ratio and the capsid factor. Change the anchor and every number moves." data-ko="어떤 값도 제1원리에서 계산하지 않습니다. 모든 결과는 해당 경로의 실측 기준점에 용량비와 캡시드 계수를 곱한 것입니다. 기준점이 바뀌면 모든 숫자가 함께 움직입니다.">어떤 값도 제1원리에서 계산하지 않습니다. 모든 결과는 해당 경로의 실측 기준점에 용량비와 캡시드 계수를 곱한 것입니다. 기준점이 바뀌면 모든 숫자가 함께 움직입니다.</span></li>
+<li><span class="dt" data-en="Linear in dose" data-ko="용량 선형 가정">용량 선형 가정</span><span class="dd" data-en="Delivery is taken as proportional to dose. Real systems saturate — receptor occupancy, capsid clearance and tissue capacity all plateau — so high-dose predictions are optimistic." data-ko="전달이 용량에 비례한다고 둡니다. 실제 계는 포화합니다. 수용체 점유, 캡시드 제거, 조직 수용력 모두 한계가 있으므로 고용량 구간의 예측은 낙관 쪽으로 치우칩니다.">전달이 용량에 비례한다고 둡니다. 실제 계는 포화합니다. 수용체 점유, 캡시드 제거, 조직 수용력 모두 한계가 있으므로 고용량 구간의 예측은 낙관 쪽으로 치우칩니다.</span></li>
+<li><span class="dt" data-en="Receptor factor" data-ko="수용체 계수">수용체 계수</span><span class="dd" data-rich data-en="Conservation multiplies only the &lt;b&gt;excess above AAV9&lt;/b&gt;: effective fold = 1 + (measured fold − 1) × conservation. A capsid whose receptor humans lack therefore falls back to AAV9, not to zero." data-ko="보존성은 &lt;b&gt;AAV9을 넘는 초과분에만&lt;/b&gt; 곱합니다. 유효 배수 = 1 + (측정 배수 − 1) × 보존성. 그래서 사람에게 수용체가 없는 캡시드는 0이 아니라 AAV9 수준으로 돌아갑니다.">보존성은 <b>AAV9을 넘는 초과분에만</b> 곱합니다. 유효 배수 = 1 + (측정 배수 − 1) × 보존성. 그래서 사람에게 수용체가 없는 캡시드는 0이 아니라 AAV9 수준으로 돌아갑니다.</span></li>
+<li><span class="dt" data-en="IV brain value" data-ko="정맥 경로 뇌 값">정맥 경로 뇌 값</span><span class="dd" data-rich data-en="The only human IV anchor is motor neurons from onasemnogene autopsies — &lt;b&gt;not brain parenchyma&lt;/b&gt;. A surrogate factor of 0.05–1.0 stands in for that step, which is why the IV band is much wider than the CSF routes." data-ko="정맥 경로의 유일한 사람 기준점은 오나셈노진 부검의 운동신경세포 값이며 &lt;b&gt;뇌 실질이 아닙니다&lt;/b&gt;. 그 간극을 0.05–1.0의 대리 계수로 메우고 있어, 정맥 경로의 띠가 CSF 경로보다 훨씬 넓습니다.">정맥 경로의 유일한 사람 기준점은 오나셈노진 부검의 운동신경세포 값이며 <b>뇌 실질이 아닙니다</b>. 그 간극을 0.05–1.0의 대리 계수로 메우고 있어, 정맥 경로의 띠가 CSF 경로보다 훨씬 넓습니다.</span></li>
+<li><span class="dt" data-en="Transduction constant" data-ko="형질도입 상수">형질도입 상수</span><span class="dd" data-rich data-en="G5 uses f = 1 − exp(−k · vg/DG) with k between 0.15 and 0.8. &lt;b&gt;k has never been measured&lt;/b&gt;; the form of the curve is an assumption too. This is the weakest link in the chain." data-ko="G5는 f = 1 − exp(−k · vg/DG)를 쓰고 k는 0.15에서 0.8 사이입니다. &lt;b&gt;k는 측정된 적이 없으며&lt;/b&gt; 곡선의 형태 자체도 가정입니다. 사슬에서 가장 약한 고리입니다.">G5는 f = 1 − exp(−k · vg/DG)를 쓰고 k는 0.15에서 0.8 사이입니다. <b>k는 측정된 적이 없으며</b> 곡선의 형태 자체도 가정입니다. 사슬에서 가장 약한 고리입니다.</span></li>
+<li><span class="dt" data-en="Hepatotoxicity unit" data-ko="간독성 단위">간독성 단위</span><span class="dd" data-rich data-en="The source states severe hepatotoxicity above 5×10¹³ vg without naming the unit. It is read here as &lt;b&gt;vg/kg&lt;/b&gt;, consistent with the 1.1×10¹⁴ vg/kg Zolgensma dose at which about a third of patients had an event. If the source meant total vg, the threshold is far stricter than shown." data-ko="출처는 5×10¹³ vg 초과에서 중증 간독성이라고만 적고 단위를 밝히지 않습니다. 여기서는 &lt;b&gt;vg/kg&lt;/b&gt;으로 읽었고, 약 1/3에서 이상반응이 난 졸겐스마 1.1×10¹⁴ vg/kg과 일관됩니다. 출처가 총 vg를 뜻했다면 실제 역치는 여기 표시된 것보다 훨씬 엄격합니다.">출처는 5×10¹³ vg 초과에서 중증 간독성이라고만 적고 단위를 밝히지 않습니다. 여기서는 <b>vg/kg</b>으로 읽었고, 약 1/3에서 이상반응이 난 졸겐스마 1.1×10¹⁴ vg/kg과 일관됩니다. 출처가 총 vg를 뜻했다면 실제 역치는 여기 표시된 것보다 훨씬 엄격합니다.</span></li>
+<li><span class="dt" data-en="Cost" data-ko="원가">원가</span><span class="dd" data-en="US$20,000–30,000 per 10¹⁴ vg, from a published review of current downstream processes. It already reflects today's purification yields, so it is not multiplied by yield again here." data-ko="10¹⁴ vg당 2만–3만 달러로, 현행 다운스트림 공정을 다룬 공개 리뷰에서 가져왔습니다. 현재의 정제 수율이 이미 반영된 값이라 여기서 수율을 다시 곱하지 않습니다.">10¹⁴ vg당 2만–3만 달러로, 현행 다운스트림 공정을 다룬 공개 리뷰에서 가져왔습니다. 현재의 정제 수율이 이미 반영된 값이라 여기서 수율을 다시 곱하지 않습니다.</span></li>
+</ul>
+
+<h2 data-en="Sources" data-ko="출처">출처</h2>
+<div class="srcbox"><ol>
+<li data-en="Capsid factors, receptor conservation, delivery anchors and safety thresholds: see the Capsids tab, which carries the full source list." data-ko="캡시드 계수, 수용체 보존성, 전달 기준점, 안전 역치는 캡시드 탭에 출처 전체가 정리되어 있습니다.">캡시드 계수, 수용체 보존성, 전달 기준점, 안전 역치는 캡시드 탭에 출처 전체가 정리되어 있습니다.</li>
+<li>Biodistribution of onasemnogene abeparvovec DNA, mRNA and SMN protein in human tissue. <a href="https://www.researchgate.net/publication/355057910_Biodistribution_of_onasemnogene_abeparvovec_DNA_mRNA_and_SMN_protein_in_human_tissue" rel="noopener" target="_blank">ResearchGate</a></li>
+<li>Development of intrathecal AAV9 gene therapy for giant axonal neuropathy. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5948230/" rel="noopener" target="_blank">PMC</a></li>
+<li>AXO-AAV-GM2 dose-escalation protocol (CSF-volume scaling factors). <a href="https://cdn.clinicaltrials.gov/large-docs/35/NCT04669535/Prot_SAP_000.pdf" rel="noopener" target="_blank">ClinicalTrials.gov</a></li>
+<li>rAAV immunogenicity, toxicity and durability in 255 clinical trials: a meta-analysis. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9647052/" rel="noopener" target="_blank">PMC</a></li>
+<li>Downstream processing of AAV-based gene therapy vectors — COGS of US$20–30k per 10¹⁴ vg dose. <a href="https://www.sciencedirect.com/science/article/pii/S138358662501648X" rel="noopener" target="_blank">ScienceDirect</a></li>
+</ol></div>
+</div>
+</div>
 <div class="sitefoot"><div class="in">
 <div>
 <p><b><span class="ko-only">이성진</span><span class="en-only">Sungjin Lee</span></b><span data-en=" · Chung-Ang University, College of Pharmacy" data-ko=" · 중앙대학교 약학대학 약학과 6학년"> · 중앙대학교 약학대학 약학과 6학년</span></p>
@@ -1661,15 +1816,17 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 (function(){
   "use strict";
   // cap·gene은 정적 자료 뷰라 지연 초기화가 필요 없다 (data-ko/data-en으로 번역)
-  var views  = {home:"view-home", sim:"view-sim", cmp:"view-cmp", cap:"view-cap", gene:"view-gene"};
+  var views  = {home:"view-home", sim:"view-sim", cmp:"view-cmp",
+                cap:"view-cap", gene:"view-gene", del:"view-del"};
+  var INITFN = {sim:"__initSim", cmp:"__initCmp", del:"__initDel"};
   var curTab = "home";
   var curLang = "ko";
-  var inited = {sim:false, cmp:false};
+  var inited = {sim:false, cmp:false, del:false};
 
   window.__lang = "ko";
 
   function runInit(kind){
-    var fn = window["__init" + (kind==="sim"?"Sim":"Cmp")];
+    var fn = INITFN[kind] && window[INITFN[kind]];
     if(typeof fn === "function"){ try{ fn(); }catch(e){ console.error(e); } inited[kind]=true; }
   }
 
@@ -1682,7 +1839,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
     document.querySelectorAll('.tabs button').forEach(function(b){
       b.setAttribute("aria-selected", String(b.dataset.go === key));
     });
-    if((curTab==="sim"||curTab==="cmp") && !inited[curTab]) runInit(curTab);
+    if(INITFN[curTab] && !inited[curTab]) runInit(curTab);
     // 진입 시 현재 언어로 DOM 라벨 번역 + 캔버스 재도색
     translateView(curTab);
     document.dispatchEvent(new Event("sjrelayout"));
@@ -1792,6 +1949,8 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
       : "SJ LABS — AAV gene therapy for brain disease";
     // 프로젝트 뷰가 이미 초기화됐으면 DOM 번역 + 캔버스 다시 그림
     ["sim","cmp"].forEach(function(k){ if(inited[k]) translateView(k); });
+    // 전달 시뮬레이터는 출력 문자열을 JS가 만들므로 언어가 바뀌면 다시 그린다
+    if(typeof window.__delRender === "function") window.__delRender();
     document.dispatchEvent(new Event("sjrelayout"));
     window.dispatchEvent(new Event("resize"));
   }
@@ -5949,6 +6108,302 @@ document.addEventListener('sjtheme', function(){ try{ C = __sjPalette(); if(type
 
 document.addEventListener('sjrelayout', function(){ try{ if(typeof render==='function') render(); if(typeof cascade==='function') cascade(); }catch(e){} });
 
+};
+</script>
+<script>
+/* 뇌 전달 시뮬레이터 — 전달 축 (첫 진입 시 실행)
+   모든 수식은 순수 함수로 두어 개별 검증이 가능하게 한다.
+   시나리오 인덱스 0 = 보수, 1 = 중앙, 2 = 낙관. */
+window.__initDel = function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var L = function(ko, en){ return (window.__lang === "en") ? en : ko; };
+
+/* ── 1. 상수표 ───────────────────────────────────────────
+   fold  : 보고된 AAV9 대비 배수 [보수, 중앙, 낙관] — 측정된 종에서의 값
+   cons  : 사람에서의 수용체 보존 계수 [보수, 중앙, 낙관]
+   유효 배수 = 1 + (fold − 1) × cons  — 보존성은 AAV9 초과분에만 곱한다 */
+var CAPSIDS = [
+  {id:"aav9", name:"AAV9", fold:[1,1,1], cons:[1,1,1], grade:"C",
+   ko:"유일하게 사람에서 뇌 전달 실적이 있는 기준 캡시드입니다.",
+   en:"The reference capsid, and the only one with a record of brain delivery in humans."},
+  {id:"phpeb", name:"AAV-PHP.eB", fold:[40,45,50], cons:[0,0,0], grade:"P",
+   ko:"마우스 40–50배. 통로인 LY6A가 사람에게 없어 AAV9 수준으로 돌아갑니다.",
+   en:"40–50× in mice. Its route LY6A is absent in humans, so it falls back to AAV9."},
+  {id:"vcap102", name:"VCAP-102", fold:[20,40,400], cons:[0.5,0.8,1.0], grade:"P",
+   ko:"ALPL 경유. 마우스·돼지·사람·붉은털원숭이 4종에서 수용체가 보존돼 외삽이 가장 안전합니다.",
+   en:"Via ALPL, conserved across mouse, pig, human and rhesus — the safest extrapolation available."},
+  {id:"bihtfr1", name:"BI-hTFR1", fold:[40,45,50], cons:[0.3,0.6,1.0], grade:"P",
+   ko:"사람 TfR1 설계. hTFRC 녹인 마우스 값이며 독립 재현이 아직 약합니다.",
+   en:"Designed for human TfR1. Measured in hTFRC knock-in mice; independent replication is still thin."},
+  {id:"ca4", name:"9P31 · 9P36 · hCA4-IV77", fold:[1,5,20], cons:[0.4,0.7,1.0], grade:"P",
+   ko:"CA-IV 경유, 영장류 보존. 개선은 보고됐으나 배수가 공개되지 않아 띠가 넓습니다.",
+   en:"Via primate-conserved CA-IV. Improvement is reported but no fold figure is published, so the band is wide."},
+  {id:"capb10", name:"AAV.CAP-B10 / B22", fold:[1,5,20], cons:[0.2,0.5,1.0], grade:"P",
+   ko:"마모셋에서 개선. 수용체가 LRP6 계열로 추정될 뿐이라 보존 계수가 불확실합니다.",
+   en:"Improved in marmoset. Its receptor is only presumed to be LRP6, so conservation is uncertain."},
+  {id:"capmac", name:"CAP-Mac", fold:[1,5,20], cons:[0.2,0.5,1.0], grade:"P",
+   ko:"유아 마카크에서 개선. 성체·사람으로의 외삽 근거가 없습니다.",
+   en:"Improved in infant macaque. There is no basis for extrapolating to adults or humans."},
+  {id:"db3", name:"AAV-DB3", fold:[20,50,400], cons:[0.2,0.5,1.0], grade:"P",
+   ko:"NHP 20–400배 범위에 포함된다는 리뷰 기술 외에 공개 자료가 적습니다.",
+   en:"Little is published beyond a review placing it in the 20–400× NHP band."}
+];
+
+/* 경로별 기준점.
+   anchorDose : 그 기준점이 측정된 총 투여량 (vg). NHP 값은 사람으로 올릴 때 SCALE을 곱한다.
+   anchorVgDg : 그때 측정된 뇌 vg/diploid genome [보수, 중앙, 낙관] */
+var ROUTES = {
+  iv:  {anchorDose:4.4e14, anchorVgDg:[1.0,1.8,2.7], nhp:false, grade:"C",
+        ko:"정맥", en:"IV"},
+  it:  {anchorDose:5.8e13, anchorVgDg:[1.0,2.5,4.0], nhp:true,  grade:"P",
+        ko:"척수강내", en:"Intrathecal"},
+  icm: {anchorDose:2.0e13, anchorVgDg:[0.05,0.10,0.20], nhp:true, grade:"P",
+        ko:"대수조내", en:"ICM"}
+};
+
+var SCALE     = [18, 13, 10];          // NHP→사람 (뇌 질량 ×18 / CSF 부피 ×13 / ×10)
+var KTRANS    = [0.15, 0.40, 0.80];    // 형질도입 상수 k — 미측정
+var SURROGATE = [0.05, 0.30, 1.00];    // 정맥 경로: 운동신경세포 값을 뇌 실질 대리로 쓸 때의 계수
+var NAB_UNK   = [0.40, 0.55, 0.70];    // NAb 모름: 적격 환자 비율 (혈청유병률 30–60%의 뒤집음)
+var COST_PER_E14 = [30000, 25000, 20000]; // 10^14 vg당 USD — 보수가 비싼 쪽
+var HEPATO_VGKG = 5e13;                // 중증 간독성 역치 (vg/kg로 읽음)
+var DRG_TOTAL   = 4.2e14;              // DRG 독성 임상 보고 용량 (척수강내 총 vg)
+
+var S = {capsid:"aav9", route:"iv", logDose:14.5, weight:70, nab:"neg"};
+var PINS = ["scale","cons","k","surrogate"];
+
+function capsid(){
+  for(var i=0;i<CAPSIDS.length;i++) if(CAPSIDS[i].id===S.capsid) return CAPSIDS[i];
+  return CAPSIDS[0];
+}
+function pick(arr, i, pinned){ return pinned ? arr[1] : arr[i]; }
+
+/* ── 2. 계산 (수식 1개 = 함수 1개) ──────────────────────── */
+function effectiveFold(c, i, pin){            // G3
+  var f = pick(c.fold, i, false);
+  var k = pick(c.cons, i, pin === "cons");
+  return 1 + (f - 1) * k;
+}
+function anchorDoseForHuman(r, i, pin){       // G1·G4 기준점의 사람 환산
+  return r.nhp ? r.anchorDose * pick(SCALE, i, pin === "scale") : r.anchorDose;
+}
+function brainVgDg(i, pin){                   // G4
+  var r = ROUTES[S.route], c = capsid();
+  var total = Math.pow(10, S.logDose);
+  var base  = r.anchorVgDg[i] * (r.nhp ? 1 : pick(SURROGATE, i, pin === "surrogate"));
+  return base * (total / anchorDoseForHuman(r, i, pin)) * effectiveFold(c, i, pin);
+}
+function transduced(vgdg, i, pin){            // G5
+  return 1 - Math.exp(-pick(KTRANS, i, pin === "k") * vgdg);
+}
+function nabFactor(i){                        // G2
+  if(S.nab === "neg") return 1;
+  if(S.nab === "pos") return 0;
+  return NAB_UNK[i];
+}
+/* 출력은 "적격 환자 1명 기준"이다. NAb 모름은 집단의 적격 비율로만 쓰고
+   전달량 자체는 깎지 않는다 — 두 의미를 한 숫자에 섞지 않기 위해서다. */
+function scenario(i, pin){
+  var vg = brainVgDg(i, pin);
+  var blocked = (S.nab === "pos");
+  return {vgdg: blocked ? 0 : vg,
+          frac:  blocked ? 0 : transduced(vg, i, pin)};
+}
+function band(key, pin){
+  var v = [scenario(0,pin)[key], scenario(1,pin)[key], scenario(2,pin)[key]];
+  return {lo: Math.min.apply(null,v), mid: v[1], hi: Math.max.apply(null,v)};
+}
+function ratio(b){ return (b.lo > 0) ? b.hi / b.lo : Infinity; }
+
+/* ── 3. 서식 ─────────────────────────────────────────── */
+function sci(x){
+  if(!isFinite(x) || x <= 0) return "0";
+  if(x >= 0.01 && x < 1000){
+    return x >= 100 ? String(Math.round(x))
+         : x >= 10  ? x.toFixed(1)
+         : x >= 1   ? x.toFixed(2)
+                    : x.toFixed(3);
+  }
+  var e = Math.floor(Math.log10(x)), m = x / Math.pow(10, e);
+  return m.toFixed(1) + "×10" + sup(e);
+}
+function sup(n){
+  var map = {"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+  return String(n).split("").map(function(ch){ return map[ch] || ch; }).join("");
+}
+function pct(x){ return (x * 100 < 1 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) + " %"; }
+function money(x){
+  return x >= 1e6 ? "$" + (x / 1e6).toFixed(1) + "M"
+       : x >= 1e3 ? "$" + Math.round(x / 1e3) + "k" : "$" + Math.round(x);
+}
+function bandText(b, fmt){
+  return (ratio(b) < 1.05) ? fmt(b.mid) : fmt(b.lo) + " – " + fmt(b.hi);
+}
+
+/* ── 4. 화면 ─────────────────────────────────────────── */
+var CHAIN = [
+  {g:"G1", ko:"투여량 → 전신 노출", en:"Dose → systemic exposure", grade:"C"},
+  {g:"G2", ko:"중화항체 관문",       en:"Neutralising antibody gate", grade:"C"},
+  {g:"G3", ko:"혈액뇌장벽 통과",     en:"Barrier crossing", grade:"P"},
+  {g:"G4", ko:"뇌 실질 분포",        en:"Brain distribution", grade:"X"},
+  {g:"G5", ko:"형질도입 뉴런",       en:"Transduced neurons", grade:"T", weak:true}
+];
+var GRADE_LABEL = {C:["임상","Clinical"], P:["비임상","Preclinical"],
+                   X:["P→C","P→C"], T:["이론","Theory"]};
+
+function renderChain(){
+  var c = capsid(), r = ROUTES[S.route];
+  var vg = band("vgdg"), fr = band("frac");
+  var ef = effectiveFold(c, 1, null);
+  var elig = S.nab === "pos" ? 0 : (S.nab === "unk" ? NAB_UNK[1] : 1);
+  // 막대 폭은 각 단계가 남기는 비율의 개념적 표현
+  var widths = [
+    100,
+    100 * elig,
+    Math.max(2, Math.min(100, 100 * Math.min(1, ef / 40) + 8)),
+    Math.max(2, Math.min(100, 100 * Math.min(1, vg.mid / 4))),
+    Math.max(2, 100 * Math.min(1, fr.mid))
+  ];
+  var vals = [
+    sci(Math.pow(10, S.logDose)) + " vg",
+    S.nab === "pos" ? L("차단","blocked") : pct(elig),
+    "×" + (ef < 10 ? ef.toFixed(1) : Math.round(ef)),
+    bandText(vg, sci),
+    bandText(fr, pct)
+  ];
+  $("d_chain").innerHTML = CHAIN.map(function(row, i){
+    return '<div class="crow' + (row.weak ? " weak" : "") + '">' +
+      '<span class="ck">' + row.g + " · " + L(row.ko, row.en) +
+        (row.weak ? "<small>" + L("가장 약한 고리", "weakest link") + "</small>" : "") + "</span>" +
+      '<span class="ctrack"><span class="cfill g' + row.grade + '" style="width:' +
+        widths[i].toFixed(1) + '%"></span></span>' +
+      '<span class="cg">' + vals[i] + "</span></div>";
+  }).join("");
+}
+
+function renderSafety(){
+  var total = Math.pow(10, S.logDose), perKg = total / S.weight, msgs = [], bad = false;
+  if(S.route === "iv" && perKg > HEPATO_VGKG){
+    bad = true;
+    msgs.push(L("<b>간독성 역치 초과</b> — 체중당 " + sci(perKg) + " vg/kg으로 중증 간독성이 보고된 5×10¹³ vg/kg을 넘습니다.",
+                "<b>Above the hepatotoxicity threshold</b> — " + sci(perKg) + " vg/kg exceeds the 5×10¹³ vg/kg at which severe hepatotoxicity is reported."));
+  }
+  if(S.route !== "iv" && total > DRG_TOTAL){
+    bad = true;
+    msgs.push(L("<b>DRG 역치 초과</b> — 총 " + sci(total) + " vg로, 임상에서 DRG 독성이 보고된 4.2×10¹⁴ vg를 넘습니다.",
+                "<b>Above the DRG threshold</b> — a total of " + sci(total) + " vg exceeds the 4.2×10¹⁴ vg at which DRG toxicity was clinically reported."));
+  }
+  if(S.nab === "pos"){
+    bad = true;
+    msgs.push(L("<b>중화항체 양성</b> — 전달이 완전히 또는 부분적으로 차단됩니다. 이 환자는 현행 설계로는 부적격입니다.",
+                "<b>NAb positive</b> — transfer is wholly or partly blocked. This patient is ineligible under the present design."));
+  }
+  var box = $("d_safety");
+  box.className = "verdict-box " + (bad ? "bad" : "ok");
+  box.innerHTML = bad ? msgs.join("<br/>")
+    : L("<b>안전창 안</b> — 보고된 간독성·DRG 역치를 넘지 않습니다. 역치 자체가 소수의 임상 보고에 근거한다는 점은 감안해야 합니다.",
+        "<b>Inside the safety window</b> — below the reported hepatotoxicity and DRG thresholds. Note that those thresholds rest on a small number of clinical reports.");
+}
+
+function renderOut(){
+  var vg = band("vgdg"), fr = band("frac");
+  var total = Math.pow(10, S.logDose);
+  var cost = COST_PER_E14.map(function(c){ return (total / 1e14) * c; });
+  var costB = {lo: Math.min.apply(null, cost), mid: cost[1], hi: Math.max.apply(null, cost)};
+  var rows = [
+    [L("뇌 vg/diploid genome", "Brain vg/diploid genome"), bandText(vg, sci), "X"],
+    [L("형질도입 뉴런 비율", "Transduced neurons"), bandText(fr, pct), "T"],
+    [L("총 투여 벡터", "Total vector dose"), sci(total) + " vg", "C"],
+    [L("체중당 용량", "Dose per kg"), sci(total / S.weight) + " vg/kg", "C"],
+    [L("1인당 제조 원가", "Manufacturing cost per patient"), bandText(costB, money), "P"]
+  ];
+  $("d_out").innerHTML = rows.map(function(r){
+    return '<div class="orow"><span>' + r[0] + "</span>" +
+           '<span class="ov">' + r[1] +
+           "<small>" + L(GRADE_LABEL[r[2]][0], GRADE_LABEL[r[2]][1]) + "</small></span></div>";
+  }).join("");
+
+  var rr = ratio(vg), box = $("d_conf"), cls, msg;
+  if(S.nab === "pos"){
+    cls = "bad";
+    msg = L("중화항체 양성이면 전달이 차단되므로 출력은 0입니다.",
+            "With NAb positive, transfer is blocked and the output is zero.");
+  } else if(rr < 10){
+    cls = "ok";
+    msg = L("<b>판정 가능</b> — 띠가 " + rr.toFixed(1) + "배입니다. 비교와 순위 매김에 쓸 수 있습니다.",
+            "<b>Usable</b> — the band spans " + rr.toFixed(1) + "×, tight enough to compare and rank designs.");
+  } else if(rr < 100){
+    cls = "warn";
+    msg = L("<b>참고용</b> — 띠가 " + Math.round(rr) + "배입니다. 방향은 읽을 수 있으나 값을 인용하면 안 됩니다.",
+            "<b>Indicative only</b> — the band spans " + Math.round(rr) + "×. The direction is readable; the value is not quotable.");
+  } else {
+    cls = "bad";
+    msg = L("<b>결정 불가</b> — 띠가 " + sci(rr) + "배입니다. 현재 자료로는 이 조건의 값을 정할 수 없습니다.",
+            "<b>Undetermined</b> — the band spans " + sci(rr) + "×. The available evidence cannot fix a value for this condition.");
+  }
+  box.className = "verdict-box " + cls;
+  box.innerHTML = msg;
+}
+
+var PIN_LABEL = {
+  scale:     ["종간 스케일링 (CSF 부피 / 뇌 질량)", "Cross-species scaling"],
+  cons:      ["수용체 종간 보존 계수", "Receptor conservation"],
+  k:         ["형질도입 상수 k", "Transduction constant k"],
+  surrogate: ["뇌 실질 대리 계수 (정맥)", "Brain surrogate factor (IV)"]
+};
+/* 형질도입 비율을 기준으로 잰다 — 사슬 끝단이라 네 상수가 모두 반영된다 */
+function renderSens(){
+  var base = Math.log(Math.max(ratio(band("frac")), 1.0001));
+  var rows = PINS.map(function(p){
+    var red = base - Math.log(Math.max(ratio(band("frac", p)), 1.0001));
+    return {p: p, red: Math.max(0, red)};
+  });
+  var max = Math.max.apply(null, rows.map(function(r){ return r.red; })) || 1;
+  rows.sort(function(a, b){ return b.red - a.red; });
+  $("d_sens").innerHTML = rows.map(function(r){
+    var share = base > 0 ? (r.red / base) : 0;
+    return '<div class="srow"><span class="sk">' + L(PIN_LABEL[r.p][0], PIN_LABEL[r.p][1]) + "</span>" +
+      '<span class="strack"><span class="sfill" style="width:' +
+        (100 * r.red / max).toFixed(1) + '%"></span></span>' +
+      '<span class="sv">' + (share * 100).toFixed(0) + " %</span></div>";
+  }).join("");
+}
+
+function render(){
+  var c = capsid();
+  $("d_capnote").textContent = L(c.ko, c.en);
+  $("d_dosev").textContent = sci(Math.pow(10, S.logDose)) + " vg";
+  $("d_doseper").textContent = L("체중당 ", "Per kg: ") +
+    sci(Math.pow(10, S.logDose) / S.weight) + " vg/kg";
+  $("d_weightv").textContent = S.weight + " kg";
+  ["d_route","d_nab"].forEach(function(id){
+    var cur = (id === "d_route") ? S.route : S.nab;
+    [].forEach.call($(id).children, function(b){
+      b.setAttribute("aria-pressed", String(b.dataset.v === cur));
+    });
+  });
+  renderChain(); renderSafety(); renderOut(); renderSens();
+}
+window.__delRender = render;
+
+/* ── 5. 입력 연결 ────────────────────────────────────── */
+$("d_capsid").innerHTML = CAPSIDS.map(function(c){
+  return '<option value="' + c.id + '">' + c.name + "</option>";
+}).join("");
+$("d_capsid").value = S.capsid;
+$("d_capsid").addEventListener("change", function(){ S.capsid = this.value; render(); });
+$("d_dose").addEventListener("input", function(){ S.logDose = parseFloat(this.value); render(); });
+$("d_weight").addEventListener("input", function(){ S.weight = parseInt(this.value, 10); render(); });
+$("d_route").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  S.route = b.dataset.v; render();
+});
+$("d_nab").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  S.nab = b.dataset.v; render();
+});
+render();
 };
 </script>
 </body>
