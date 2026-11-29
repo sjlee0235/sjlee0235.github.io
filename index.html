@@ -787,6 +787,16 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 }
 .delbar b{color:var(--fluid);font-weight:500}
 .delbar .hit{color:var(--genome)}
+.delctl{display:flex;gap:6px;flex-wrap:wrap;margin:11px 0 0;align-items:center}
+.delctl button{font-family:inherit;font-size:11.5px;padding:5px 11px;background:transparent;
+  border:1px solid var(--rule);border-radius:2px;color:var(--ink-dim);cursor:pointer;transition:.13s}
+.delctl button:hover{color:var(--ink-hi);border-color:var(--fluid)}
+.delctl button[aria-pressed="true"]{color:var(--fluid);border-color:var(--fluid);
+  background:color-mix(in srgb,var(--fluid) 10%,transparent)}
+.delctl button:focus-visible{outline:2px solid var(--fluid);outline-offset:1px}
+.delctl .sp{font-family:"IBM Plex Mono",monospace;letter-spacing:.04em}
+.delctl .sep{font-size:10.5px;color:var(--ink-dim);font-family:"IBM Plex Mono",monospace;
+  letter-spacing:.1em;margin-left:4px}
 .delnote{font-size:11px;line-height:1.7;color:var(--ink-dim);margin:8px 0 0}
 .deldeck{display:grid;grid-template-columns:252px minmax(0,1fr) 244px;gap:14px;margin:20px 0 0;align-items:start}
 .dpanel{background:var(--plate);border:1px solid var(--rule);border-radius:3px;padding:14px 15px}
@@ -1919,6 +1929,14 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <div class="delstage">
 <canvas height="460" id="delcanvas" role="img" width="1280" aria-label="투여 부위에서 출발한 벡터가 혈류나 뇌척수액을 따라 이동해 대부분 간과 말초에 붙잡히고 일부만 뇌에 도달하는 과정을 보여주는 그림."></canvas>
 <div class="delbar" id="delbar"></div>
+</div>
+<div class="delctl" id="delctl">
+<button data-act="play" type="button">일시정지</button>
+<span class="sep" data-en="SPEED" data-ko="속도">속도</span>
+<button class="sp" data-sp="1" type="button">×1</button>
+<button class="sp" data-sp="2" type="button">×2</button>
+<button class="sp" data-sp="4" type="button">×4</button>
+<button data-act="reset" data-en="Reset counts" data-ko="집계 초기화" type="button">집계 초기화</button>
 </div>
 <p class="delnote" id="delnote"></p>
 
@@ -6782,14 +6800,17 @@ function render(){
   if(typeof g2 !== "undefined" && g2){
     // 경로가 바뀌면 흐름이 완전히 달라지므로 집계를 처음부터 다시 센다
     if(lastRoute !== S.route){ lastRoute = S.route; resetViz(); }
-    setNote(); updateBar();
+    setNote(); updateBar(); syncCtl();
   }
 }
 window.__delRender = render;
 
 /* ── 5. 몸속 전달 시각화 ──────────────────────────────────
-   그림의 입자 비율은 보이도록 과장한 것이고, 실제 비율은 숫자로 적는다.
-   입자 하나가 벡터 하나가 아니라는 점을 화면에도 밝혀 둔다. */
+   왼쪽은 전신 순환, 오른쪽은 뇌 모세혈관 확대도.
+   입자는 심장을 기점으로 계속 순환하며 장기마다 포획 판정을 받는다.
+   실제로도 대부분의 벡터는 뇌에 닿기 전에 간과 말초에 붙잡히고,
+   남은 것만 장벽 앞에서 반복해서 기회를 얻는다.
+   그림의 비율은 보이도록 과장했고, 숫자는 계산된 실제 값을 쓴다. */
 var cv = $("delcanvas"), g2 = cv.getContext("2d"), PAL = {};
 function readPalette(){
   var cs = getComputedStyle(document.documentElement);
@@ -6799,111 +6820,320 @@ function readPalette(){
 readPalette();
 document.addEventListener("sjtheme", readPalette);
 
-var SITE = {
-  iv:  {at:[420,290], ko:"팔 정맥", en:"Arm vein"},
-  it:  {at:[640,392], ko:"요추 · 척수강", en:"Lumbar · intrathecal"},
-  icm: {at:[700,196], ko:"대수조", en:"Cisterna magna"}
+/* ── 좌표 ───────────────────────────────────────────── */
+var HUB = [330, 262];                       // 심장
+var NODE = {
+  brain: [330, 118], liver: [376, 320], peri: [304, 486]
 };
-var LEG = {
-  iv:  {common:[[420,290],[500,250],[556,228],[620,226]],
-        brain:[[640,196],[640,158],[640,120],[640,96]],
-        loss:[[656,238],[680,248],[692,252]]},
-  it:  {common:[[640,392],[640,330],[640,268],[640,210]],
-        brain:[[640,172],[640,132],[640,96]],
-        loss:[[664,228],[686,244],[692,252]]},
-  icm: {common:[[700,196],[664,182],[640,172]],
-        brain:[[640,140],[640,112],[640,96]],
-        loss:[[660,200],[684,232],[692,252]]}
+var SEG = {
+  up:    [[330,248],[332,224],[324,202],[318,180],[324,152],[330,132]],
+  back:  [[330,132],[340,156],[344,186],[340,218],[334,250]],
+  liver: [[336,276],[348,296],[364,312],[376,320]],
+  bliv:  [[376,320],[354,330],[338,306],[332,276]],
+  peri:  [[330,280],[324,340],[314,412],[304,486]],
+  bperi: [[304,486],[318,414],[330,342],[334,282]]
 };
-var parts = [], hitBrain = 0, hitLoss = 0, glow = 0, frames = 0, lastRoute = null;
+var ENTRY = {
+  iv:  {at:[196,330], ko:"팔 정맥", en:"Arm vein",
+        path:[[196,330],[238,308],[274,288],[310,270],[330,262]]},
+  it:  {at:[330,500], ko:"요추 · 척수강", en:"Lumbar · intrathecal",
+        path:[[330,500],[332,440],[332,372],[330,300],[330,262]]},
+  icm: {at:[388,196], ko:"대수조", en:"Cisterna magna",
+        path:[[388,196],[362,186],[344,178],[332,172],[330,150]]}
+};
+/* 투여 경로별 분기 가중치 — CSF 경로는 뇌 쪽으로 더 많이 간다 */
+var SPLIT = {iv:[0.10,0.50,0.40], it:[0.52,0.26,0.22], icm:[0.58,0.24,0.18]};
+
+/* ── 상태 ───────────────────────────────────────────── */
+var parts = [], hitBrain = 0, hitLoss = 0, glow = 0, tint = {liver:0, peri:0};
+var frames = 0, beat = 0, lastRoute = null, running = true, speed = 1;
+var inset = [];                              // 확대도 입자
 
 function visP(){
   var f = band("reach").mid;
   if(f <= 0) return 0;
-  return Math.max(0.02, Math.min(0.5, (Math.log10(f) + 6) / 4 * 0.46 + 0.02));
+  return Math.max(0.03, Math.min(0.55, (Math.log10(f) + 6) / 4 * 0.5 + 0.03));
+}
+function pickBranch(){
+  var w = SPLIT[S.route], r = Math.random();
+  return r < w[0] ? "brain" : r < w[0] + w[1] ? "liver" : "peri";
 }
 function spawn(){
-  var k = LEG[S.route], toBrain = Math.random() < visP();
-  parts.push({p: k.common.concat(toBrain ? k.brain : k.loss),
-              t: 0, v: 0.0075 + Math.random() * 0.004, brain: toBrain, life: 1});
+  var e = ENTRY[S.route];
+  parts.push({seg: e.path, t: 0, v: 0.011 + Math.random() * 0.005,
+              state: "enter", cycles: 0, life: 1, to: null});
 }
-function at(path, t){
-  var n = path.length - 1, s = Math.min(n - 0.0001, t * n), i = Math.floor(s), f = s - i;
-  return [path[i][0] + (path[i + 1][0] - path[i][0]) * f,
-          path[i][1] + (path[i + 1][1] - path[i][1]) * f];
+function at(p, t){
+  var n = p.length - 1, s = Math.min(n - 1e-6, t * n), i = Math.floor(s), f = s - i;
+  return [p[i][0] + (p[i+1][0] - p[i][0]) * f, p[i][1] + (p[i+1][1] - p[i][1]) * f];
 }
-function poly(pts, w, col, alpha, dash){
-  g2.save(); g2.globalAlpha = alpha; g2.strokeStyle = col; g2.lineWidth = w;
-  g2.lineJoin = "round"; g2.lineCap = "round";
-  if(dash) g2.setLineDash(dash);
+function advance(p){
+  if(p.state === "enter" || p.state === "back" || p.state === "bliv" || p.state === "bperi"){
+    if(p.cycles++ > 7){ p.state = "gone"; hitLoss++; tint.peri = Math.min(1, tint.peri + .05); return; }
+    p.to = pickBranch();
+    p.state = "out";
+    p.seg = p.to === "brain" ? SEG.up : p.to === "liver" ? SEG.liver : SEG.peri;
+  } else if(p.state === "out"){
+    if(p.to === "brain"){
+      if(Math.random() < visP()){ p.state = "gone"; hitBrain++; glow = Math.min(1, glow + .05); return; }
+      p.state = "back"; p.seg = SEG.back;
+    } else if(p.to === "liver"){
+      if(Math.random() < 0.72){ p.state = "gone"; hitLoss++; tint.liver = Math.min(1, tint.liver + .05); return; }
+      p.state = "bliv"; p.seg = SEG.bliv;
+    } else {
+      if(Math.random() < 0.6){ p.state = "gone"; hitLoss++; tint.peri = Math.min(1, tint.peri + .05); return; }
+      p.state = "bperi"; p.seg = SEG.bperi;
+    }
+  }
+  p.t = 0;
+}
+
+/* ── 드로잉 보조 ────────────────────────────────────── */
+function stroke(col, w, a, dash){
+  g2.strokeStyle = col; g2.lineWidth = w; g2.globalAlpha = a;
+  g2.lineCap = "round"; g2.lineJoin = "round";
+  g2.setLineDash(dash || []);
+}
+function curve(pts){
   g2.beginPath(); g2.moveTo(pts[0][0], pts[0][1]);
-  for(var i = 1; i < pts.length; i++) g2.lineTo(pts[i][0], pts[i][1]);
-  g2.stroke(); g2.restore();
+  for(var i = 1; i < pts.length - 1; i++){
+    var mx = (pts[i][0] + pts[i+1][0]) / 2, my = (pts[i][1] + pts[i+1][1]) / 2;
+    g2.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  g2.lineTo(pts[pts.length-1][0], pts[pts.length-1][1]);
+  g2.stroke();
 }
-function label(txt, x, y, col, align){
-  g2.save(); g2.fillStyle = col || PAL["ink-dim"];
-  g2.font = "11px 'IBM Plex Mono', monospace";
+function tag(txt, x, y, col, align){
+  g2.save(); g2.globalAlpha = 1; g2.setLineDash([]);
+  g2.fillStyle = col || PAL["ink-dim"];
+  g2.font = "10.5px 'IBM Plex Mono', monospace";
   g2.textAlign = align || "center"; g2.textBaseline = "middle";
   g2.fillText(txt, x, y); g2.restore();
 }
+
+/* ── 인체 ───────────────────────────────────────────── */
 function drawBody(){
   g2.save();
-  g2.strokeStyle = PAL["ink-dim"]; g2.globalAlpha = .35; g2.lineWidth = 1.4;
-  g2.beginPath(); g2.arc(640, 96, 62, 0, Math.PI * 2); g2.stroke();          // 머리
-  g2.beginPath(); g2.moveTo(612, 156); g2.lineTo(606, 190);
-  g2.moveTo(668, 156); g2.lineTo(674, 190); g2.stroke();                      // 목
+  // 사지 — 굵고 옅은 둥근 선이 마네킹처럼 읽힌다
+  stroke(PAL["ink-dim"], 34, .1);
+  g2.beginPath(); g2.moveTo(272,218); g2.quadraticCurveTo(238,292, 214,372); g2.stroke();
+  g2.beginPath(); g2.moveTo(390,218); g2.quadraticCurveTo(424,292, 448,372); g2.stroke();
+  g2.beginPath(); g2.moveTo(314,436); g2.quadraticCurveTo(306,480, 302,528); g2.stroke();
+  g2.beginPath(); g2.moveTo(350,436); g2.quadraticCurveTo(358,480, 362,528); g2.stroke();
+  // 몸통
   g2.beginPath();
-  if(g2.roundRect) g2.roundRect(556, 190, 168, 212, 26);
-  else g2.rect(556, 190, 168, 212);
-  g2.stroke();                                                                // 몸통
-  g2.beginPath(); g2.moveTo(556, 206); g2.lineTo(470, 262); g2.lineTo(424, 292);
-  g2.moveTo(724, 206); g2.lineTo(806, 262); g2.stroke();                       // 팔
+  g2.moveTo(276,206);
+  g2.bezierCurveTo(262,232, 258,290, 264,348);
+  g2.bezierCurveTo(268,396, 272,424, 276,444);
+  g2.lineTo(386,444);
+  g2.bezierCurveTo(390,424, 394,396, 398,348);
+  g2.bezierCurveTo(404,290, 400,232, 386,206);
+  g2.closePath();
+  g2.fillStyle = PAL["ink-dim"]; g2.globalAlpha = .07; g2.fill();
+  stroke(PAL["ink-dim"], 1.3, .42); g2.stroke();
+  // 목
+  g2.beginPath(); g2.moveTo(312,176); g2.lineTo(308,208);
+  g2.moveTo(350,176); g2.lineTo(354,208); stroke(PAL["ink-dim"], 1.3, .42); g2.stroke();
+  // 머리
+  g2.beginPath(); g2.ellipse(330,116, 50, 60, 0, 0, Math.PI*2);
+  g2.fillStyle = PAL["ink-dim"]; g2.globalAlpha = .06; g2.fill();
+  stroke(PAL["ink-dim"], 1.3, .42); g2.stroke();
   g2.restore();
-  // 뇌 — 도달량에 따라 차오른다
+}
+function drawBrain(){
   g2.save();
-  g2.beginPath(); g2.arc(640, 92, 44, 0, Math.PI * 2);
-  g2.fillStyle = PAL.genome; g2.globalAlpha = 0.06 + 0.5 * glow; g2.fill();
-  g2.globalAlpha = .75; g2.strokeStyle = PAL.genome; g2.lineWidth = 1.4; g2.stroke();
+  // 대뇌 — 두 반구와 소뇌
+  g2.beginPath();
+  g2.moveTo(330,70);
+  g2.bezierCurveTo(300,66, 288,92, 292,112);
+  g2.bezierCurveTo(295,132, 310,146, 330,146);
+  g2.bezierCurveTo(350,146, 365,132, 368,112);
+  g2.bezierCurveTo(372,92, 360,66, 330,70);
+  g2.closePath();
+  g2.fillStyle = PAL.genome; g2.globalAlpha = .05 + .45 * glow; g2.fill();
+  stroke(PAL.genome, 1.3, .7); g2.stroke();
+  // 정중선과 이랑
+  stroke(PAL.genome, 1, .32);
+  g2.beginPath(); g2.moveTo(330,70); g2.lineTo(330,146); g2.stroke();
+  [86, 104, 122].forEach(function(y){
+    g2.beginPath();
+    g2.moveTo(300, y); g2.quadraticCurveTo(315, y - 6, 326, y);
+    g2.moveTo(334, y); g2.quadraticCurveTo(345, y - 6, 360, y);
+    g2.stroke();
+  });
+  // 소뇌
+  g2.beginPath(); g2.ellipse(330,154, 18, 9, 0, 0, Math.PI*2);
+  stroke(PAL.genome, 1, .4); g2.stroke();
   g2.restore();
-  poly([[618,60],[618,124]], 1.1, PAL.genome, .3);
-  // 간·말초
+}
+function drawHeart(){
+  var s = 1 + 0.07 * Math.max(0, Math.sin(beat));
   g2.save();
-  g2.beginPath(); g2.ellipse(692, 252, 46, 30, 0, 0, Math.PI * 2);
-  g2.fillStyle = PAL.aex; g2.globalAlpha = .13; g2.fill();
-  g2.globalAlpha = .55; g2.strokeStyle = PAL.aex; g2.lineWidth = 1.3; g2.stroke();
+  g2.translate(HUB[0], HUB[1]); g2.scale(s, s);
+  g2.beginPath();
+  g2.moveTo(0, 13);
+  g2.bezierCurveTo(-16, 2, -15, -12, -6, -12);
+  g2.bezierCurveTo(-1, -12, 0, -7, 0, -5);
+  g2.bezierCurveTo(0, -7, 1, -12, 6, -12);
+  g2.bezierCurveTo(15, -12, 16, 2, 0, 13);
+  g2.closePath();
+  g2.fillStyle = PAL.fluid; g2.globalAlpha = .2 + .12 * Math.max(0, Math.sin(beat)); g2.fill();
+  stroke(PAL.fluid, 1.3, .75); g2.stroke();
   g2.restore();
-  // 심장
+}
+function drawOrgans(){
+  // 간
   g2.save();
-  g2.beginPath(); g2.arc(620, 226, 15, 0, Math.PI * 2);
-  g2.fillStyle = PAL.fluid; g2.globalAlpha = .16; g2.fill();
-  g2.globalAlpha = .5; g2.strokeStyle = PAL.fluid; g2.lineWidth = 1.2; g2.stroke();
+  g2.beginPath();
+  g2.moveTo(348,300);
+  g2.bezierCurveTo(372,292, 398,300, 400,318);
+  g2.bezierCurveTo(402,336, 378,346, 358,340);
+  g2.bezierCurveTo(344,336, 340,310, 348,300);
+  g2.closePath();
+  g2.fillStyle = PAL.aex; g2.globalAlpha = .1 + .35 * tint.liver; g2.fill();
+  stroke(PAL.aex, 1.2, .6); g2.stroke();
+  stroke(PAL.aex, .8, .3);
+  g2.beginPath(); g2.moveTo(356,300); g2.lineTo(366,340); g2.stroke();
   g2.restore();
-  // 척수 (CSF 경로일 때 강조)
-  var csf = (S.route !== "iv");
-  poly([[640,196],[640,392]], csf ? 2.4 : 1.4, csf ? PAL.fluid : PAL["ink-dim"], csf ? .4 : .18);
+  // 신장
+  g2.save();
+  [[292,352],[368,352]].forEach(function(k){
+    g2.beginPath(); g2.ellipse(k[0], k[1], 8, 12, 0, 0, Math.PI*2);
+    g2.fillStyle = PAL["ink-dim"]; g2.globalAlpha = .1 + .25 * tint.peri; g2.fill();
+    stroke(PAL["ink-dim"], 1, .4); g2.stroke();
+  });
+  g2.restore();
+}
+function drawVessels(){
+  g2.save();
+  stroke(PAL.fluid, 1.6, .32);                   // 동맥
+  curve(SEG.up); curve(SEG.liver); curve(SEG.peri);
+  stroke(PAL["ink-dim"], 1.4, .22);              // 정맥 환류
+  curve(SEG.back); curve(SEG.bliv); curve(SEG.bperi);
+  // 윌리스 고리
+  stroke(PAL.fluid, 1.3, .4);
+  g2.beginPath(); g2.ellipse(330,136, 16, 9, 0, 0, Math.PI*2); g2.stroke();
+  // 피질 미세혈관
+  stroke(PAL.fluid, .9, .22);
+  [[306,118],[330,104],[354,118]].forEach(function(p){
+    g2.beginPath(); g2.moveTo(330,130); g2.lineTo(p[0], p[1]); g2.stroke();
+  });
+  if(S.route !== "iv"){                           // CSF 강조
+    stroke(PAL.fluid, 2.6, .28);
+    g2.beginPath(); g2.moveTo(331,172); g2.lineTo(331,500); g2.stroke();
+  }
+  g2.restore();
+}
 
-  // 상단 집계 바에 가리지 않도록 머리 왼쪽에 둔다
-  label(L("뇌", "BRAIN"), 562, 96, PAL.genome, "right");
-  label(L("간 · 말초", "LIVER · PERIPHERY"), 692, 300, PAL.aex);
-  label(L("심장", "HEART"), 586, 226, PAL["ink-dim"], "right");
-  if(csf) label(L("뇌척수액", "CSF"), 668, 340, PAL["ink-dim"], "left");
-}
-function drawReadout(){
-  var rc = band("reach");
-  g2.save(); g2.textAlign = "left"; g2.textBaseline = "alphabetic";
-  g2.fillStyle = PAL["ink-dim"]; g2.font = "11px 'IBM Plex Mono', monospace";
-  g2.fillText(L("투여량 중 뇌 도달", "SHARE REACHING BRAIN"), 946, 186);
-  g2.fillStyle = PAL.genome; g2.font = "500 32px 'IBM Plex Sans KR', sans-serif";
-  g2.fillText(pctSmall(rc.mid), 946, 226);
-  g2.fillStyle = PAL["ink-dim"]; g2.font = "11px 'IBM Plex Mono', monospace";
-  g2.fillText(L("범위 ", "RANGE ") + pctSmall(rc.lo) + " – " + pctSmall(rc.hi), 946, 250);
+/* ── BBB 확대도 ─────────────────────────────────────── */
+function drawInset(){
+  var x0 = 712, y0 = 96, w = 500;
+  g2.save();
+  stroke(PAL.rule, 1, .8);
+  g2.strokeRect(x0, y0, w, 300);
+  tag(L("뇌 모세혈관 — 수용체 매개 경세포증", "BRAIN CAPILLARY — RECEPTOR-MEDIATED TRANSCYTOSIS"),
+      x0 + w / 2, y0 - 16, PAL["ink-dim"]);
+  // 내강
+  g2.fillStyle = PAL.fluid; g2.globalAlpha = .07;
+  g2.fillRect(x0 + 1, y0 + 40, w - 2, 92);
+  // 내피세포
+  g2.fillStyle = PAL.aex; g2.globalAlpha = .12;
+  g2.fillRect(x0 + 1, y0 + 132, w - 2, 46);
+  stroke(PAL.aex, 1.2, .5);
+  g2.beginPath(); g2.moveTo(x0, y0+132); g2.lineTo(x0+w, y0+132);
+  g2.moveTo(x0, y0+178); g2.lineTo(x0+w, y0+178); g2.stroke();
+  // 밀착연접
+  stroke(PAL.aex, 1.4, .55);
+  [0.3, 0.72].forEach(function(f){
+    var jx = x0 + w * f;
+    g2.beginPath(); g2.moveTo(jx, y0+132); g2.lineTo(jx, y0+178); g2.stroke();
+  });
+  // 수용체
+  for(var i = 0; i < 9; i++){
+    var rx = x0 + 34 + i * 52, on = (frames / 26 + i) % 9 < 1.6;
+    g2.beginPath(); g2.arc(rx, y0 + 132, on ? 4.4 : 3.2, 0, Math.PI * 2);
+    g2.fillStyle = PAL.aex; g2.globalAlpha = on ? .95 : .45; g2.fill();
+  }
+  // 뇌 실질과 뉴런
+  g2.fillStyle = PAL.genome; g2.globalAlpha = .05;
+  g2.fillRect(x0 + 1, y0 + 178, w - 2, 121);
+  g2.save();
+  g2.beginPath(); g2.arc(x0 + 250, y0 + 246, 26, 0, Math.PI * 2);
+  g2.fillStyle = PAL.genome; g2.globalAlpha = .06 + .4 * glow; g2.fill();
+  stroke(PAL.genome, 1.2, .55); g2.stroke();
+  stroke(PAL.genome, 1, .35);
+  // 돌기는 세포체 가장자리에서 시작한다 — 중심에서 그으면 원을 관통해 보인다
+  [[-1,-0.5],[1,-0.5],[-0.9,0.7],[0.9,0.7]].forEach(function(d){
+    var m = Math.hypot(d[0], d[1]), ux = d[0]/m, uy = d[1]/m;
+    g2.beginPath();
+    g2.moveTo(x0+250 + ux*26, y0+246 + uy*26);
+    g2.lineTo(x0+250 + ux*52, y0+246 + uy*52);
+    g2.stroke();
+  });
+  g2.restore();
+  tag(L("내강", "LUMEN"), x0 + 34, y0 + 60, PAL["ink-dim"], "left");
+  tag(L("내피세포", "ENDOTHELIUM"), x0 + 34, y0 + 155, PAL.aex, "left");
+  tag(L("밀착연접", "TIGHT JUNCTION"), x0 + w * 0.3, y0 + 194, PAL.aex);
+  tag(L("뇌 실질", "BRAIN PARENCHYMA"), x0 + 34, y0 + 288, PAL["ink-dim"], "left");
+  // 입자
+  inset.forEach(function(p){
+    g2.save(); g2.globalAlpha = p.life;
+    if(p.ph === "vesicle"){
+      g2.beginPath(); g2.arc(p.x, p.y, 8, 0, Math.PI * 2);
+      stroke(PAL.aex, 1.2, .8 * p.life); g2.stroke();
+    }
+    g2.beginPath(); g2.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    g2.fillStyle = p.ph === "brain" ? PAL.genome : PAL.fluid;
+    g2.globalAlpha = p.life; g2.fill();
+    g2.restore();
+  });
   g2.restore();
 }
-/* 좁은 화면에서는 캔버스를 세로형으로 바꾸고 인물만 확대해 담는다.
-   그리기 좌표는 그대로 두고 변환으로만 맞춘다. */
+function stepInset(dt){
+  var x0 = 712, y0 = 96, w = 500;
+  if(frames % 22 === 0 && inset.length < 16){
+    inset.push({x: x0 + 6, y: y0 + 52 + Math.random() * 68, ph: "lumen",
+                v: 1.1 + Math.random() * 0.8, life: 1, bind: Math.random() < visP()});
+  }
+  for(var i = inset.length - 1; i >= 0; i--){
+    var p = inset[i];
+    if(p.ph === "lumen"){
+      p.x += p.v * dt;
+      if(p.bind && p.x > x0 + 230){ p.ph = "dock"; }
+      if(p.x > x0 + w - 6){ inset.splice(i, 1); }
+    } else if(p.ph === "dock"){
+      p.y += 1.4 * dt;
+      if(p.y >= y0 + 132){ p.ph = "vesicle"; }
+    } else if(p.ph === "vesicle"){
+      p.y += 0.9 * dt;
+      if(p.y >= y0 + 178){ p.ph = "brain"; }
+    } else {
+      p.y += 0.7 * dt; p.x += (x0 + 250 - p.x) * 0.02 * dt;
+      if(p.y >= y0 + 232){ p.life -= 0.05 * dt; if(p.life <= 0) inset.splice(i, 1); }
+    }
+  }
+}
+
+/* ── 계기판 ─────────────────────────────────────────── */
+function drawReadout(){
+  var rc = band("reach"), x = 712, y = 432;
+  g2.save(); g2.setLineDash([]); g2.globalAlpha = 1;
+  g2.textAlign = "left"; g2.textBaseline = "alphabetic";
+  g2.fillStyle = PAL["ink-dim"]; g2.font = "10.5px 'IBM Plex Mono', monospace";
+  g2.fillText(L("투여량 중 뇌 도달", "SHARE REACHING BRAIN"), x, y);
+  g2.fillStyle = PAL.genome; g2.font = "500 34px 'IBM Plex Sans KR', sans-serif";
+  g2.fillText(pctSmall(rc.mid), x, y + 40);
+  g2.fillStyle = PAL["ink-dim"]; g2.font = "10.5px 'IBM Plex Mono', monospace";
+  g2.fillText(L("범위 ", "RANGE ") + pctSmall(rc.lo) + " – " + pctSmall(rc.hi), x, y + 62);
+  stroke(PAL.rule, 1, .8);
+  g2.beginPath(); g2.moveTo(x, y + 12); g2.lineTo(x + 500, y + 12); g2.stroke();
+  g2.restore();
+}
+
+/* ── 무대 ───────────────────────────────────────────── */
 function layoutCanvas(){
-  var narrow = window.innerWidth < 700;
-  var w = narrow ? 640 : 1280, h = narrow ? 560 : 460;
+  var narrow = window.innerWidth < 760;
+  var w = narrow ? 560 : 1280, h = narrow ? 600 : 560;
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
   return narrow;
 }
@@ -6913,48 +7143,46 @@ function drawStage(){
   var narrow = layoutCanvas();
   g2.setTransform(1, 0, 0, 1, 0, 0);
   g2.clearRect(0, 0, cv.width, cv.height);
-  if(narrow) g2.setTransform(1.333, 0, 0, 1.333, -533, -27);
-  var k = LEG[S.route];
-  poly(k.common.concat(k.loss), 1.2, PAL["ink-dim"], .22, [5, 7]);
-  poly(k.common.concat(k.brain), 1.2, PAL.genome, .3, [5, 7]);
-  drawBody();
-  if(!narrow) drawReadout();   // 좁은 화면에서는 아래 집계 바와 출력 패널이 같은 값을 보여 준다
-  // 투여 부위
-  var st = SITE[S.route];
+  if(narrow) g2.setTransform(1.05, 0, 0, 1.05, -140, -18);
+  drawBody(); drawVessels(); drawOrgans(); drawBrain(); drawHeart();
+  if(!narrow){ drawInset(); drawReadout(); }
+  var e = ENTRY[S.route];
   g2.save();
-  g2.beginPath(); g2.arc(st.at[0], st.at[1], 7, 0, Math.PI * 2);
-  g2.strokeStyle = PAL.fluid; g2.lineWidth = 1.6; g2.globalAlpha = .9; g2.stroke();
-  g2.restore();
-  label(L(st.ko, st.en), st.at[0], st.at[1] + 22, PAL.fluid);
-  // 입자
+  g2.beginPath(); g2.arc(e.at[0], e.at[1], 7, 0, Math.PI * 2);
+  stroke(PAL.fluid, 1.6, .9); g2.stroke(); g2.restore();
+  tag(L(e.ko, e.en), e.at[0], e.at[1] + 20, PAL.fluid);
+  tag(L("뇌", "BRAIN"), 262, 108, PAL.genome, "right");
+  tag(L("심장", "HEART"), 296, 262, PAL["ink-dim"], "right");
+  tag(L("간", "LIVER"), 412, 318, PAL.aex, "left");
+  tag(L("말초", "PERIPHERY"), 280, 500, PAL["ink-dim"], "right");
+  g2.save();
   parts.forEach(function(p){
-    var c = at(p.p, p.t);
-    g2.save(); g2.globalAlpha = p.life;
-    g2.beginPath(); g2.arc(c[0], c[1], p.brain ? 3.6 : 2.8, 0, Math.PI * 2);
-    g2.fillStyle = p.brain ? PAL.genome : PAL["ink-dim"];
-    g2.fill(); g2.restore();
+    if(p.state === "gone") return;
+    var c = at(p.seg, p.t), toBrain = (p.state === "out" && p.to === "brain");
+    g2.globalAlpha = p.life; g2.setLineDash([]);
+    g2.beginPath(); g2.arc(c[0], c[1], toBrain ? 4.2 : 3.2, 0, Math.PI * 2);
+    g2.fillStyle = toBrain ? PAL.genome : PAL.fluid;
+    g2.globalAlpha = toBrain ? 1 : .78; g2.fill();
   });
+  g2.restore();
 }
-function stepViz(){
-  if(S.nab !== "pos" && frames % 5 === 0 && parts.length < 150) spawn();
+function stepViz(dt){
+  beat += 0.075 * dt;
+  if(running && S.nab !== "pos" && frames % 7 === 0 && parts.length < 90) spawn();
   for(var i = parts.length - 1; i >= 0; i--){
     var p = parts[i];
-    p.t += p.v;
-    if(p.t >= 1){
-      p.life -= 0.12;
-      if(p.life <= 0){
-        if(p.brain){ hitBrain++; glow = Math.min(1, glow + 0.07); } else hitLoss++;
-        parts.splice(i, 1);
-      }
-    }
+    p.t += p.v * dt;
+    if(p.t >= 1) advance(p);
+    if(p.state === "gone") parts.splice(i, 1);
   }
-  glow *= 0.996;
+  stepInset(dt);
+  glow *= 0.9985; tint.liver *= 0.999; tint.peri *= 0.999;
 }
 function updateBar(){
   var rc = band("reach");
   $("delbar").innerHTML =
-    L("투여 ", "DOSED ") + "<b>" + (hitBrain + hitLoss + parts.length) + "</b>" +
-    "　" + L("간·말초 ", "LIVER·PERIPHERY ") + "<b>" + hitLoss + "</b>" +
+    L("순환 중 ", "CIRCULATING ") + "<b>" + parts.length + "</b>" +
+    "　" + L("간·말초 포획 ", "CAPTURED ") + "<b>" + hitLoss + "</b>" +
     "　" + L("뇌 도달 ", "REACHED BRAIN ") + '<b class="hit">' + hitBrain + "</b>" +
     "　" + L("실제 비율 ", "TRUE SHARE ") + "<b>" + bandText(rc, pctSmall) + "</b>";
 }
@@ -6963,18 +7191,38 @@ function vizLoop(){
   if(vizGen !== window.__delGen) return;
   if(document.getElementById("view-del").classList.contains("active")){
     frames++;
-    stepViz(); drawStage();
+    if(running) for(var k = 0; k < speed; k++) stepViz(1);
+    else stepViz(0);
+    drawStage();
     if(frames % 10 === 0) updateBar();
   }
   requestAnimationFrame(vizLoop);
 }
-function resetViz(){ parts = []; hitBrain = 0; hitLoss = 0; glow = 0; }
+function resetViz(){
+  parts = []; inset = []; hitBrain = 0; hitLoss = 0; glow = 0;
+  tint.liver = 0; tint.peri = 0;
+}
 function setNote(){
   $("delnote").textContent = L(
-    "그림의 입자 비율은 보이도록 과장했습니다. 입자 하나가 벡터 하나가 아니며, 실제 뇌 도달 비율은 위 막대의 숫자입니다. 경로와 장기 위치는 도식이고 해부학적 축척이 아닙니다.",
-    "The particle ratio in the drawing is exaggerated so that it can be seen. One particle is not one vector, and the true share reaching the brain is the figure in the bar above. The routes and organs are schematic, not to anatomical scale.");
-  updateBar();
+    "입자는 심장을 기점으로 계속 순환하며 장기마다 포획 판정을 받습니다. 그림의 비율은 보이도록 과장했고 입자 하나가 벡터 하나가 아닙니다. 실제 뇌 도달 비율은 위 막대와 계기판의 숫자입니다. 혈관 경로와 장기 위치는 도식이며 해부학적 축척이 아닙니다.",
+    "Particles circulate from the heart and face a capture roll at each organ. The ratio in the drawing is exaggerated so it can be seen, and one particle is not one vector. The true share reaching the brain is the figure in the bar and the panel. Vessels and organs are schematic, not to anatomical scale.");
 }
+function syncCtl(){
+  [].forEach.call($("delctl").children, function(b){
+    if(b.dataset.sp) b.setAttribute("aria-pressed", String(Number(b.dataset.sp) === speed));
+    if(b.dataset.act === "play"){
+      b.textContent = running ? L("일시정지", "Pause") : L("재개", "Resume");
+      b.setAttribute("aria-pressed", String(!running));
+    }
+  });
+}
+$("delctl").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.sp) speed = Number(b.dataset.sp);
+  else if(b.dataset.act === "play") running = !running;
+  else if(b.dataset.act === "reset") resetViz();
+  syncCtl();
+});
 
 /* ── 6. 입력 연결 ────────────────────────────────────── */
 $("d_capsid").innerHTML = CAPSIDS.map(function(c){
