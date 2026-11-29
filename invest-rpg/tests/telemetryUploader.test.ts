@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PublicGame } from '../src/engine/publicView.ts';
 import type { TelemetryEvent } from '../src/engine/telemetry.ts';
 import { ALL_ERAS, orderBySequence } from '../src/data/eras/index.ts';
-import { shouldSendTelemetry } from '../src/ui/telemetryConfig.ts';
+import { shouldSendTelemetry, TELEMETRY_BUILD, telemetryBuild } from '../src/ui/telemetryConfig.ts';
 import {
   describeClient, FLUSH_AT, MAX_BATCH_BYTES, MAX_QUEUE, PID_KEY, QUEUE_KEY, takeBatch, TelemetryUploader,
   type SendFn, type UploaderOptions, type UploadRow,
@@ -131,6 +131,13 @@ describe('전송 통', () => {
     const types = up.peek().map((r) => r.type);
     expect(types[0]).toBe('game_start');
     expect(types).toContain('era_start');
+  });
+
+  it('안드로이드 앱 빌드(19차): 주소가 localhost여도 보내고, build에 -앱을 붙인다 (디버그는 여전히 안 보냄)', () => {
+    expect(shouldSendTelemetry('localhost', false, true)).toBe(true);
+    expect(shouldSendTelemetry('localhost', true, true)).toBe(false);
+    expect(telemetryBuild(true)).toBe(`${TELEMETRY_BUILD}-앱`);
+    expect(telemetryBuild(false)).toBe(TELEMETRY_BUILD);
   });
 
   it('보내는 곳: GitHub Pages에서만, 디버그는 빼고', () => {

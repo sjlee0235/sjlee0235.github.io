@@ -43,7 +43,7 @@ async function run(): Promise<void> {
     await server.listen();
     url = server.resolvedUrls?.local[0] ?? 'http://localhost:5199/';
   }
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
   const saved: string[] = [];
   const errors: string[] = [];
   fs.mkdirSync('shots', { recursive: true });

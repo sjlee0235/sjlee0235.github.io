@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.sjlee0235.yeokjeon",
+  "appName": "역전의 방",
+  "webDir": "dist-app",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0c0818"
+  }
+}

@@ -14,11 +14,11 @@ const activeFor = (seed: number) => applyDraw(era, drawEra(era, seed, config), c
 const scheduleFor = (seed: number, cfg = config) => buildNewsSchedule(activeFor(seed), createRng(seed), cfg);
 
 describe('뉴스 슬롯', () => {
-  it('[시드 200개] 첫 뉴스는 정확히 3분(60틱), 간격 3~4분, 평균 약 25개 (14차: 시대 90분)', () => {
+  it('[시드 200개] 첫 뉴스는 정확히 2분(40틱), 간격 3~4분, 평균 약 25개 (14차: 시대 90분)', () => {
     let total = 0;
     for (const seed of SEEDS) {
       const slots = makeNewsSlots(rules, createRng(seed));
-      expect(slots[0]).toBe(60);
+      expect(slots[0]).toBe(40);
       for (let i = 1; i < slots.length; i++) {
         const gap = slots[i]! - slots[i - 1]!;
         if (gap < 60 || gap > 80) throw new Error(`seed ${seed}: ${gap}`);
@@ -31,22 +31,22 @@ describe('뉴스 슬롯', () => {
   });
 });
 
-describe('시대 시작 3분 유예와 첫 잠정 뉴스', () => {
-  it('상수: 유예 180초, 첫 뉴스 180초, 첫 뉴스 종류 잠정', () => {
-    expect(config.gracePeriodSeconds).toBe(180);
-    expect(config.firstNewsAtSeconds).toBe(180);
+describe('시대 시작 2분 유예와 첫 잠정 뉴스', () => {
+  it('상수: 유예 120초, 첫 뉴스 120초, 첫 뉴스 종류 잠정 (19차, 이전 180초)', () => {
+    expect(config.gracePeriodSeconds).toBe(120);
+    expect(config.firstNewsAtSeconds).toBe(120);
     expect(config.firstNewsType).toBe('tentative');
-    expect(rules.gracePeriodTicks).toBe(60);
+    expect(rules.gracePeriodTicks).toBe(40);
   });
 
-  it('[시드 200개] 180초 전 뉴스 0개, 첫 뉴스는 정확히 180초·잠정·opener, 그 결과 뉴스는 15분 안', () => {
+  it('[시드 200개] 120초 전 뉴스 0개, 첫 뉴스는 정확히 120초·잠정·opener, 그 결과 뉴스는 15분 안', () => {
     const openerIds = new Set(era.stories.filter((s) => s.opener).map((s) => s.id));
     const usedOpeners = new Set<string>();
     for (const seed of SEEDS) {
       const s = scheduleFor(seed);
-      expect(s.filter((n) => n.tick < 60)).toEqual([]);
+      expect(s.filter((n) => n.tick < 40)).toEqual([]);
       const first = s[0]!;
-      expect(first.tick).toBe(60);
+      expect(first.tick).toBe(40);
       expect(first.kind).toBe('tentative');
       expect(openerIds.has(first.storyId!)).toBe(true);
       usedOpeners.add(first.storyId!);

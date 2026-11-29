@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly PROD: boolean;
   readonly BASE_URL: string;
   readonly VITE_PLAYTEST?: string;
+  /** 안드로이드 앱 빌드 (npm run build:app, 19차) */
+  readonly VITE_APP?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

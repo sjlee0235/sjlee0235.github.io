@@ -1,11 +1,11 @@
 // 화면 몇 장 빨리 찍기 (개발용): node scripts/peek.ts "<주소 옵션>" "tab:trading;nextNews;shot:a;click:.list-tab"
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-declare const process: { argv: string[] };
+declare const process: { argv: string[]; env: Record<string, string | undefined> };
 const server = await createServer({ server: { port: 5197 }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls!.local[0]!;
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const errs: string[] = [];
 p.on('pageerror', (e) => errs.push(String(e)));

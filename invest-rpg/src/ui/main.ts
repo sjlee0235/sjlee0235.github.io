@@ -11,7 +11,7 @@ import { localize } from '../i18n/index.ts';
 import { App } from './app.ts';
 import { browserClock } from './loop.ts';
 import { BrowserStorage } from './storage.ts';
-import { shouldSendTelemetry, TELEMETRY_BUILD, TELEMETRY_ENDPOINT } from './telemetryConfig.ts';
+import { IS_APP_BUILD, shouldSendTelemetry, TELEMETRY_ENDPOINT, telemetryBuild } from './telemetryConfig.ts';
 import { browserSend, describeClient, TelemetryUploader } from './telemetryUploader.ts';
 import './style.css';
 
@@ -42,14 +42,14 @@ const storage = new BrowserStorage();
 // 플레이 기록 (18차): 동의한 사람만, GitHub Pages에서만 보낸다. 무작위 설치 id 외에 개인 정보 없음
 const telemetry = new TelemetryUploader({
   endpoint: TELEMETRY_ENDPOINT,
-  sendEnabled: shouldSendTelemetry(window.location.hostname, debug),
+  sendEnabled: shouldSendTelemetry(window.location.hostname, debug, IS_APP_BUILD),
   storage,
   now: () => Date.now(),
   send: browserSend,
-  build: TELEMETRY_BUILD,
+  build: telemetryBuild(IS_APP_BUILD),
 });
-const clientInfo = () =>
-  describeClient({
+const clientInfo = () => {
+  const info = describeClient({
     ua: navigator.userAgent,
     search: window.location.search,
     width: window.innerWidth,
@@ -58,6 +58,9 @@ const clientInfo = () =>
     lang: navigator.language ?? '',
     tzOffsetMin: -new Date().getTimezoneOffset(),
   });
+  // 앱 안에서 바로 연 경우 유입을 'app'으로 (19차)
+  return IS_APP_BUILD && info.source === 'direct' ? { ...info, source: 'app' } : info;
+};
 
 const app = new App({
   root: document.getElementById('app')!,
@@ -75,6 +78,7 @@ const app = new App({
   skipIntro: debug && params.has('nointro'),
 });
 app.start();
+if (IS_APP_BUILD) void import('./native.ts').then(({ setupNative }) => setupNative());
 
 if (debug) {
   void import('./debug.ts').then(({ mountDebug }) =>

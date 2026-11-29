@@ -14,12 +14,13 @@
 import { chromium, type Page } from 'playwright';
 import { createServer } from 'vite';
 
-declare const process: { exitCode?: number };
+declare const process: { exitCode?: number; env: Record<string, string | undefined> };
 
 const server = await createServer({ server: { port: 5198, strictPort: false }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls?.local[0] ?? 'http://localhost:5198/';
-const browser = await chromium.launch();
+// PW_CHROMIUM_PATH: 설치된 크로미움 버전이 playwright와 다를 때 (예: /opt/pw-browsers/chromium)
+const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 const failures: string[] = [];
 const check = (ok: boolean, msg: string) => {
   console.log(`${ok ? '✓' : '✗'} ${msg}`);
@@ -356,7 +357,7 @@ try {
     await ctx.close();
   }
 
-  // ── 7-2) 남은 시간: 다른 탭에서도 왼쪽 위, 1초씩 줄어듦. 첫 뉴스는 3분 ──
+  // ── 7-2) 남은 시간: 다른 탭에서도 왼쪽 위, 1초씩 줄어듦. 첫 뉴스는 2분 (19차) ──
   {
     const ctx = await newCtx();
     const page = await ctx.newPage();
@@ -372,7 +373,7 @@ try {
     await dbg(page, 'tab', 'trading');
     check(!(await page.locator('.time-chip').isVisible()) && ((await page.locator('.acct-time').textContent()) ?? '') !== '', '주식창에서는 계좌 바에 남은 시간');
     await dbg(page, 'nextNews');
-    check((await game<number>(page, '5400 - g.remainingSeconds')) === 180, '첫 뉴스는 3분(180초)');
+    check((await game<number>(page, '5400 - g.remainingSeconds')) === 120, '첫 뉴스는 2분(120초)');
     check(errors.length === 0, `브라우저 오류 없음 ${errors.join(' / ')}`);
     await ctx.close();
   }

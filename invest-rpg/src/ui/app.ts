@@ -46,7 +46,7 @@ import { WorkshopScreen } from './screens/workshop.ts';
 import { loadSave, SAVE_KEY, writeSave } from './storage.ts';
 import { isSamsungInternet } from './viewModels.ts';
 import type { ClientInfo, TelemetryUploader } from './telemetryUploader.ts';
-import { TELEMETRY_BUILD } from './telemetryConfig.ts';
+import { IS_APP_BUILD, telemetryBuild } from './telemetryConfig.ts';
 
 export const STAGE_W = 390;
 export const STAGE_H = 844;
@@ -338,7 +338,7 @@ export class App {
       entry,
       sessionIndex: tel.sessionIndex,
       daysSinceFirst: tel.daysSinceFirst,
-      build: TELEMETRY_BUILD,
+      build: telemetryBuild(IS_APP_BUILD),
       source: info?.source ?? 'unknown',
       inApp: info?.inApp ?? 'none',
       os: info?.os ?? 'other',

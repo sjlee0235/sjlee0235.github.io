@@ -21,14 +21,23 @@
     "dev": "vite --host",
     "build": "vite build",
     "build:play": "VITE_PLAYTEST=1 vite build --outDir play --emptyOutDir",
+    "build:app": "VITE_APP=1 vite build --outDir dist-app --emptyOutDir && cap sync android",
+    "app:apk": "npm run build:app && cd android && ./gradlew assembleDebug",
+    "app:aab": "npm run build:app && cd android && ./gradlew bundleRelease",
     "preview": "vite preview --host",
     "shots": "node scripts/shots.ts",
     "e2e": "node scripts/e2eFlows.ts"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "playwright": "^1.56.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.3"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3"
   }
 }
