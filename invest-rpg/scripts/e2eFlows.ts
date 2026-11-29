@@ -357,7 +357,7 @@ try {
     await ctx.close();
   }
 
-  // ── 7-2) 남은 시간: 다른 탭에서도 왼쪽 위, 1초씩 줄어듦. 첫 뉴스는 2분 (19차) ──
+  // ── 7-2) 남은 시간: 다른 탭에서도 왼쪽 위, 1초씩 줄어듦. 첫 뉴스는 1분 (20차) ──
   {
     const ctx = await newCtx();
     const page = await ctx.newPage();
@@ -373,7 +373,7 @@ try {
     await dbg(page, 'tab', 'trading');
     check(!(await page.locator('.time-chip').isVisible()) && ((await page.locator('.acct-time').textContent()) ?? '') !== '', '주식창에서는 계좌 바에 남은 시간');
     await dbg(page, 'nextNews');
-    check((await game<number>(page, '5400 - g.remainingSeconds')) === 120, '첫 뉴스는 2분(120초)');
+    check((await game<number>(page, '5400 - g.remainingSeconds')) === 60, '첫 뉴스는 1분(60초)');
     check(errors.length === 0, `브라우저 오류 없음 ${errors.join(' / ')}`);
     await ctx.close();
   }

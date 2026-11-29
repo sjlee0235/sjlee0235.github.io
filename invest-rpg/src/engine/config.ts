@@ -28,18 +28,19 @@ export const INERTIA_PROBS = { same: 50, opposite: 25, flat: 25 } as const;
 /** 뉴스와 다음 뉴스 사이 가격 한도(%). 발표 시점 가격 기준 ±30% */
 export const NEWS_BAND_PCT = 30;
 /**
- * 시대 시작 후 뉴스가 나오지 않는 유예 시간(초). 2분 = 40틱. 가격은 평소처럼 움직인다.
+ * 시대 시작 후 뉴스가 나오지 않는 유예 시간(초). 1분 = 20틱. 가격은 평소처럼 움직인다.
  * 7분(420초) → 3분(180초): 2026-10-10 사용자 결정 ("7분은 너무 길다")
  * 3분(180초) → 2분(120초): 2026-11-29 사용자 결정 (지인 테스트에서 첫 뉴스 전에 대부분 나감, 19차)
+ * 2분(120초) → 1분(60초): 2026-11-29 사용자 결정 ("진행이 좀 느리다", 20차)
  */
-export const GRACE_PERIOD_SEC = 120;
-/** 첫 뉴스 발표 시각(초). 유예가 끝나는 정확히 2분 */
-export const FIRST_NEWS_AT_SEC = 120;
+export const GRACE_PERIOD_SEC = 60;
+/** 첫 뉴스 발표 시각(초). 유예가 끝나는 정확히 1분 */
+export const FIRST_NEWS_AT_SEC = 60;
 /** 첫 뉴스 종류: 항상 잠정 뉴스(스토리의 시작). opener 스토리 중에서 고른다 */
 export const FIRST_NEWS_TYPE = 'tentative' as const;
-/** 뉴스 간격(초): 3분 ~ 4분 (9차 결정, 이전 4~7분 — "진행이 느리다") */
-export const NEWS_GAP_MIN_SECONDS = 180;
-export const NEWS_GAP_MAX_SECONDS = 240;
+/** 뉴스 간격(초): 2분 ~ 3분 (20차 결정 "다음 뉴스들도 더 빠르게", 이전 3~4분(9차), 그 전 4~7분) */
+export const NEWS_GAP_MIN_SECONDS = 120;
+export const NEWS_GAP_MAX_SECONDS = 180;
 /** 진행 중인 스토리가 없을 때 새 스토리(잠정 뉴스)를 시작할 확률 */
 export const P_START_STORY = 0.85;
 /**
@@ -220,9 +221,9 @@ export interface GameConfig {
   /** 결과에 weight가 없을 때 leansTo 쪽 결과의 확률 */
   leansToChance: number;
 
-  /** 영향도 1당 변동률 (0.1% 단위). 30 = 3.0% */
+  /** 영향도 1당 변동률 (0.1% 단위). 20 = 2.0% (20차, 이전 30 = 3.0%) */
   impactUnitRate: number;
-  /** 영향도 최대 크기. 배율을 곱한 뒤에도 ±(이 값 × 3%) = ±30%를 넘지 않게 자른다 */
+  /** 영향도 최대 크기. 배율을 곱한 뒤에도 ±(이 값 × 영향도 단위)를 넘지 않게 자른다 (20차: 10 × 2.0% = ±20%) */
   impactMax: number;
   /** 실제 반영 배율 범위 (균등분포): 강도 3 / 강도 2·1 */
   impactMultiplier: { strong: Range; weak: Range };
@@ -277,11 +278,13 @@ export const DEFAULT_CONFIG: Readonly<GameConfig> = Object.freeze({
   inertiaOppositeChance: INERTIA_PROBS.opposite / 100,
   inertiaRate: [1, toRate(MAX_TICK_MOVE)] as const,
   newsBandPct: NEWS_BAND_PCT,
-  storyOutcomeWithinSeconds: 900,
-  noNewTentativeLastSeconds: 900,
+  // 20차: 15분 → 10분. 뉴스 간격을 2~3분으로 줄이면서 이야기(잠정→결과)가 같은 비율로 나오게 (속보 약 50%, 이야기 시대당 약 9개)
+  storyOutcomeWithinSeconds: 600,
+  noNewTentativeLastSeconds: 600,
   pStartStory: P_START_STORY,
   leansToChance: LEAN_PROB,
-  impactUnitRate: 30,
+  // 20차: 30(3.0%) → 20(2.0%). 뉴스가 시대당 약 26 → 36개로 늘어, 뉴스 하나의 크기를 줄여 난이도(전략별 수익률)를 14차와 같게 맞춤 (README 6장 20차)
+  impactUnitRate: 20,
   impactMax: 10,
   impactMultiplier: { strong: [0.6, 1.4] as const, weak: [0.4, 1.6] as const },
   autosaveSeconds: AUTOSAVE_SECONDS,

@@ -14,44 +14,44 @@ const activeFor = (seed: number) => applyDraw(era, drawEra(era, seed, config), c
 const scheduleFor = (seed: number, cfg = config) => buildNewsSchedule(activeFor(seed), createRng(seed), cfg);
 
 describe('뉴스 슬롯', () => {
-  it('[시드 200개] 첫 뉴스는 정확히 2분(40틱), 간격 3~4분, 평균 약 25개 (14차: 시대 90분)', () => {
+  it('[시드 200개] 첫 뉴스는 정확히 1분(20틱), 간격 2~3분, 평균 약 36개 (20차, 이전 3~4분·25개)', () => {
     let total = 0;
     for (const seed of SEEDS) {
       const slots = makeNewsSlots(rules, createRng(seed));
-      expect(slots[0]).toBe(40);
+      expect(slots[0]).toBe(20);
       for (let i = 1; i < slots.length; i++) {
         const gap = slots[i]! - slots[i - 1]!;
-        if (gap < 60 || gap > 80) throw new Error(`seed ${seed}: ${gap}`);
+        if (gap < 40 || gap > 60) throw new Error(`seed ${seed}: ${gap}`);
       }
-      expect(slots.length).toBeLessThanOrEqual(30);
+      expect(slots.length).toBeLessThanOrEqual(42);
       total += slots.length;
     }
-    expect(total / 200).toBeGreaterThan(23);
-    expect(total / 200).toBeLessThan(28);
+    expect(total / 200).toBeGreaterThan(33);
+    expect(total / 200).toBeLessThan(39);
   });
 });
 
-describe('시대 시작 2분 유예와 첫 잠정 뉴스', () => {
-  it('상수: 유예 120초, 첫 뉴스 120초, 첫 뉴스 종류 잠정 (19차, 이전 180초)', () => {
-    expect(config.gracePeriodSeconds).toBe(120);
-    expect(config.firstNewsAtSeconds).toBe(120);
+describe('시대 시작 1분 유예와 첫 잠정 뉴스', () => {
+  it('상수: 유예 60초, 첫 뉴스 60초, 첫 뉴스 종류 잠정 (20차, 이전 120초·180초)', () => {
+    expect(config.gracePeriodSeconds).toBe(60);
+    expect(config.firstNewsAtSeconds).toBe(60);
     expect(config.firstNewsType).toBe('tentative');
-    expect(rules.gracePeriodTicks).toBe(40);
+    expect(rules.gracePeriodTicks).toBe(20);
   });
 
-  it('[시드 200개] 120초 전 뉴스 0개, 첫 뉴스는 정확히 120초·잠정·opener, 그 결과 뉴스는 15분 안', () => {
+  it('[시드 200개] 60초 전 뉴스 0개, 첫 뉴스는 정확히 60초·잠정·opener, 그 결과 뉴스는 10분 안', () => {
     const openerIds = new Set(era.stories.filter((s) => s.opener).map((s) => s.id));
     const usedOpeners = new Set<string>();
     for (const seed of SEEDS) {
       const s = scheduleFor(seed);
-      expect(s.filter((n) => n.tick < 40)).toEqual([]);
+      expect(s.filter((n) => n.tick < 20)).toEqual([]);
       const first = s[0]!;
-      expect(first.tick).toBe(40);
+      expect(first.tick).toBe(20);
       expect(first.kind).toBe('tentative');
       expect(openerIds.has(first.storyId!)).toBe(true);
       usedOpeners.add(first.storyId!);
       const outcome = s.find((n) => n.kind === 'outcome' && n.storyId === first.storyId)!;
-      expect(outcome.tick - first.tick).toBeLessThanOrEqual(300);
+      expect(outcome.tick - first.tick).toBeLessThanOrEqual(200);
     }
     // opener 여러 개 중 시드에 따라 다르게 고른다
     expect(usedOpeners.size).toBeGreaterThan(1);
@@ -68,7 +68,7 @@ describe('시대 시작 2분 유예와 첫 잠정 뉴스', () => {
 });
 
 describe('스토리 규칙', () => {
-  it('[시드 200개] 결과는 잠정 후 15분 안의 슬롯, 간격 3~4분 유지, 동시 1개, 종료 15분 전 새 잠정 없음', () => {
+  it('[시드 200개] 결과는 잠정 후 10분 안의 슬롯, 간격 2~3분 유지, 동시 1개, 종료 10분 전 새 잠정 없음 (20차)', () => {
     let inSlot = 0;
     let gaps = 0;
     for (const seed of SEEDS) {
@@ -80,18 +80,18 @@ describe('스토리 규칙', () => {
         if (i > 0) {
           const gap = n.tick - s[i - 1]!.tick;
           // 9차: 슬롯이 늘어 쓸 수 있는 뉴스가 떨어지면 빈 슬롯이 생길 수 있다 (간격 = 슬롯 간격의 합)
-          if (gap < 60 || gap > 80 * 3) throw new Error(`seed ${seed}: 간격 ${gap}`);
-          if (gap <= 80) inSlot++;
+          if (gap < 40 || gap > 60 * 3) throw new Error(`seed ${seed}: 간격 ${gap}`);
+          if (gap <= 60) inSlot++;
           gaps++;
         }
         if (n.kind === 'tentative') {
           expect(open, `seed ${seed}`).toBeNull();
-          expect(n.tick).toBeLessThanOrEqual(rules.ticksPerEra - 300);
+          expect(n.tick).toBeLessThanOrEqual(rules.ticksPerEra - 200);
           open = n.storyId!;
           openTick = n.tick;
         } else if (n.kind === 'outcome') {
           expect(n.storyId).toBe(open);
-          expect(n.tick - openTick).toBeLessThanOrEqual(300);
+          expect(n.tick - openTick).toBeLessThanOrEqual(200);
           expect(n.relatedTentativeId).toBeDefined();
           open = null;
         }
@@ -104,6 +104,7 @@ describe('스토리 규칙', () => {
 
   // 9차: 간격이 3~4분으로 줄어 스토리(동시 1개, 결과는 15분 안) 사이 빈자리를 속보가 더 채운다 → 28~40% → 30~50%
   // 14차: 시대가 90분이 되어 마지막 15분(새 이야기 없음)의 비중이 커져 약 51% → 30~55%
+  // 20차: 간격 2~3분 + 이야기 창 10분 → 약 49% (창이 15분 그대로면 약 60%로 넘음)
   it('[시드 200개] 슬롯 기준 속보 비율 평균 30~55%', () => {
     let breaking = 0;
     let total = 0;
@@ -170,16 +171,17 @@ describe('풀 고갈과 중복', () => {
 });
 
 describe('반영 배율', () => {
-  it('[대량 표본] 강도 3은 0.6~1.4, 강도 2·1은 0.4~1.6, ±30%에서 자름', () => {
+  it('[대량 표본] 강도 3은 0.6~1.4, 강도 2·1은 0.4~1.6, ±(영향도 최대 × 단위)에서 자름', () => {
+    const unit = config.impactUnitRate;
     const news = makeNews('x', 'breaking', 5, [effect('a', 5, 3), effect('b', -5, 2), effect('c', 10, 3)]);
     const rng = createRng(9);
     const s: number[] = [];
     const w: number[] = [];
     for (let i = 0; i < 5000; i++) {
       const r = newsToRates(news, config, rng);
-      s.push(r.strong.get('a')! / 150);
-      w.push(r.weak.get('b')! / -150);
-      expect(Math.abs(r.strong.get('c')!)).toBeLessThanOrEqual(300);
+      s.push(r.strong.get('a')! / (5 * unit));
+      w.push(r.weak.get('b')! / (-5 * unit));
+      expect(Math.abs(r.strong.get('c')!)).toBeLessThanOrEqual(config.impactMax * unit);
     }
     expect(Math.min(...s)).toBeGreaterThanOrEqual(0.6 - 0.004);
     expect(Math.max(...s)).toBeLessThanOrEqual(1.4 + 0.004);
