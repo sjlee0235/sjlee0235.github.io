@@ -732,7 +732,62 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
   .libview h1{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){.libview, .libview *{transition:none!important}}
+/* ═══ 자료 뷰 머리말 그림 ═══════════════════════════════ */
+.libhead{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:28px;align-items:start}
+.libhead-viz{justify-self:end;width:100%;max-width:288px}
+.libviz{width:100%;height:auto;display:block;overflow:visible}
+.libviz text{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.07em;
+  fill:var(--ink-dim)}
+.vz-drift{transform-box:fill-box;transform-origin:center;animation:vzDrift 7s ease-in-out infinite}
+.vz-drift2{transform-box:fill-box;transform-origin:center;animation:vzDrift 5.5s ease-in-out infinite reverse}
+.vz-cross{animation:vzCross 6s cubic-bezier(.5,0,.5,1) infinite}
+.vz-pulse{animation:vzPulse 2.6s ease-in-out infinite}
+.vz-pulse2{animation:vzPulse 2.6s ease-in-out infinite 1.3s}
+.vz-glow{animation:vzGlow 4.5s ease-in-out infinite}
+.vz-dock{animation:vzDock 6s ease-in-out infinite}
+@keyframes vzDrift{0%,100%{transform:translateY(-5px)}50%{transform:translateY(5px)}}
+@keyframes vzCross{
+  0%{transform:translateX(0);opacity:0}
+  12%{opacity:1}
+  55%{transform:translateX(96px);opacity:1}
+  80%{transform:translateX(150px);opacity:.85}
+  100%{transform:translateX(150px);opacity:0}
+}
+@keyframes vzPulse{0%,100%{opacity:.3;r:3}50%{opacity:.95;r:4.2}}
+@keyframes vzGlow{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes vzDock{
+  0%{transform:translate(0,0);opacity:0}
+  15%{opacity:1}
+  50%{transform:translate(78px,34px);opacity:1}
+  66%{transform:translate(78px,34px);opacity:0}
+  100%{transform:translate(78px,34px);opacity:0}
+}
+@media (max-width:860px){
+  .libhead{grid-template-columns:minmax(0,1fr) 34vw;gap:14px}
+  .libhead-viz{max-width:none}
+}
+@media (max-width:560px){
+  .libhead{grid-template-columns:1fr}
+  .libhead-viz{justify-self:center;max-width:220px;margin:4px 0 2px}
+}
+@media (prefers-reduced-motion:reduce){
+  .vz-drift,.vz-drift2,.vz-cross,.vz-pulse,.vz-pulse2,.vz-glow,.vz-dock{animation:none}
+  .vz-cross,.vz-dock{opacity:1}
+}
 /* ═══ 전달 시뮬레이터 ═══════════════════════════════════ */
+.delstage{position:relative;margin:22px 0 0;background:var(--plate);
+  border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+.delstage canvas{display:block;width:100%;height:auto}
+.delbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;
+  flex-wrap:wrap;padding:9px 13px;pointer-events:none;
+  font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.07em;color:var(--ink-dim)}
+@media (max-width:700px){
+  /* 좁은 화면에서는 그림 위에 겹치지 않도록 아래로 내린다 */
+  .delbar{position:static;border-top:1px solid var(--rule);gap:10px;font-size:10px}
+}
+.delbar b{color:var(--fluid);font-weight:500}
+.delbar .hit{color:var(--genome)}
+.delnote{font-size:11px;line-height:1.7;color:var(--ink-dim);margin:8px 0 0}
 .deldeck{display:grid;grid-template-columns:252px minmax(0,1fr) 244px;gap:14px;margin:20px 0 0;align-items:start}
 .dpanel{background:var(--plate);border:1px solid var(--rule);border-radius:3px;padding:14px 15px}
 .dpanel h3{margin:0 0 13px;font-size:10.5px;font-weight:600;letter-spacing:.14em;
@@ -1483,6 +1538,7 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <div class="byline"><b><span class="ko-only">이성진</span><span class="en-only">Sungjin Lee</span></b><span data-en=" · Chung-Ang University, College of Pharmacy" data-ko=" · 중앙대학교 약학대학 약학과 6학년"> · 중앙대학교 약학대학 약학과 6학년</span><br/><span data-en="BBB-crossing capsid library" data-ko="혈액뇌장벽 통과 캡시드 자료">혈액뇌장벽 통과 캡시드 자료</span></div>
 </div>
 <div class="wrap">
+<div class="libhead"><div class="libhead-text">
 <h1 data-en="AAV capsids that cross the blood-brain barrier" data-ko="혈액뇌장벽을 넘는 AAV 캡시드">혈액뇌장벽을 넘는 AAV 캡시드</h1>
 <p class="lede" data-en="Most of an intravenous AAV dose never reaches the brain. This page collects the capsids reported to get there and separates, for every figure, what was measured in humans from what was measured in animals." data-ko="정맥으로 넣은 AAV의 대부분은 뇌에 닿지 않습니다. 이 페이지는 뇌까지 간다고 보고된 캡시드를 한자리에 모으고, 모든 수치에 대해 사람에서 측정된 것과 동물에서 측정된 것을 갈라 둡니다.">정맥으로 넣은 AAV의 대부분은 뇌에 닿지 않습니다. 이 페이지는 뇌까지 간다고 보고된 캡시드를 한자리에 모으고, 모든 수치에 대해 사람에서 측정된 것과 동물에서 측정된 것을 갈라 둡니다.</p>
 <div data-rich class="keynote" data-en="&lt;b&gt;The conclusion first:&lt;/b&gt; as of 2026 the only AAV capsid with demonstrated brain delivery in humans is the AAV9 lineage. Every other capsid below is preclinical, and every &quot;n-fold over AAV9&quot; figure was measured in an animal. Why those multiples cannot simply be carried over to people is the subject of the second section." data-ko="&lt;b&gt;먼저 결론:&lt;/b&gt; 2026년 현재 사람에서 뇌 전달이 확인된 AAV 캡시드는 AAV9 계열뿐입니다. 아래 표의 나머지는 전부 비임상 단계이며, 'AAV9 대비 몇 배'라는 수치는 모두 동물에서 측정된 값입니다. 그 배수를 사람에 그대로 옮길 수 없는 이유는 두 번째 절에 있습니다."><b>먼저 결론:</b> 2026년 현재 사람에서 뇌 전달이 확인된 AAV 캡시드는 AAV9 계열뿐입니다. 아래 표의 나머지는 전부 비임상 단계이며, 'AAV9 대비 몇 배'라는 수치는 모두 동물에서 측정된 값입니다. 그 배수를 사람에 그대로 옮길 수 없는 이유는 두 번째 절에 있습니다.</div>
@@ -1491,6 +1547,40 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <span class="gp" data-en="Preclinical · animal or in vitro" data-ko="비임상 · 동물·시험관">비임상 · 동물·시험관</span>
 <span class="gp gp-pc" data-en="P→C · extrapolated to humans" data-ko="P→C · 임상 외삽">P→C · 임상 외삽</span>
 <span class="gp gp-t" data-en="Theory · unverified" data-ko="이론 · 미검증">이론 · 미검증</span>
+</div>
+</div>
+<div class="libhead-viz" aria-hidden="true">
+<svg class="libviz" role="img" viewbox="0 0 300 260" xmlns="http://www.w3.org/2000/svg">
+<rect fill="var(--fluid)" height="190" opacity=".07" rx="5" width="118" x="6" y="36"></rect>
+<rect fill="var(--genome)" height="190" opacity=".05" rx="5" width="142" x="152" y="36"></rect>
+<rect fill="var(--aex)" height="190" opacity=".15" width="28" x="124" y="36"></rect>
+<line stroke="var(--aex)" stroke-opacity=".55" stroke-width="1.1" x1="124" x2="124" y1="36" y2="226"></line>
+<line stroke="var(--aex)" stroke-opacity=".55" stroke-width="1.1" x1="152" x2="152" y1="36" y2="226"></line>
+<g fill="var(--aex)">
+<circle class="vz-pulse" cx="138" cy="78" r="3"></circle>
+<circle class="vz-pulse2" cx="138" cy="131" r="3"></circle>
+<circle class="vz-pulse" cx="138" cy="184" r="3"></circle>
+</g>
+<g class="vz-drift" fill="none" stroke="var(--fluid)" stroke-linejoin="round" stroke-width="1.6">
+<polygon points="48,70 68,81 68,103 48,114 28,103 28,81"></polygon>
+<circle cx="48" cy="92" fill="var(--genome)" r="4" stroke="none"></circle>
+</g>
+<g class="vz-drift2" fill="none" stroke="var(--fluid)" stroke-linejoin="round" stroke-width="1.6">
+<polygon points="76,150 93,159 93,177 76,186 59,177 59,159"></polygon>
+<circle cx="76" cy="168" fill="var(--genome)" r="3.4" stroke="none"></circle>
+</g>
+<g class="vz-cross">
+<g fill="none" stroke="var(--fluid)" stroke-linejoin="round" stroke-width="1.8">
+<polygon points="40,120 59,131 59,152 40,163 21,152 21,131"></polygon>
+<circle cx="40" cy="141" fill="var(--genome)" r="4" stroke="none"></circle>
+</g>
+</g>
+<text text-anchor="middle" x="65" y="26" data-en="BLOODSTREAM" data-ko="혈류">혈류</text>
+<text text-anchor="middle" x="138" y="26">BBB</text>
+<text text-anchor="middle" x="223" y="26" data-en="BRAIN" data-ko="뇌 조직">뇌 조직</text>
+<text text-anchor="middle" x="138" y="246" data-en="receptor-mediated transport" data-ko="수용체 매개 수송">수용체 매개 수송</text>
+</svg>
+</div>
 </div>
 
 <h2 data-en="Capsid comparison" data-ko="캡시드 비교">캡시드 비교</h2>
@@ -1648,9 +1738,41 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <div class="byline"><b><span class="ko-only">이성진</span><span class="en-only">Sungjin Lee</span></b><span data-en=" · Chung-Ang University, College of Pharmacy" data-ko=" · 중앙대학교 약학대학 약학과 6학년"> · 중앙대학교 약학대학 약학과 6학년</span><br/><span data-en="Alzheimer's target genes" data-ko="알츠하이머 표적 유전자">알츠하이머 표적 유전자</span></div>
 </div>
 <div class="wrap">
+<div class="libhead"><div class="libhead-text">
 <h1 data-en="Target genes in Alzheimer's disease" data-ko="알츠하이머 표적 유전자">알츠하이머 표적 유전자</h1>
 <p class="lede" data-en="Alzheimer's is the first disease taken up here; others will be added in the same format. What matters in this table is not which gene looks most promising in theory, but which one has actually moved something measurable in a human being." data-ko="알츠하이머를 첫 질환으로 다룹니다. 다른 질환도 같은 형식으로 더해 갈 예정입니다. 이 표에서 중요한 것은 이론적으로 어떤 유전자가 유망해 보이는가가 아니라, 사람에게서 실제로 무언가를 움직인 것이 무엇인가입니다.">알츠하이머를 첫 질환으로 다룹니다. 다른 질환도 같은 형식으로 더해 갈 예정입니다. 이 표에서 중요한 것은 이론적으로 어떤 유전자가 유망해 보이는가가 아니라, 사람에게서 실제로 무언가를 움직인 것이 무엇인가입니다.</p>
 <div data-rich class="keynote" data-en="&lt;b&gt;The conclusion first:&lt;/b&gt; exactly one AAV gene therapy has moved a human Alzheimer's biomarker — LX1001, delivering APOE2. One other, CERE-110, completed a randomised Phase 2 and failed, for reasons that turned out to lie in delivery rather than in the gene. Those two results are the anchors this project builds on: one shows what reaching the target looks like, the other what missing it costs." data-ko="&lt;b&gt;먼저 결론:&lt;/b&gt; 사람 알츠하이머 바이오마커를 움직인 AAV 유전자치료제는 정확히 하나, APOE2를 전달하는 LX1001입니다. 다른 하나인 CERE-110은 무작위 2상을 마치고 실패했는데, 원인은 유전자가 아니라 전달에 있었습니다. 이 프로젝트가 올라설 기준점이 그 두 결과입니다. 하나는 표적에 닿았을 때의 모습을, 다른 하나는 빗나갔을 때의 대가를 보여 줍니다."><b>먼저 결론:</b> 사람 알츠하이머 바이오마커를 움직인 AAV 유전자치료제는 정확히 하나, APOE2를 전달하는 LX1001입니다. 다른 하나인 CERE-110은 무작위 2상을 마치고 실패했는데, 원인은 유전자가 아니라 전달에 있었습니다. 이 프로젝트가 올라설 기준점이 그 두 결과입니다. 하나는 표적에 닿았을 때의 모습을, 다른 하나는 빗나갔을 때의 대가를 보여 줍니다.</div>
+
+</div>
+<div class="libhead-viz" aria-hidden="true">
+<svg class="libviz" role="img" viewbox="0 0 300 260" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke="var(--ink-dim)" stroke-opacity=".45" stroke-width="1.4">
+<path d="M196,104 C188,74 170,58 150,48"></path>
+<path d="M240,124 C264,106 278,86 282,62"></path>
+<path d="M196,196 C190,226 172,240 150,246"></path>
+<path d="M242,176 C266,192 280,214 284,238"></path>
+</g>
+<path d="M152,150 C132,150 112,150 86,150" fill="none" stroke="var(--ink-dim)" stroke-opacity=".3" stroke-width="1.4"></path>
+<circle cx="196" cy="150" fill="var(--fluid)" fill-opacity=".09" r="48" stroke="var(--fluid)" stroke-opacity=".5" stroke-width="1.4"></circle>
+<circle cx="196" cy="150" fill="var(--plate)" r="21" stroke="var(--ink-dim)" stroke-opacity=".5" stroke-width="1.2"></circle>
+<g class="vz-glow" fill="none" stroke="var(--genome)" stroke-linecap="round" stroke-width="2">
+<path d="M186,140 C194,135 198,147 206,142"></path>
+<path d="M186,150 C194,145 198,157 206,152"></path>
+<path d="M186,160 C194,155 198,167 206,162"></path>
+</g>
+<g class="vz-dock">
+<g fill="none" stroke="var(--fluid)" stroke-linejoin="round" stroke-width="1.8">
+<polygon points="52,96 70,106 70,127 52,137 34,127 34,106"></polygon>
+<circle cx="52" cy="116" fill="var(--genome)" r="4" stroke="none"></circle>
+</g>
+</g>
+<text text-anchor="middle" x="52" y="80" data-en="VECTOR" data-ko="벡터">벡터</text>
+<text text-anchor="middle" x="196" y="100" data-en="NUCLEUS" data-ko="핵">핵</text>
+<text text-anchor="middle" x="150" y="24" data-en="NEURON" data-ko="뉴런">뉴런</text>
+<text text-anchor="middle" x="150" y="246" data-en="transgene expressed in the nucleus" data-ko="핵 안에서 전이유전자 발현">핵 안에서 전이유전자 발현</text>
+</svg>
+</div>
+</div>
 
 <h2 data-en="Programmes that reached the clinic" data-ko="임상에 진입한 프로그램">임상에 진입한 프로그램</h2>
 <div class="dwrap"><table class="dtable">
@@ -1793,6 +1915,12 @@ h1 em{font-style:normal;font-weight:500;color:var(--fluid)}
 <span class="gp gp-pc" data-en="P→C · extrapolated" data-ko="P→C · 임상 외삽">P→C · 임상 외삽</span>
 <span class="gp gp-t" data-en="Theory · unverified" data-ko="이론 · 미검증">이론 · 미검증</span>
 </div>
+
+<div class="delstage">
+<canvas height="460" id="delcanvas" role="img" width="1280" aria-label="투여 부위에서 출발한 벡터가 혈류나 뇌척수액을 따라 이동해 대부분 간과 말초에 붙잡히고 일부만 뇌에 도달하는 과정을 보여주는 그림."></canvas>
+<div class="delbar" id="delbar"></div>
+</div>
+<p class="delnote" id="delnote"></p>
 
 <div class="deldeck">
 <section class="dpanel">
@@ -6403,11 +6531,17 @@ function nabFactor(i){                        // G2
 }
 /* 출력은 "적격 환자 1명 기준"이다. NAb 모름은 집단의 적격 비율로만 쓰고
    전달량 자체는 깎지 않는다 — 두 의미를 한 숫자에 섞지 않기 위해서다. */
+/* 성인 뇌의 세포 수 — 뉴런 약 860억 + 비뉴런 세포 약 850억.
+   vg/diploid genome을 "투여량 중 뇌에 도달한 비율"로 바꾸는 데만 쓴다. */
+var BRAIN_CELLS = 1.7e11;
+
 function scenario(i, pin){
   var vg = brainVgDg(i, pin);
   var blocked = (S.nab === "pos");
+  var total = Math.pow(10, S.logDose);
   return {vgdg: blocked ? 0 : vg,
-          frac:  blocked ? 0 : transduced(vg, i, pin)};
+          frac:  blocked ? 0 : transduced(vg, i, pin),
+          reach: blocked ? 0 : vg * BRAIN_CELLS / total};
 }
 function band(key, pin){
   var v = [scenario(0,pin)[key], scenario(1,pin)[key], scenario(2,pin)[key]];
@@ -6432,6 +6566,14 @@ function sup(n){
   return String(n).split("").map(function(ch){ return map[ch] || ch; }).join("");
 }
 function pct(x){ return (x * 100 < 1 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) + " %"; }
+/* 아주 작은 비율용 — 0.004 % 같은 값이 0으로 뭉개지지 않게 한다 */
+function pctSmall(x){
+  var v = x * 100;
+  if(v <= 0) return "0 %";
+  if(v >= 1) return v.toFixed(1) + " %";
+  if(v >= 0.001) return v.toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " %";
+  return sci(v) + " %";
+}
 function money(x){
   return x >= 1e6 ? "$" + (x / 1e6).toFixed(1) + "M"
        : x >= 1e3 ? "$" + Math.round(x / 1e3) + "k" : "$" + Math.round(x);
@@ -6510,7 +6652,9 @@ function renderOut(){
   var total = Math.pow(10, S.logDose);
   var cost = COST_PER_E14.map(function(c){ return (total / 1e14) * c; });
   var costB = {lo: Math.min.apply(null, cost), mid: cost[1], hi: Math.max.apply(null, cost)};
+  var rc = band("reach");
   var rows = [
+    [L("투여량 중 뇌 도달 비율", "Share of the dose reaching the brain"), bandText(rc, pctSmall), "X"],
     [L("뇌 vg/diploid genome", "Brain vg/diploid genome"), bandText(vg, sci), "X"],
     [L("형질도입 뉴런 비율", "Transduced neurons"), bandText(fr, pct), "T"],
     [L("총 투여 벡터", "Total vector dose"), sci(total) + " vg", "C"],
@@ -6634,10 +6778,205 @@ function render(){
     });
   });
   renderChain(); renderSafety(); renderOut(); renderRef(); renderSens();
+  // 캔버스는 이 블록보다 뒤에서 준비되므로, 준비되기 전 호출은 건너뛴다
+  if(typeof g2 !== "undefined" && g2){
+    // 경로가 바뀌면 흐름이 완전히 달라지므로 집계를 처음부터 다시 센다
+    if(lastRoute !== S.route){ lastRoute = S.route; resetViz(); }
+    setNote(); updateBar();
+  }
 }
 window.__delRender = render;
 
-/* ── 5. 입력 연결 ────────────────────────────────────── */
+/* ── 5. 몸속 전달 시각화 ──────────────────────────────────
+   그림의 입자 비율은 보이도록 과장한 것이고, 실제 비율은 숫자로 적는다.
+   입자 하나가 벡터 하나가 아니라는 점을 화면에도 밝혀 둔다. */
+var cv = $("delcanvas"), g2 = cv.getContext("2d"), PAL = {};
+function readPalette(){
+  var cs = getComputedStyle(document.documentElement);
+  ["ink","ink-hi","ink-dim","rule","fluid","genome","aex","waste","plate","product"]
+    .forEach(function(k){ PAL[k] = cs.getPropertyValue("--" + k).trim() || "#888"; });
+}
+readPalette();
+document.addEventListener("sjtheme", readPalette);
+
+var SITE = {
+  iv:  {at:[420,290], ko:"팔 정맥", en:"Arm vein"},
+  it:  {at:[640,392], ko:"요추 · 척수강", en:"Lumbar · intrathecal"},
+  icm: {at:[700,196], ko:"대수조", en:"Cisterna magna"}
+};
+var LEG = {
+  iv:  {common:[[420,290],[500,250],[556,228],[620,226]],
+        brain:[[640,196],[640,158],[640,120],[640,96]],
+        loss:[[656,238],[680,248],[692,252]]},
+  it:  {common:[[640,392],[640,330],[640,268],[640,210]],
+        brain:[[640,172],[640,132],[640,96]],
+        loss:[[664,228],[686,244],[692,252]]},
+  icm: {common:[[700,196],[664,182],[640,172]],
+        brain:[[640,140],[640,112],[640,96]],
+        loss:[[660,200],[684,232],[692,252]]}
+};
+var parts = [], hitBrain = 0, hitLoss = 0, glow = 0, frames = 0, lastRoute = null;
+
+function visP(){
+  var f = band("reach").mid;
+  if(f <= 0) return 0;
+  return Math.max(0.02, Math.min(0.5, (Math.log10(f) + 6) / 4 * 0.46 + 0.02));
+}
+function spawn(){
+  var k = LEG[S.route], toBrain = Math.random() < visP();
+  parts.push({p: k.common.concat(toBrain ? k.brain : k.loss),
+              t: 0, v: 0.0075 + Math.random() * 0.004, brain: toBrain, life: 1});
+}
+function at(path, t){
+  var n = path.length - 1, s = Math.min(n - 0.0001, t * n), i = Math.floor(s), f = s - i;
+  return [path[i][0] + (path[i + 1][0] - path[i][0]) * f,
+          path[i][1] + (path[i + 1][1] - path[i][1]) * f];
+}
+function poly(pts, w, col, alpha, dash){
+  g2.save(); g2.globalAlpha = alpha; g2.strokeStyle = col; g2.lineWidth = w;
+  g2.lineJoin = "round"; g2.lineCap = "round";
+  if(dash) g2.setLineDash(dash);
+  g2.beginPath(); g2.moveTo(pts[0][0], pts[0][1]);
+  for(var i = 1; i < pts.length; i++) g2.lineTo(pts[i][0], pts[i][1]);
+  g2.stroke(); g2.restore();
+}
+function label(txt, x, y, col, align){
+  g2.save(); g2.fillStyle = col || PAL["ink-dim"];
+  g2.font = "11px 'IBM Plex Mono', monospace";
+  g2.textAlign = align || "center"; g2.textBaseline = "middle";
+  g2.fillText(txt, x, y); g2.restore();
+}
+function drawBody(){
+  g2.save();
+  g2.strokeStyle = PAL["ink-dim"]; g2.globalAlpha = .35; g2.lineWidth = 1.4;
+  g2.beginPath(); g2.arc(640, 96, 62, 0, Math.PI * 2); g2.stroke();          // 머리
+  g2.beginPath(); g2.moveTo(612, 156); g2.lineTo(606, 190);
+  g2.moveTo(668, 156); g2.lineTo(674, 190); g2.stroke();                      // 목
+  g2.beginPath();
+  if(g2.roundRect) g2.roundRect(556, 190, 168, 212, 26);
+  else g2.rect(556, 190, 168, 212);
+  g2.stroke();                                                                // 몸통
+  g2.beginPath(); g2.moveTo(556, 206); g2.lineTo(470, 262); g2.lineTo(424, 292);
+  g2.moveTo(724, 206); g2.lineTo(806, 262); g2.stroke();                       // 팔
+  g2.restore();
+  // 뇌 — 도달량에 따라 차오른다
+  g2.save();
+  g2.beginPath(); g2.arc(640, 92, 44, 0, Math.PI * 2);
+  g2.fillStyle = PAL.genome; g2.globalAlpha = 0.06 + 0.5 * glow; g2.fill();
+  g2.globalAlpha = .75; g2.strokeStyle = PAL.genome; g2.lineWidth = 1.4; g2.stroke();
+  g2.restore();
+  poly([[618,60],[618,124]], 1.1, PAL.genome, .3);
+  // 간·말초
+  g2.save();
+  g2.beginPath(); g2.ellipse(692, 252, 46, 30, 0, 0, Math.PI * 2);
+  g2.fillStyle = PAL.aex; g2.globalAlpha = .13; g2.fill();
+  g2.globalAlpha = .55; g2.strokeStyle = PAL.aex; g2.lineWidth = 1.3; g2.stroke();
+  g2.restore();
+  // 심장
+  g2.save();
+  g2.beginPath(); g2.arc(620, 226, 15, 0, Math.PI * 2);
+  g2.fillStyle = PAL.fluid; g2.globalAlpha = .16; g2.fill();
+  g2.globalAlpha = .5; g2.strokeStyle = PAL.fluid; g2.lineWidth = 1.2; g2.stroke();
+  g2.restore();
+  // 척수 (CSF 경로일 때 강조)
+  var csf = (S.route !== "iv");
+  poly([[640,196],[640,392]], csf ? 2.4 : 1.4, csf ? PAL.fluid : PAL["ink-dim"], csf ? .4 : .18);
+
+  // 상단 집계 바에 가리지 않도록 머리 왼쪽에 둔다
+  label(L("뇌", "BRAIN"), 562, 96, PAL.genome, "right");
+  label(L("간 · 말초", "LIVER · PERIPHERY"), 692, 300, PAL.aex);
+  label(L("심장", "HEART"), 586, 226, PAL["ink-dim"], "right");
+  if(csf) label(L("뇌척수액", "CSF"), 668, 340, PAL["ink-dim"], "left");
+}
+function drawReadout(){
+  var rc = band("reach");
+  g2.save(); g2.textAlign = "left"; g2.textBaseline = "alphabetic";
+  g2.fillStyle = PAL["ink-dim"]; g2.font = "11px 'IBM Plex Mono', monospace";
+  g2.fillText(L("투여량 중 뇌 도달", "SHARE REACHING BRAIN"), 946, 186);
+  g2.fillStyle = PAL.genome; g2.font = "500 32px 'IBM Plex Sans KR', sans-serif";
+  g2.fillText(pctSmall(rc.mid), 946, 226);
+  g2.fillStyle = PAL["ink-dim"]; g2.font = "11px 'IBM Plex Mono', monospace";
+  g2.fillText(L("범위 ", "RANGE ") + pctSmall(rc.lo) + " – " + pctSmall(rc.hi), 946, 250);
+  g2.restore();
+}
+/* 좁은 화면에서는 캔버스를 세로형으로 바꾸고 인물만 확대해 담는다.
+   그리기 좌표는 그대로 두고 변환으로만 맞춘다. */
+function layoutCanvas(){
+  var narrow = window.innerWidth < 700;
+  var w = narrow ? 640 : 1280, h = narrow ? 560 : 460;
+  if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  return narrow;
+}
+window.addEventListener("resize", layoutCanvas);
+
+function drawStage(){
+  var narrow = layoutCanvas();
+  g2.setTransform(1, 0, 0, 1, 0, 0);
+  g2.clearRect(0, 0, cv.width, cv.height);
+  if(narrow) g2.setTransform(1.333, 0, 0, 1.333, -533, -27);
+  var k = LEG[S.route];
+  poly(k.common.concat(k.loss), 1.2, PAL["ink-dim"], .22, [5, 7]);
+  poly(k.common.concat(k.brain), 1.2, PAL.genome, .3, [5, 7]);
+  drawBody();
+  if(!narrow) drawReadout();   // 좁은 화면에서는 아래 집계 바와 출력 패널이 같은 값을 보여 준다
+  // 투여 부위
+  var st = SITE[S.route];
+  g2.save();
+  g2.beginPath(); g2.arc(st.at[0], st.at[1], 7, 0, Math.PI * 2);
+  g2.strokeStyle = PAL.fluid; g2.lineWidth = 1.6; g2.globalAlpha = .9; g2.stroke();
+  g2.restore();
+  label(L(st.ko, st.en), st.at[0], st.at[1] + 22, PAL.fluid);
+  // 입자
+  parts.forEach(function(p){
+    var c = at(p.p, p.t);
+    g2.save(); g2.globalAlpha = p.life;
+    g2.beginPath(); g2.arc(c[0], c[1], p.brain ? 3.6 : 2.8, 0, Math.PI * 2);
+    g2.fillStyle = p.brain ? PAL.genome : PAL["ink-dim"];
+    g2.fill(); g2.restore();
+  });
+}
+function stepViz(){
+  if(S.nab !== "pos" && frames % 5 === 0 && parts.length < 150) spawn();
+  for(var i = parts.length - 1; i >= 0; i--){
+    var p = parts[i];
+    p.t += p.v;
+    if(p.t >= 1){
+      p.life -= 0.12;
+      if(p.life <= 0){
+        if(p.brain){ hitBrain++; glow = Math.min(1, glow + 0.07); } else hitLoss++;
+        parts.splice(i, 1);
+      }
+    }
+  }
+  glow *= 0.996;
+}
+function updateBar(){
+  var rc = band("reach");
+  $("delbar").innerHTML =
+    L("투여 ", "DOSED ") + "<b>" + (hitBrain + hitLoss + parts.length) + "</b>" +
+    "　" + L("간·말초 ", "LIVER·PERIPHERY ") + "<b>" + hitLoss + "</b>" +
+    "　" + L("뇌 도달 ", "REACHED BRAIN ") + '<b class="hit">' + hitBrain + "</b>" +
+    "　" + L("실제 비율 ", "TRUE SHARE ") + "<b>" + bandText(rc, pctSmall) + "</b>";
+}
+var vizGen = (window.__delGen = (window.__delGen || 0) + 1);
+function vizLoop(){
+  if(vizGen !== window.__delGen) return;
+  if(document.getElementById("view-del").classList.contains("active")){
+    frames++;
+    stepViz(); drawStage();
+    if(frames % 10 === 0) updateBar();
+  }
+  requestAnimationFrame(vizLoop);
+}
+function resetViz(){ parts = []; hitBrain = 0; hitLoss = 0; glow = 0; }
+function setNote(){
+  $("delnote").textContent = L(
+    "그림의 입자 비율은 보이도록 과장했습니다. 입자 하나가 벡터 하나가 아니며, 실제 뇌 도달 비율은 위 막대의 숫자입니다. 경로와 장기 위치는 도식이고 해부학적 축척이 아닙니다.",
+    "The particle ratio in the drawing is exaggerated so that it can be seen. One particle is not one vector, and the true share reaching the brain is the figure in the bar above. The routes and organs are schematic, not to anatomical scale.");
+  updateBar();
+}
+
+/* ── 6. 입력 연결 ────────────────────────────────────── */
 $("d_capsid").innerHTML = CAPSIDS.map(function(c){
   return '<option value="' + c.id + '">' + c.name + "</option>";
 }).join("");
@@ -6654,6 +6993,7 @@ $("d_nab").addEventListener("click", function(e){
   S.nab = b.dataset.v; render();
 });
 render();
+vizLoop();
 };
 </script>
 </body>
