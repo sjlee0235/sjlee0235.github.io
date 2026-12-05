@@ -181,17 +181,22 @@
   function tickDday() {
     var now = Date.now(), left = EXAM_AT - now;
     var dNum = Math.floor((EXAM_AT + KST) / DAY) - Math.floor((now + KST) / DAY); // 한국 날짜 기준 D-n
+    var tm = $('dday-time');
+    tm.hidden = true;
     if (left > 0) {
-      var s = Math.floor(left / 1000);
-      var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
       $('dday-num').textContent = dNum > 0 ? 'D-' + dNum : 'D-DAY';
-      $('dday-time').textContent = (d ? d + '일 ' : '') + pad2(h) + '시간 ' + pad2(m) + '분 ' + pad2(sec) + '초 남음';
+      if (dNum <= 10) { // D-10부터 초 단위 카운트다운 표시
+        var s = Math.floor(left / 1000);
+        var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+        tm.textContent = (d ? d + '일 ' : '') + pad2(h) + ':' + pad2(m) + ':' + pad2(sec);
+        tm.hidden = false;
+      }
     } else if (dNum >= 0) {
       $('dday-num').textContent = 'D-DAY';
-      $('dday-time').textContent = '오늘이 시험날! 모두 합격 기원 🍀';
+      tm.textContent = '합격 기원 🍀'; tm.hidden = false;
     } else {
       $('dday-num').textContent = 'D+' + (-dNum);
-      $('dday-time').textContent = '모두 수고했어요 🎉';
+      tm.textContent = '모두 수고했어요 🎉'; tm.hidden = false;
     }
   }
   tickDday();
