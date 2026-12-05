@@ -174,6 +174,29 @@
     return { id: id, name: id, emoji: '🧬' };
   }
 
+  // ───── 국가고시 D-day (2027-01-21 00:00 한국시간 기준, 초 단위) ─────
+  var EXAM_AT = Date.UTC(2027, 0, 20, 15, 0, 0); // = 2027-01-21 00:00 KST
+  var KST = 9 * 3600 * 1000, DAY = 86400000;
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function tickDday() {
+    var now = Date.now(), left = EXAM_AT - now;
+    var dNum = Math.floor((EXAM_AT + KST) / DAY) - Math.floor((now + KST) / DAY); // 한국 날짜 기준 D-n
+    if (left > 0) {
+      var s = Math.floor(left / 1000);
+      var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+      $('dday-num').textContent = dNum > 0 ? 'D-' + dNum : 'D-DAY';
+      $('dday-time').textContent = (d ? d + '일 ' : '') + pad2(h) + '시간 ' + pad2(m) + '분 ' + pad2(sec) + '초 남음';
+    } else if (dNum >= 0) {
+      $('dday-num').textContent = 'D-DAY';
+      $('dday-time').textContent = '오늘이 시험날! 모두 합격 기원 🍀';
+    } else {
+      $('dday-num').textContent = 'D+' + (-dNum);
+      $('dday-time').textContent = '모두 수고했어요 🎉';
+    }
+  }
+  tickDday();
+  setInterval(tickDday, 1000);
+
   // ───── 1. 처음 화면 ─────
   function renderHome() {
     var hasSetting = state.parts.length && state.type;
