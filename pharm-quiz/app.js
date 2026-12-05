@@ -16,6 +16,8 @@
   var PC = null;       // 약제학 데이터 { topics, mcq }
   var PC_PER = { ox: 20, mcq: 10 }; // 약제학: 선택한 파트마다 출제 수
   var PC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다' };
+  var AN = null;       // 분석학 데이터 { parts, topics, mcq }
+  var AN_COUNT = 20;
   var BC = null;       // 생화학 데이터 { topics, ox, mcq } (입장 후 필요할 때 로드)
   var BC_COUNT = { ox: 30, mcq: 20, blank: 20 };
   var BC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다', blank: '빈칸채우기' };
@@ -106,7 +108,7 @@
   }
 
   // ───── 화면 전환 ─────
-  var screens = ['home', 'gate', 'subject', 'syn', 'hbparts', 'hbtype', 'bctype', 'bcparts', 'pcparts', 'pctype', 'parts', 'type', 'quiz', 'result'];
+  var screens = ['home', 'gate', 'subject', 'syn', 'hbparts', 'hbtype', 'bctype', 'bcparts', 'anparts', 'pcparts', 'pctype', 'parts', 'type', 'quiz', 'result'];
   function show(name) {
     screens.forEach(function (s) { $('screen-' + s).hidden = s !== name; });
     if (name === 'home') renderHome();
@@ -149,6 +151,18 @@
     return { id: id, name: id, emoji: '🌿' };
   }
   function hbNames(ids) { return ids.map(function (id) { return hbPart(id).name; }).join(', '); }
+  function anName(id) { return id === 'qual' ? '정성' : id === 'quant' ? '정량' : id; }
+  function anTopic(id) {
+    var ts = AN ? AN.topics : [];
+    for (var i = 0; i < ts.length; i++) if (ts[i].id === id) return ts[i];
+    return { id: id, name: id, emoji: '🔬' };
+  }
+  document.querySelectorAll('.an-card').forEach(function (c) {
+    c.addEventListener('click', function () {
+      if (!AN) return;
+      state.anPart = c.getAttribute('data-an'); save(); startQuiz();
+    });
+  });
   function pcTopic(id) {
     var ts = PC ? PC.topics : [];
     for (var i = 0; i < ts.length; i++) if (ts[i].id === id) return ts[i];
@@ -167,11 +181,14 @@
     if (state.subject === 'herb') hasSetting = state.hbParts.length && state.hbType;
     if (state.subject === 'biochem') hasSetting = !!state.bcType && (state.bcType !== 'blank' || state.bcParts.length);
     if (state.subject === 'pharmaceutics') hasSetting = state.pcParts.length && state.pcType;
+    if (state.subject === 'analysis') hasSetting = !!state.anPart;
     $('recent-card').hidden = !(hasSetting || state.last);
     $('recent-setting').textContent = state.subject === 'synth'
       ? '합성학' + (state.synMode ? ' · ' + SYN_LABEL[state.synMode] : '')
       : state.subject === 'biochem'
         ? '생화학' + (state.bcType ? ' · ' + BC_LABEL[state.bcType] : '') + (state.bcType === 'blank' && BC && state.bcParts.length ? ' · ' + bcPartNames(state.bcParts) : '')
+      : state.subject === 'analysis'
+        ? '분석학' + (state.anPart ? ' · ' + anName(state.anPart) : '')
       : state.subject === 'pharmaceutics'
         ? '약제학' + (PC && state.pcParts.length ? ' · ' + pcNames(state.pcParts) : '') + (state.pcType ? ' · ' + PC_LABEL[state.pcType] : '')
       : state.subject === 'herb'
@@ -203,6 +220,8 @@
       if (sub === 'pharm') { state.subject = 'pharm'; save(); show('parts'); return; }
       var cfg = sub === 'synth'
         ? { name: '합성학', loaded: !!SYN, load: window.loadSynth, set: function (d) { SYN = d.drugs; }, screen: 'syn' }
+        : sub === 'analysis'
+          ? { name: '분석학', loaded: !!AN, load: window.loadAnalysis, set: function (d) { AN = d; }, screen: 'anparts' }
         : sub === 'pharmaceutics'
           ? { name: '약제학', loaded: !!PC, load: window.loadPharmaceutics, set: function (d) { PC = d; var ok = {}; d.parts.forEach(function (p) { ok[p.id] = true; }); state.pcParts = state.pcParts.filter(function (id) { return ok[id]; }); }, screen: 'pcparts' }
         : sub === 'biochem'
@@ -474,6 +493,14 @@
   function buildQuestions() {
     if (state.subject === 'synth') return buildSynth();
     var list = [];
+    if (state.subject === 'analysis') {
+      var aqs = AN.mcq, apool = 'an:' + state.anPart + ':mcq', aids = [];
+      aqs.forEach(function (q, i) { if (q.part === state.anPart) aids.push('an:mcq:' + i); });
+      return shuffle(pick(apool, aids, AN_COUNT, function (id) { return aqs[+id.split(':').pop()].pri || 0; }).map(function (id) {
+        var q = aqs[+id.split(':').pop()];
+        return { part: q.topic, kind: 'mcq', q: q, pool: apool, id: id };
+      }));
+    }
     if (state.subject === 'pharmaceutics') {
       var pt = state.pcType, pqs = PC[pt];
       var prio = function (id) { return pqs[+id.split(':').pop()].pri || 0; };
@@ -621,6 +648,9 @@
     var meta;
     if (syn) {
       meta = '<span class="tag">⚗️ ' + esc(q.ch) + '</span>';
+    } else if (state.subject === 'analysis') {
+      var at = anTopic(q.topic);
+      meta = '<span class="tag">' + at.emoji + ' ' + esc(at.name) + '</span>';
     } else if (state.subject === 'pharmaceutics') {
       var pt = pcTopic(q.topic);
       meta = '<span class="tag">' + pt.emoji + ' ' + esc(pt.name) + '</span>';
@@ -757,7 +787,9 @@
     var isHb = state.subject === 'herb' && !isSyn;
     var isBc = state.subject === 'biochem' && !isSyn;
     var isPc = state.subject === 'pharmaceutics' && !isSyn;
+    var isAn = state.subject === 'analysis' && !isSyn;
     var label = isSyn ? '합성학 · ' + SYN_LABEL[state.synMode]
+      : isAn ? '분석학 · ' + anName(state.anPart) + ' · 5지선다'
       : isPc ? '약제학 · ' + pcNames(state.pcParts) + ' · ' + PC_LABEL[state.pcType]
       : isBc ? '생화학 · ' + BC_LABEL[state.bcType] + (state.bcType === 'blank' ? ' · ' + bcPartNames(state.bcParts) : '')
       : isHb ? '생약학 · ' + hbNames(state.hbParts) + ' · ' + HB_LABEL[state.hbType]
@@ -773,6 +805,7 @@
     var rowsSrc = isSyn
       ? Object.keys(by).sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10); }).map(function (k) { return { id: k, label: '⚗️ ' + k }; })
       : isHb ? HB.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
+      : isAn ? AN.topics.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isPc ? PC.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isBc ? BC.topics.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : PARTS.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; });

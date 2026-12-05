@@ -24,6 +24,8 @@ const BIO_SRC = path.join(SRC, 'biochem.json');
 const BIO_OUT = path.join(ROOT, 'data', 'vault-bio.json');
 const PC_SRC = path.join(SRC, 'pharmaceutics.json');
 const PC_OUT = path.join(ROOT, 'data', 'vault-pc.json');
+const AN_SRC = path.join(SRC, 'analysis.json');
+const AN_OUT = path.join(ROOT, 'data', 'vault-an.json');
 const ITER = 250000;
 
 const cmd = process.argv[2];
@@ -114,6 +116,14 @@ if (cmd === 'encrypt') {
     await seal(new TextEncoder().encode(JSON.stringify(pc)), PC_OUT, true);
     console.log('→ data/vault-pc.json 저장 완료');
   }
+  if (fs.existsSync(AN_SRC)) {
+    const an = JSON.parse(fs.readFileSync(AN_SRC, 'utf8'));
+    const tids = new Set(an.topics.map((t) => t.id)), pids = new Set(an.parts.map((p) => p.id));
+    an.mcq.forEach((q, i) => { if (q.c.length !== 5 || new Set(q.c).size !== 5 || !(q.a >= 0 && q.a < 5) || !q.why || q.why.length !== 5 || !tids.has(q.topic) || !pids.has(q.part)) throw new Error(`분석학 5지선다 #${i} 형식 오류`); });
+    for (const p of an.parts) console.log(`분석학 ${p.name}: 5지선다 ${an.mcq.filter((q) => q.part === p.id).length}`);
+    await seal(new TextEncoder().encode(JSON.stringify(an)), AN_OUT, true);
+    console.log('→ data/vault-an.json 저장 완료');
+  }
 } else {
   const data = JSON.parse(new TextDecoder().decode(await open(OUT)));
   fs.mkdirSync(SRC, { recursive: true });
@@ -137,5 +147,9 @@ if (cmd === 'encrypt') {
   if (fs.existsSync(PC_OUT)) {
     fs.writeFileSync(PC_SRC, await open(PC_OUT));
     console.log('src-data/pharmaceutics.json (약제학)');
+  }
+  if (fs.existsSync(AN_OUT)) {
+    fs.writeFileSync(AN_SRC, await open(AN_OUT));
+    console.log('src-data/analysis.json (분석학)');
   }
 }
