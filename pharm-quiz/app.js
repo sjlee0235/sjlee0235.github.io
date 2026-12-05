@@ -185,7 +185,7 @@
     tm.hidden = true;
     if (left > 0) {
       $('dday-num').textContent = dNum > 0 ? 'D-' + dNum : 'D-DAY';
-      if (dNum <= 10) { // D-10부터 초 단위 카운트다운 표시
+      { // 초 단위 카운트다운
         var s = Math.floor(left / 1000);
         var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
         tm.textContent = (d ? d + '일 ' : '') + pad2(h) + ':' + pad2(m) + ':' + pad2(sec);
