@@ -12,7 +12,7 @@
   var HB = null;       // 생약학 데이터 { parts, data } (입장 후 필요할 때 로드)
   var HB_PER_PART = { ox: 30, blank: 20 };
   var HB_LABEL = { ox: 'O,X 퀴즈', blank: '5지선다' };
-  var HB_EXAM = 14; // 5지선다 20문제 중 국시형(다음에서 설명하는 ~은?) 문항 수, 나머지는 빈칸 넣기
+  var HB_EXAM = 17; // 5지선다 20문제 중 국시형 문항 수(실전형 우선), 나머지는 빈칸 넣기
   var PC = null;       // 약제학 데이터 { topics, mcq }
   var PC_PER = { ox: 20, mcq: 10 }; // 약제학: 선택한 파트마다 출제 수
   var PC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다' };
@@ -576,7 +576,7 @@
         var xs = [], bs = [];
         qs.forEach(function (q, i) { (q.x ? xs : bs).push(id + ':blank:' + i); });
         var nx = Math.min(HB_EXAM, xs.length);
-        var a = pick('hb:' + id + ':blank:x', xs, nx);
+        var a = pick('hb:' + id + ':blank:x', xs, nx, function (k) { return qs[+k.split(':').pop()].pri || 0; });
         var b = pick('hb:' + id + ':blank', bs, HB_PER_PART.blank - a.length);
         var item = function (pool) {
           return function (k) { return { part: id, kind: 'blank', q: qs[+k.split(':').pop()], pool: pool, id: k }; };
