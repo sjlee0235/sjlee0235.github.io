@@ -8,12 +8,12 @@
 (function () {
   'use strict';
 
-  var VAULT_URL = 'data/vault.json?v=55';
-  var SYN_URL = 'data/vault-syn.json?v=55'; // 합성학 (구조식 이미지 포함, gzip 압축 후 암호화)
-  var HERB_URL = 'data/vault-herb.json?v=55'; // 생약학 (gzip 압축 후 암호화)
-  var BIO_URL = 'data/vault-bio.json?v=55'; // 생화학 (gzip 압축 후 암호화)
-  var PC_URL = 'data/vault-pc.json?v=55'; // 약제학 (gzip 압축 후 암호화)
-  var AN_URL = 'data/vault-an.json?v=55'; // 분석학 (gzip 압축 후 암호화)
+  var VAULT_URL = 'data/vault.json?v=56';
+  var SYN_URL = 'data/vault-syn.json?v=56'; // 합성학 (구조식 이미지 포함, gzip 압축 후 암호화)
+  var HERB_URL = 'data/vault-herb.json?v=56'; // 생약학 (gzip 압축 후 암호화)
+  var BIO_URL = 'data/vault-bio.json?v=56'; // 생화학 (gzip 압축 후 암호화)
+  var PC_URL = 'data/vault-pc.json?v=56'; // 약제학 (gzip 압축 후 암호화)
+  var AN_URL = 'data/vault-an.json?v=56'; // 분석학 (gzip 압축 후 암호화)
   var currentCode = null;
   var CODE_KEY = 'pharmquiz-code';
   // 조회수: 페이지를 열 때마다 1씩 증가 (같은 사람이 3번 열면 +3)

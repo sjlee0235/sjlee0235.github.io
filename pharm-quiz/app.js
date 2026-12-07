@@ -509,14 +509,13 @@
     });
   }
 
-  // 5지선다에서 '심화' 문항이 전체의 약 25%(20% 이상) 포함되도록 먼저 뽑고 나머지를 채운다
+  // 5지선다에서 '심화' 문항이 전체의 약 20%가 되도록 먼저 뽑고, 나머지는 심화가 아닌 문항으로만 채운다
   function pickMix(pool, ids, n, prio, isAdv) {
     var advIds = ids.filter(isAdv);
-    var nAdv = Math.min(advIds.length, Math.ceil(n * 0.25));
+    var nonAdv = ids.filter(function (id) { return !isAdv(id); });
+    var nAdv = Math.min(advIds.length, Math.round(n * 0.2));
     var a = nAdv > 0 ? pick(pool, advIds, nAdv, prio) : [];
-    var taken = {}; a.forEach(function (id) { taken[id] = 1; });
-    var rest = ids.filter(function (id) { return !taken[id]; });
-    return a.concat(pick(pool, rest, n - a.length, prio));
+    return a.concat(pick(pool, nonAdv, n - a.length, prio));
   }
   // 한 묶음(qs)에서 n문제 고르기 (다시 풀기 규칙 적용)
   function pickItems(pool, part, kind, qs, n) {
