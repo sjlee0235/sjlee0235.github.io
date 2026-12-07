@@ -275,6 +275,8 @@ button { font: inherit; color: inherit; }
 .verdict small { font-weight: 600; font-size: 14px; margin-left: auto; }
 .exp { padding: 16px 18px; margin-bottom: 14px; }
 .exp-label { font-size: 12px; font-weight: 800; color: var(--primary); letter-spacing: 0.06em; }
+.adv-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; color: #b4530a; background: #ffedd5; border: 1px solid #fed7aa; vertical-align: middle; }
+.rv-item > .adv-tag { margin-left: 0; margin-bottom: 6px; }
 .exp p { margin: 6px 0 0; font-size: 15px; line-height: 1.75; }
 
 /* 결과 */

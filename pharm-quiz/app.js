@@ -509,11 +509,21 @@
     });
   }
 
+  // 5지선다에서 '심화' 문항이 전체의 약 25%(20% 이상) 포함되도록 먼저 뽑고 나머지를 채운다
+  function pickMix(pool, ids, n, prio, isAdv) {
+    var advIds = ids.filter(isAdv);
+    var nAdv = Math.min(advIds.length, Math.ceil(n * 0.25));
+    var a = nAdv > 0 ? pick(pool, advIds, nAdv, prio) : [];
+    var taken = {}; a.forEach(function (id) { taken[id] = 1; });
+    var rest = ids.filter(function (id) { return !taken[id]; });
+    return a.concat(pick(pool, rest, n - a.length, prio));
+  }
   // 한 묶음(qs)에서 n문제 고르기 (다시 풀기 규칙 적용)
   function pickItems(pool, part, kind, qs, n) {
     var ids = qs.map(function (_, i) { return part + ':' + kind + ':' + i; });
-    var isPast = function (id) { var q = qs[+id.split(':').pop()]; return !!(q && q.past); };
-    return pick(pool, ids, n, isPast).map(function (id) {
+    var prio = function (id) { return (qs[+id.split(':').pop()] || {}).past ? 1 : 0; };
+    var isAdv = function (id) { return !!(qs[+id.split(':').pop()] || {}).adv; };
+    return pickMix(pool, ids, n, prio, isAdv).map(function (id) {
       return { part: part, kind: kind, q: qs[+id.split(':').pop()], pool: pool, id: id };
     });
   }
@@ -523,7 +533,7 @@
     if (state.subject === 'analysis') {
       var aqs = AN.mcq, apool = 'an:' + state.anPart + ':mcq', aids = [];
       aqs.forEach(function (q, i) { if (q.part === state.anPart) aids.push('an:mcq:' + i); });
-      return shuffle(pick(apool, aids, AN_COUNT, function (id) { return aqs[+id.split(':').pop()].pri || 0; }).map(function (id) {
+      return shuffle(pickMix(apool, aids, AN_COUNT, function (id) { return aqs[+id.split(':').pop()].pri || 0; }, function (id) { return !!aqs[+id.split(':').pop()].adv; }).map(function (id) {
         var q = aqs[+id.split(':').pop()];
         return { part: q.topic, kind: 'mcq', q: q, pool: apool, id: id };
       }));
@@ -535,7 +545,7 @@
         var pool = 'pc:' + pid + ':' + pt;
         var ids = [];
         pqs.forEach(function (q, i) { if (q.part === pid) ids.push('pc:' + pt + ':' + i); });
-        list = list.concat(pick(pool, ids, PC_PER[pt], prio).map(function (id) {
+        list = list.concat(pickMix(pool, ids, PC_PER[pt], prio, function (id) { return !!pqs[+id.split(':').pop()].adv; }).map(function (id) {
           return { part: pid, kind: pt, q: pqs[+id.split(':').pop()], pool: pool, id: id };
         }));
       });
@@ -557,9 +567,9 @@
     if (state.subject === 'biochem') {
       var bqs = BC[state.bcType];
       var bids = bqs.map(function (_, i) { return 'bc:' + state.bcType + ':' + i; });
-      return shuffle(pick('bc:' + state.bcType, bids, BC_COUNT[state.bcType], function (id) {
+      return shuffle(pickMix('bc:' + state.bcType, bids, BC_COUNT[state.bcType], function (id) {
         return bqs[+id.split(':').pop()].pri || 0;
-      }).map(function (id) {
+      }, function (id) { return !!bqs[+id.split(':').pop()].adv; }).map(function (id) {
         var q = bqs[+id.split(':').pop()];
         return { part: q.topic, kind: state.bcType === 'blank' ? 'mcq' : state.bcType, q: q, pool: 'bc:' + state.bcType, id: id };
       }));
@@ -575,7 +585,7 @@
         var xs = [];
         qs.forEach(function (q, i) { if (q.x) xs.push(id + ':blank:' + i); });
         var pool = 'hb:' + id + ':blank:x';
-        list = list.concat(pick(pool, xs, HB_PER_PART.blank, function (k) { return qs[+k.split(':').pop()].pri || 0; }).map(function (k) {
+        list = list.concat(pickMix(pool, xs, HB_PER_PART.blank, function (k) { return qs[+k.split(':').pop()].pri || 0; }, function (k) { return !!qs[+k.split(':').pop()].adv; }).map(function (k) {
           return { part: id, kind: 'blank', q: qs[+k.split(':').pop()], pool: pool, id: k };
         }));
       });
@@ -760,6 +770,7 @@
     $('exp-why').innerHTML = why ? whyHtml(it, why) : (wrongTxt ? wrongHtml(wrongTxt) : '');
     $('exp-detail').hidden = !q.detail;
     $('exp-detail').textContent = q.detail || '';
+    $('exp-adv').hidden = !q.adv;
     $('btn-next').textContent = session.idx === session.items.length - 1 ? '결과 보기' : '다음 문제';
     $('feedback').hidden = false;
 
@@ -854,7 +865,7 @@
       var mine = isOx ? (r.choice ? 'O' : 'X') : CIRCLED[r.choice] + ' ' + q.c[r.choice];
       var right = isOx ? (q.a ? 'O' : 'X') : CIRCLED[q.a] + ' ' + q.c[q.a];
       var why = whyFor(r.item);
-      return '<div class="rv-item"><p class="rv-q">' + esc(q.q) + (q.flow || q.rows ? '' : q.box ? '\n' + esc(q.box) : '') + '</p>' +
+      return '<div class="rv-item">' + (q.adv ? '<span class="adv-tag">🔺 심화</span>' : '') + '<p class="rv-q">' + esc(q.q) + (q.flow || q.rows ? '' : q.box ? '\n' + esc(q.box) : '') + '</p>' +
         (q.flow || q.rows ? '<div class="q-box q-flow rv-flow">' + flowHtml(q) + '</div>' : '') +
         '<p class="rv-a">내 답 <span class="bad">' + esc(mine) + '</span> · 정답 <span class="ok">' + esc(right) + '</span></p>' +
         (why ? '<div class="rv-why">' + whyHtml(r.item, why) + '</div>' : '<p class="rv-exp">' + esc(q.exp) + '</p>' +
