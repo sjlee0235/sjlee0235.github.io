@@ -99,8 +99,10 @@ if (cmd === 'encrypt') {
     const bps = new Set((bc.blankParts || []).map((p) => p.id));
     (bc.blank || []).forEach((q, i) => { if (q.c.length !== 5 || new Set(q.c).size !== 5 || !(q.a >= 0 && q.a < 5) || !q.why || q.why.length !== 5 || !bps.has(q.part)) throw new Error(`생화학 빈칸채우기 #${i} 형식 오류`); });
     for (const p of bc.blankParts || []) console.log(`생화학 빈칸채우기 ${p.id} ${p.name}: ${bc.blank.filter((q) => q.part === p.id).length}`);
+    const btids = new Set(bc.topics.map((t) => t.id));
+    (bc.struct || []).forEach((m, i) => { if (!m.name || !m.ko || !m.svg || !Array.isArray(m.near) || m.near.length < 4 || !btids.has(m.topic)) throw new Error(`생화학 구조식 #${i} 형식 오류`); });
     await seal(new TextEncoder().encode(JSON.stringify(bc)), BIO_OUT, true);
-    console.log(`생화학: O,X ${bc.ox.length} / 5지선다 ${bc.mcq.length} / 빈칸채우기 ${(bc.blank || []).length} → data/vault-bio.json 저장 완료`);
+    console.log(`생화학: O,X ${bc.ox.length} / 5지선다 ${bc.mcq.length} / 빈칸채우기 ${(bc.blank || []).length} / 구조식 ${(bc.struct || []).length} → data/vault-bio.json 저장 완료`);
   }
   if (fs.existsSync(PC_SRC)) {
     const pc = JSON.parse(fs.readFileSync(PC_SRC, 'utf8'));

@@ -18,8 +18,8 @@
   var AN = null;       // 분석학 데이터 { parts, topics, mcq }
   var AN_COUNT = 20;
   var BC = null;       // 생화학 데이터 { topics, ox, mcq } (입장 후 필요할 때 로드)
-  var BC_COUNT = { ox: 30, mcq: 20, blank: 20 };
-  var BC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다', blank: '빈칸채우기' };
+  var BC_COUNT = { ox: 30, mcq: 20, blank: 20, struct: 20 };
+  var BC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다', blank: '빈칸채우기', struct: '구조식 퀴즈' };
   var STORE_KEY = 'pharmquiz-v1';
   var HIST_KEY = 'pharmquiz-hist';
 
@@ -508,6 +508,25 @@
       return { part: d.ch, kind: state.synMode === 'name' ? 'syn-name' : 'syn-struct', q: q, pool: pool, id: name };
     });
   }
+  // 생화학 구조식 퀴즈: 구조를 보여주고 이름을 5지선다로 맞추기 (오답 보기는 같은 계열 분자)
+  function buildBcStruct() {
+    var ST = BC.struct;
+    var idx = {}; ST.forEach(function (d, i) { idx[d.name] = i; });
+    var pool = 'bc:struct';
+    var names = pick(pool, ST.map(function (d) { return d.name; }), Math.min(BC_COUNT.struct, ST.length),
+      function (nm) { return ST[idx[nm]].pri || 0; });
+    return shuffle(names).map(function (name) {
+      var i = idx[name], d = ST[i];
+      var opts = shuffle([i].concat(shuffle((d.near || []).slice(0, 8)).slice(0, 4)));
+      var q = {
+        q: '다음 구조를 가진 물질의 이름은?',
+        name: d.name, svg: d.svg, opts: opts.map(function (j) { return ST[j]; }), a: opts.indexOf(i),
+        exp: d.ko + ' (' + d.name + ') · ' + d.role
+      };
+      q.c = q.opts.map(function (o) { return o.ko + ' (' + o.name + ')'; });
+      return { part: d.topic, kind: 'bc-struct', q: q, pool: pool, id: name };
+    });
+  }
 
   // 5지선다에서 '심화' 문항이 전체의 약 20%가 되도록 먼저 뽑고, 나머지는 심화가 아닌 문항으로만 채운다
   function pickMix(pool, ids, n, prio, isAdv) {
@@ -550,6 +569,7 @@
       });
       return shuffle(list);
     }
+    if (state.subject === 'biochem' && state.bcType === 'struct') return buildBcStruct();
     if (state.subject === 'biochem' && state.bcType === 'blank') {
       var blq = BC.blank;
       var bprio = function (id) { return blq[+id.split(':').pop()].pri || 0; };
@@ -618,6 +638,9 @@
     if (/^syn/.test(it.kind)) {
       return q.opts.map(function (o) { return o.name + '(' + o.ko + ') · ' + o.ch; });
     }
+    if (it.kind === 'bc-struct') {
+      return q.opts.map(function (o) { return o.ko + ' (' + o.name + ') · ' + o.role; });
+    }
     return Array.isArray(q.why) && q.why.length === q.c.length ? q.why : null;
   }
   // O,X에서 정답이 X인 문항: 문장의 틀린 부분이 원래 무엇에 해당하는지
@@ -635,9 +658,9 @@
     why.forEach(function (w, i) {
       if (i === a) return;
       h += '<div class="why"><div class="why-h">' + esc(optLabel(it, i)) + '</div><p>' + esc(w) + '</p>' +
-        (it.kind === 'syn-name' ? '<div class="struct-box small why-struct">' + q.opts[i].svg + '</div>' : '') + '</div>';
+        (it.kind === 'syn-name' || it.kind === 'bc-struct' ? '<div class="struct-box small why-struct">' + q.opts[i].svg + '</div>' : '') + '</div>';
     });
-    if (q.exp && !/^syn/.test(it.kind) && !/^✔/.test(q.exp)) h += '<div class="why-sum"><b>📌 핵심 정리</b><p>' + esc(q.exp) + '</p></div>';
+    if (q.exp && !/^syn/.test(it.kind) && it.kind !== 'bc-struct' && !/^✔/.test(q.exp)) h += '<div class="why-sum"><b>📌 핵심 정리</b><p>' + esc(q.exp) + '</p></div>';
     return h;
   }
   // 대사경로 빈칸채우기: 물질은 상자, 효소는 화살표 옆, 조효소·부산물은 반대편에 작게
@@ -706,8 +729,9 @@
     $('q-box').className = 'q-box' + (it.kind === 'syn-struct' ? ' q-name' : '') + (q.flow || q.rows ? ' q-flow' : '');
     if (q.flow || q.rows) $('q-box').innerHTML = flowHtml(q);
     else $('q-box').textContent = it.kind === 'syn-struct' ? q.name : (q.box || '');
-    $('q-struct').hidden = it.kind !== 'syn-name';
-    $('q-struct').innerHTML = it.kind === 'syn-name' ? q.svg : '';
+    var showStruct = it.kind === 'syn-name' || it.kind === 'bc-struct';
+    $('q-struct').hidden = !showStruct;
+    $('q-struct').innerHTML = showStruct ? q.svg : '';
 
     var box = $('answers');
     box.innerHTML = '';
@@ -860,6 +884,11 @@
         return '<div class="rv-item"><p class="rv-q">' + esc(q.name) + '</p><div class="struct-box small">' + q.svg + '</div>' +
           '<p class="rv-a">내 답 <span class="bad">' + esc(CIRCLED[r.choice] + ' ' + q.opts[r.choice].name) + '</span> · 정답 <span class="ok">' + esc(CIRCLED[q.a] + ' ' + q.name) + '</span></p>' +
           '<p class="rv-exp syn"><b>' + esc(q.exp) + '</b>\n' + esc(q.detail) + '</p></div>';
+      }
+      if (r.item.kind === 'bc-struct') {
+        return '<div class="rv-item"><p class="rv-q">' + esc(q.q) + '</p><div class="struct-box small">' + q.svg + '</div>' +
+          '<p class="rv-a">내 답 <span class="bad">' + esc(CIRCLED[r.choice] + ' ' + q.c[r.choice]) + '</span> · 정답 <span class="ok">' + esc(CIRCLED[q.a] + ' ' + q.c[q.a]) + '</span></p>' +
+          '<p class="rv-exp syn"><b>' + esc(q.exp) + '</b></p></div>';
       }
       var mine = isOx ? (r.choice ? 'O' : 'X') : CIRCLED[r.choice] + ' ' + q.c[r.choice];
       var right = isOx ? (q.a ? 'O' : 'X') : CIRCLED[q.a] + ' ' + q.c[q.a];
