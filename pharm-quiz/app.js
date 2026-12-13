@@ -6,9 +6,11 @@
   var DATA = {};
   var PER_PART = { ox: 20, mcq: 10 };
   var TYPE_LABEL = { ox: 'O,X', mcq: '5지선다', mock: '랜덤 모의고사' };
-  var SYN_LABEL = { name: '이름 맞추기', struct: '구조 맞추기' };
+  var SYN_LABEL = { name: '이름 맞추기', struct: '구조 맞추기', rxn: '반응 맞추기' };
+  var RXN_CAT = { cc: '탄소골격 형성', rearr: '전위', ox: '산화', red: '환원', coupling: '커플링', hetero: '헤테로고리 합성', subst: '치환·작용기' };
   var SYN_COUNT = 30; // 합성학 1회 문항 수
   var SYN = null;      // 합성학 데이터 (입장 후 필요할 때 로드)
+  var RX = null;       // 합성학 named reaction 데이터
   var HB = null;       // 생약학 데이터 { parts, data } (입장 후 필요할 때 로드)
   var HB_PER_PART = { ox: 30, blank: 20 };
   var HB_LABEL = { ox: 'O,X 퀴즈', blank: '5지선다' };
@@ -246,7 +248,7 @@
       var sub = c.getAttribute('data-subject');
       if (sub === 'pharm') { state.subject = 'pharm'; save(); show('parts'); return; }
       var cfg = sub === 'synth'
-        ? { name: '합성학', loaded: !!SYN, load: window.loadSynth, set: function (d) { SYN = d.drugs; }, screen: 'syn' }
+        ? { name: '합성학', loaded: !!SYN, load: window.loadSynth, set: function (d) { SYN = d.drugs; RX = d.rxns || []; }, screen: 'syn' }
         : sub === 'analysis'
           ? { name: '분석학', loaded: !!AN, load: window.loadAnalysis, set: function (d) { AN = d; }, screen: 'anparts' }
         : sub === 'pharmaceutics'
@@ -268,11 +270,12 @@
 
   // ───── 합성학 유형 선택 ─────
   function renderSyn() {
-    $('syn-count').textContent = '총 ' + SYN.length + '개 약물 중 ' + SYN_COUNT + '문제 랜덤';
+    $('syn-count').textContent = '약물 ' + SYN.length + '개 · Named reaction ' + (RX ? RX.length : 0) + '종 · 회당 ' + SYN_COUNT + '문제 랜덤';
     document.querySelectorAll('.syn-card').forEach(function (c) {
       c.classList.toggle('selected', state.synMode === c.getAttribute('data-syn'));
     });
-    $('syn-summary').textContent = state.synMode ? SYN_LABEL[state.synMode] + ' · 5지선다 ' + SYN_COUNT + '문제' : '';
+    var synN = state.synMode === 'rxn' ? Math.min(SYN_COUNT, RX ? RX.length : SYN_COUNT) : SYN_COUNT;
+    $('syn-summary').textContent = state.synMode ? SYN_LABEL[state.synMode] + ' · 5지선다 ' + synN + '문제' : '';
     $('btn-syn-next').disabled = !state.synMode;
   }
   document.querySelectorAll('.syn-card').forEach(function (c) {
@@ -490,7 +493,27 @@
     return parts.join('\n');
   }
   // 합성학: 오답 보기는 비슷한 약물에서 뽑는다 (구조 맞추기 = 구조가 비슷한 약물, 이름 맞추기 = 이름·구조가 비슷한 약물)
+  // 합성학 '반응 맞추기': 반응식을 보여주고 named reaction 이름을 5지선다로 (오답은 같은 계열 반응)
+  function buildSynRxn() {
+    var pool = 'syn:rxn';
+    var idx = {}; RX.forEach(function (d, i) { idx[d.name] = i; });
+    var names = pick(pool, RX.map(function (d) { return d.name; }), Math.min(SYN_COUNT, RX.length),
+      function (nm) { return RX[idx[nm]].pri || 0; });
+    return shuffle(names).map(function (name) {
+      var i = idx[name], d = RX[i];
+      var opts = shuffle([i].concat(shuffle((d.near || []).slice(0, 8)).slice(0, 4)));
+      var q = {
+        q: '다음 반응의 이름은?',
+        svg: d.svg, cond: d.cond, cat: d.cat,
+        opts: opts.map(function (j) { return RX[j]; }), a: opts.indexOf(i),
+        exp: d.ko + ' (' + d.name + ') · ' + d.cond
+      };
+      q.c = q.opts.map(function (o) { return o.ko + ' (' + o.name + ')'; });
+      return { part: d.cat, kind: 'syn-rxn', q: q, pool: pool, id: name };
+    });
+  }
   function buildSynth() {
+    if (state.synMode === 'rxn') return buildSynRxn();
     var pool = 'syn:' + state.synMode;
     var idx = {}; SYN.forEach(function (d, i) { idx[d.name] = i; });
     var names = pick(pool, SYN.map(function (d) { return d.name; }), SYN_COUNT);
@@ -635,6 +658,9 @@
   function whyFor(it) {
     var q = it.q;
     if (it.kind === 'ox') return null;
+    if (it.kind === 'syn-rxn') {
+      return q.opts.map(function (o) { return o.ko + ' (' + o.name + ') · ' + o.cond; });
+    }
     if (/^syn/.test(it.kind)) {
       return q.opts.map(function (o) { return o.name + '(' + o.ko + ') · ' + o.ch; });
     }
@@ -658,7 +684,7 @@
     why.forEach(function (w, i) {
       if (i === a) return;
       h += '<div class="why"><div class="why-h">' + esc(optLabel(it, i)) + '</div><p>' + esc(w) + '</p>' +
-        (it.kind === 'syn-name' || it.kind === 'bc-struct' ? '<div class="struct-box small why-struct">' + q.opts[i].svg + '</div>' : '') + '</div>';
+        (it.kind === 'syn-name' || it.kind === 'bc-struct' || it.kind === 'syn-rxn' ? '<div class="struct-box small why-struct' + (it.kind === 'syn-rxn' ? ' rxn' : '') + '">' + q.opts[i].svg + '</div>' : '') + '</div>';
     });
     if (q.exp && !/^syn/.test(it.kind) && it.kind !== 'bc-struct' && !/^✔/.test(q.exp)) h += '<div class="why-sum"><b>📌 핵심 정리</b><p>' + esc(q.exp) + '</p></div>';
     return h;
@@ -702,7 +728,9 @@
 
     var syn = it.kind === 'syn-name' || it.kind === 'syn-struct';
     var meta;
-    if (syn) {
+    if (it.kind === 'syn-rxn') {
+      meta = '<span class="tag">⚗️ ' + esc(RXN_CAT[q.cat] || 'Named reaction') + '</span>';
+    } else if (syn) {
       meta = '<span class="tag">⚗️ ' + esc(q.ch) + '</span>';
     } else if (state.subject === 'analysis') {
       var at = anTopic(q.topic);
@@ -725,12 +753,14 @@
     $('q-meta').innerHTML = meta;
 
     $('q-text').textContent = q.q;
-    $('q-box').hidden = !q.box && !q.flow && !q.rows && it.kind !== 'syn-struct';
-    $('q-box').className = 'q-box' + (it.kind === 'syn-struct' ? ' q-name' : '') + (q.flow || q.rows ? ' q-flow' : '');
+    var rxnCond = it.kind === 'syn-rxn' && q.cond;
+    $('q-box').hidden = !q.box && !q.flow && !q.rows && it.kind !== 'syn-struct' && !rxnCond;
+    $('q-box').className = 'q-box' + (it.kind === 'syn-struct' ? ' q-name' : '') + (rxnCond ? ' q-cond' : '') + (q.flow || q.rows ? ' q-flow' : '');
     if (q.flow || q.rows) $('q-box').innerHTML = flowHtml(q);
-    else $('q-box').textContent = it.kind === 'syn-struct' ? q.name : (q.box || '');
-    var showStruct = it.kind === 'syn-name' || it.kind === 'bc-struct';
+    else $('q-box').textContent = it.kind === 'syn-struct' ? q.name : rxnCond ? ('시약 · 조건:  ' + q.cond) : (q.box || '');
+    var showStruct = it.kind === 'syn-name' || it.kind === 'bc-struct' || it.kind === 'syn-rxn';
     $('q-struct').hidden = !showStruct;
+    $('q-struct').className = 'struct-box' + (it.kind === 'syn-rxn' ? ' rxn' : '');
     $('q-struct').innerHTML = showStruct ? q.svg : '';
 
     var box = $('answers');
@@ -861,7 +891,9 @@
       b.t++; if (r.correct) b.s++;
     });
     var rowsSrc = isSyn
-      ? Object.keys(by).sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10); }).map(function (k) { return { id: k, label: '⚗️ ' + k }; })
+      ? (state.synMode === 'rxn'
+          ? Object.keys(RXN_CAT).filter(function (k) { return by[k]; }).map(function (k) { return { id: k, label: '⚗️ ' + RXN_CAT[k] }; })
+          : Object.keys(by).sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10); }).map(function (k) { return { id: k, label: '⚗️ ' + k }; }))
       : isHb ? HB.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isAn ? AN.topics.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isPc ? PC.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
@@ -880,6 +912,11 @@
     $('review-wrap').open = false;
     $('review-list').innerHTML = wrong.map(function (r) {
       var q = r.item.q, isOx = r.item.kind === 'ox';
+      if (r.item.kind === 'syn-rxn') {
+        return '<div class="rv-item"><p class="rv-q">' + esc(q.q) + '</p><p class="rv-cond">시약 · 조건: ' + esc(q.cond) + '</p><div class="struct-box small rxn">' + q.svg + '</div>' +
+          '<p class="rv-a">내 답 <span class="bad">' + esc(CIRCLED[r.choice] + ' ' + q.c[r.choice]) + '</span> · 정답 <span class="ok">' + esc(CIRCLED[q.a] + ' ' + q.c[q.a]) + '</span></p>' +
+          '<p class="rv-exp syn"><b>' + esc(q.exp) + '</b></p></div>';
+      }
       if (/^syn/.test(r.item.kind)) {
         return '<div class="rv-item"><p class="rv-q">' + esc(q.name) + '</p><div class="struct-box small">' + q.svg + '</div>' +
           '<p class="rv-a">내 답 <span class="bad">' + esc(CIRCLED[r.choice] + ' ' + q.opts[r.choice].name) + '</span> · 정답 <span class="ok">' + esc(CIRCLED[q.a] + ' ' + q.name) + '</span></p>' +

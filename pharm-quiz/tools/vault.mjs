@@ -78,8 +78,9 @@ if (cmd === 'encrypt') {
   if (fs.existsSync(SYN_SRC)) {
     const syn = JSON.parse(fs.readFileSync(SYN_SRC, 'utf8'));
     syn.drugs.forEach((d, i) => { if (!d.name || !d.svg || !d.head || d.near.length < 4) throw new Error('합성학 #' + i + ' 형식 오류'); });
+    (syn.rxns || []).forEach((m, i) => { if (!m.name || !m.ko || !m.svg || !m.cond || !m.cat || !Array.isArray(m.near) || m.near.length < 4) throw new Error('합성학 반응 #' + i + ' 형식 오류'); });
     await seal(new TextEncoder().encode(JSON.stringify(syn)), SYN_OUT, true);
-    console.log(`합성학: 약물 ${syn.drugs.length}개 → data/vault-syn.json 저장 완료`);
+    console.log(`합성학: 약물 ${syn.drugs.length}개 / Named reaction ${(syn.rxns || []).length}종 → data/vault-syn.json 저장 완료`);
   }
   if (fs.existsSync(HERB_SRC)) {
     const hb = JSON.parse(fs.readFileSync(HERB_SRC, 'utf8'));
