@@ -352,8 +352,9 @@ button { font: inherit; color: inherit; }
 }
 .struct-box svg { width: 100%; max-width: 380px; height: auto; display: block; }
 .struct-box.small svg { max-width: 260px; }
-/* named reaction 반응식: 가로로 넓어 컨테이너 전체 폭을 사용 */
-.struct-box.rxn svg { max-width: 100%; }
+/* named reaction 반응식: 세로(stacked) 배치라 전체가 보이면서도 구조가 크게 렌더된다 */
+.struct-box.rxn:not(.small) svg { width: 100%; max-width: 340px; height: auto; max-height: 440px; }
+/* 해설·복습의 작은 썸네일은 폭에 맞춤 */
 .struct-box.small.rxn svg { max-width: 100%; }
 .q-box.q-cond { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; white-space: normal; }
 .rv-cond { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
