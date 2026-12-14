@@ -352,9 +352,21 @@ button { font: inherit; color: inherit; }
 }
 .struct-box svg { width: 100%; max-width: 380px; height: auto; display: block; }
 .struct-box.small svg { max-width: 260px; }
-/* named reaction 반응식: 가로 일렬을 폭에 맞춰 한눈에(스크롤 없음). 여백을 최소화해 배치 */
-.struct-box.rxn { padding: 10px 6px; }
-.struct-box.rxn svg { width: 100%; max-width: 100%; height: auto; }
+/* named reaction 반응식: 가로 일렬. 고정 높이로 크게 렌더하고 넓으면 가로 스크롤 */
+.struct-box.rxn:not(.small) {
+  overflow-x: auto; overflow-y: hidden; justify-items: start;
+  padding: 10px 6px; -webkit-overflow-scrolling: touch;
+  /* 숨은 내용이 있으면 양옆에 그림자 힌트(스크롤 끝에서는 사라짐) */
+  background:
+    linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) left center/36px 100% no-repeat,
+    linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) right center/36px 100% no-repeat,
+    radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.14), rgba(0,0,0,0)) left center/16px 100% no-repeat,
+    radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.14), rgba(0,0,0,0)) right center/16px 100% no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+.struct-box.rxn:not(.small) svg { width: auto; height: 172px; max-width: none; }
+/* 해설의 작은 썸네일도 가로로 보이되 폭에 맞춰 축소(스크롤 없음) */
+.struct-box.small.rxn svg { max-width: 100%; }
 .q-box.q-cond { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; white-space: normal; }
 .rv-cond { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
 .q-box.q-name {
