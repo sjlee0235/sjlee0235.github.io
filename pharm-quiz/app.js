@@ -753,7 +753,7 @@
     $('q-meta').innerHTML = meta;
 
     $('q-text').textContent = q.q;
-    var rxnCond = it.kind === 'syn-rxn' && q.cond;
+    var rxnCond = false; // 반응식 이미지에 시약이 포함되어 별도 '시약·조건' 캡션은 표시하지 않음 (약물명은 해설에만)
     $('q-box').hidden = !q.box && !q.flow && !q.rows && it.kind !== 'syn-struct' && !rxnCond;
     $('q-box').className = 'q-box' + (it.kind === 'syn-struct' ? ' q-name' : '') + (rxnCond ? ' q-cond' : '') + (q.flow || q.rows ? ' q-flow' : '');
     if (q.flow || q.rows) $('q-box').innerHTML = flowHtml(q);
