@@ -363,6 +363,8 @@ button { font: inherit; color: inherit; }
     radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.14), rgba(0,0,0,0)) left center/16px 100% no-repeat,
     radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.14), rgba(0,0,0,0)) right center/16px 100% no-repeat;
   background-attachment: local, local, scroll, scroll;
+  /* background 단축 속성이 .struct-box 의 흰 배경을 지우므로 다시 지정 (다크 모드에서 구조가 묻히는 것 방지) */
+  background-color: #fff;
 }
 .struct-box.rxn:not(.small) svg { width: auto; height: 172px; max-width: none; }
 /* 해설의 작은 썸네일도 가로로 보이되 폭에 맞춰 축소(스크롤 없음) */
