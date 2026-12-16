@@ -352,7 +352,7 @@ button { font: inherit; color: inherit; }
 }
 .struct-box svg { width: 100%; max-width: 380px; height: auto; display: block; }
 .struct-box.small svg { max-width: 260px; }
-/* named reaction 반응식: 가로 일렬. 고정 높이로 크게 렌더하고 넓으면 가로 스크롤 */
+/* named reaction 반응식: 가로 일렬. 반응마다 같은 배율로 그리고 넘치면 가로 스크롤 */
 .struct-box.rxn:not(.small) {
   overflow-x: auto; overflow-y: hidden; justify-items: start;
   padding: 10px 6px; -webkit-overflow-scrolling: touch;
@@ -366,7 +366,8 @@ button { font: inherit; color: inherit; }
   /* background 단축 속성이 .struct-box 의 흰 배경을 지우므로 다시 지정 (다크 모드에서 구조가 묻히는 것 방지) */
   background-color: #fff;
 }
-.struct-box.rxn:not(.small) svg { width: auto; height: 172px; max-width: none; }
+/* 반응식은 SVG 에 새겨둔 고유 크기(모든 반응 동일 배율)를 그대로 쓴다 */
+.struct-box.rxn:not(.small) svg { width: auto; height: auto; max-width: none; }
 /* 해설의 작은 썸네일도 가로로 보이되 폭에 맞춰 축소(스크롤 없음) */
 .struct-box.small.rxn svg { max-width: 100%; }
 .q-box.q-cond { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; white-space: normal; }
