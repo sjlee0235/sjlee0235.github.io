@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>군주의 장부</title>
+<meta name="claude:search" content="군주의 장부는 판타지 군주제 배경의 2D 픽셀 턴제 전략·투자 게임이다. 매 턴 찾아오는 상인에게 밀·철광석·보석 같은 물품을 사고팔고, 간접적인 찌라시로 시세를 추리하며, 용병을 고용해 지도 위 군집을 정벌하거나 방어한다. 세 적국의 수도를 모두 함락하면 승리한다. 도트 지도와 초상, 양피지 패널로 된 브라우저 게임.">
+<meta name="description" content="상인과 거래하고 찌라시로 시세를 읽어 투자하며, 용병을 배치해 군집을 정벌하는 2D 도트 턴제 판타지 전략 게임">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="hud" id="hud"></header>
+  <main class="stage">
+    <section class="mapbox">
+      <div class="map" id="map">
+        <canvas id="mapc" width="192" height="128" aria-label="왕국 지도"></canvas>
+        <div class="pins" id="pins"></div>
+      </div>
+      <div class="realms" id="realms"></div>
+    </section>
+    <section class="panel" id="panel" aria-live="polite"></section>
+  </main>
+</div>
+<div class="modal" id="modal" hidden></div>
+<div class="toast" id="toast" role="status"></div>
+<noscript>이 게임은 자바스크립트가 켜져 있어야 합니다.</noscript>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>
