@@ -1,9 +1,9 @@
 // 군주의 장부 — 화면. 엔진(engine.js)의 상태를 그리고, 버튼을 엔진 행동으로 잇는다.
 import * as E from './engine.js';
-import { LEVELS, RULES, DIFFICULTY, KINGDOMS, RIVALS, TERRITORIES, ITEMS, ITEM, GOODS, EVENT, MERC, MERCHANTS, RUMOR_TOPICS } from './data.js';
-import { MAP_W, MAP_H, OL, terrain, ownership, settlement, trooper, portrait, iconURL, portraitURL, titleScene, spark, slash, puff } from './art.js';
+import { LEVELS, RULES, DIFFICULTY, KINGDOMS, RIVALS, TERRITORIES, ITEMS, ITEM, GOODS, EVENT, MERC, MERCHANTS, RUMOR_TOPICS, skillOf } from './data.js';
+import { MAP_W, MAP_H, OL, terrain, ownership, settlement, drawUnit, portrait, iconURL, portraitURL, titleScene, spark, slash, puff } from './art.js';
 
-const SAVE_KEY = 'monarch-ledger-save-v2';
+const SAVE_KEY = 'monarch-ledger-save-v3';
 const BATTLE_MS = 10000;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,6 +13,10 @@ const pct = (p) => `${Math.round(p * 100)}%`;
 const tname = (id) => TERRITORIES[id].name;
 const kname = (k) => KINGDOMS[k].name;
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c % 28 > 0 ? a : b); };
+const isSpecial = (cls) => !!MERC[cls]?.special;
+const SKILL_NAME = (id) => { const c = Object.values(MERC).find((x) => x.skill === id); return c ? skillOf(c.id).name : id; };
+const bySpecial = (a, b) => (isSpecial(b) - isSpecial(a)) || (MERC[b]?.legend ? 1 : 0) - (MERC[a]?.legend ? 1 : 0);
+const skillTag = (cls) => { const k = skillOf(cls); return k ? `<span class="sk" title="${esc(k.desc)}">${esc(k.name)}</span>` : ''; };
 
 let st = null;
 const ui = { tab: 'market', item: 'wheat', lot: null, qty: 1, sel: null, picked: [], diff: 'normal', modal: null, anim: null };
@@ -133,16 +137,19 @@ function renderMap(t = performance.now()) {
   }
   drawTowns(owners);
   if (!st) return;
-  // 내 용병 (지금 있는 곳)
+  // 내 용병 (지금 있는 곳). 특수 용병은 제 모습으로 앞에 선다
   const groups = {};
   for (const m of st.mercs) (groups[m.at] ||= []).push(m);
   const picked = new Set(ui.picked);
   for (const [at, ms] of Object.entries(groups)) {
     const T = TERRITORIES[at];
-    const bob = ms.some((m) => picked.has(m.id)) ? Math.round(Math.sin(t / 140)) : 0;
-    mctx.drawImage(trooper('P'), T.x + 8, T.y - 16 + bob);
-    if (ms.length > 1) mctx.drawImage(trooper('P'), T.x + 13, T.y - 12 + bob);
-    num(T.x + 18, T.y - 2, ms.length, '#bfe4ff');
+    const list = [...ms].sort((a, b) => bySpecial(a.cls, b.cls));
+    const show = list.slice(0, 3).reverse();
+    show.forEach((m, i) => {
+      const bob = picked.has(m.id) ? Math.round(Math.sin(t / 130 + i)) - 1 : 0;
+      drawUnit(mctx, 'P', m.cls, T.x + 15 + (show.length - 1 - i) * 7, T.y + 5 - (i % 2) * 2 + bob);
+    });
+    num(T.x + 15, T.y + 7, ms.length, '#bfe4ff');
   }
   // 예상 경로
   if (st.phase === 'deploy') {
@@ -199,7 +206,7 @@ function renderPins() {
       cls += ' attack';
       tag = `⚔${pv.units.length} <em>${pv.pWorst == null ? `≤${pct(pv.pBest)}` : Math.abs(pv.pWorst - pv.pBest) < 0.005 ? pct(pv.pBest) : `${pct(pv.pWorst)}~${pct(pv.pBest)}`}</em>`;
     } else if (deploy && picked.length) {
-      const reach = picked.some((m) => m.at !== t.id && E.findPath(st, 'P', m.at, t.id));
+      const reach = picked.some((m) => m.at !== t.id && E.canReach(st, m, t.id));
       if (reach) cls += t.owner === 'P' ? ' movable' : ' target';
     }
     const style = `left:${(T.x / MAP_W) * 100}%;top:${((T.y + 5) / MAP_H) * 100}%;--k:${K.color};--kd:${K.dark}`;
@@ -255,7 +262,7 @@ const itemIcon = (it) => iconURL(it.icon, it.tint);
 function panelTrade() {
   const m = st.market;
   const mer = MERCHANTS.find((x) => x.id === m.merchant);
-  const avail = m.mercs.filter((o) => !o.sold).length;
+  const avail = m.hired >= RULES.mercLimit ? 0 : m.mercs.filter((o) => !o.sold).length;
   const held = Object.keys(st.inv).length;
   const g = E.gradeOf(m.rumor.grade);
   const tabs = [['market', '시장', ''], ['rumor', '찌라시', m.rumor.bought ? '' : g.name], ['merc', '용병', avail || ''], ['inv', '창고', held || '']];
@@ -366,18 +373,28 @@ function tabRumor() {
     }).join('')}</div>` : '<p class="note">아직 들은 찌라시가 없습니다.</p>'}`;
 }
 
+function mercCard(o, i) {
+  const c = MERC[o.cls];
+  const k = skillOf(o.cls);
+  const full = st.market.hired >= RULES.mercLimit;
+  const kind = o.legend ? 'legend' : o.special ? 'special' : '';
+  return `<div class="card ${o.sold ? 'sold' : ''} ${kind}">
+    ${o.legend ? '<span class="rib lg">전설</span>' : o.special ? '<span class="rib sp">특수</span>' : ''}
+    <img src="${portraitURL(o.cls)}" alt="">
+    <div class="cn">${esc(c.name)}<small>${esc(o.name)}</small></div>
+    <div class="pw">전투력 <b>${o.power}</b></div>
+    ${k ? `<div class="skill"><b>${esc(k.name)}</b>${esc(k.desc)}</div>` : '<div class="skill none">기술 없음</div>'}
+    <div class="ppp">1당 ${(o.price / o.power).toFixed(1)}골드</div>
+    ${o.sold ? '<b class="hired">고용됨</b>' : `<button class="btn ${o.special ? 'gold' : 'blue'} small wide" data-act="hire" data-i="${i}" ${o.price > st.gold || full ? 'disabled' : ''}>금화 ${fmt(o.price)}</button>`}</div>`;
+}
 function tabMerc() {
   const m = st.market;
-  return `<p class="note">용병 값은 매번 다릅니다. <b>전투력 1당 값</b>을 비교하세요 (평균 약 ${RULES.mercPPP}골드). 가끔 <b>전설 용병</b>이 오니 '용병 소식' 찌라시로 미리 알면 돈을 모아 둘 수 있습니다.</p>
-    <div class="mercs">${m.mercs.map((o, i) => {
-      const c = MERC[o.cls];
-      return `<div class="card ${o.sold ? 'sold' : ''} ${o.legend ? 'legend' : ''}"><img src="${portraitURL(o.cls)}" alt="">
-        <div class="cn">${o.legend ? '<span class="lg">전설</span>' : ''}${esc(c.name)}<small>${esc(o.name)}</small></div>
-        <div class="pw">전투력 <b>${o.power}</b></div><div class="ppp">1당 ${(o.price / o.power).toFixed(1)}골드</div>
-        ${o.sold ? '<b class="hired">고용됨</b>' : `<button class="btn blue small wide" data-act="hire" data-i="${i}" ${o.price > st.gold ? 'disabled' : ''}>금화 ${fmt(o.price)}</button>`}</div>`;
-    }).join('')}</div>
+  const left = RULES.mercLimit - m.hired;
+  return `<div class="hirebar"><span>이번 턴 고용</span><span class="pips">${Array.from({ length: RULES.mercLimit }, (_, i) => `<i class="${i < m.hired ? 'on' : ''}"></i>`).join('')}</span><b>${m.hired}/${RULES.mercLimit}</b></div>
+    <p class="note">모든 나라가 한 턴에 <b>${RULES.mercLimit}명</b>까지만 고용합니다. 매물 한 명 한 명이 ${Math.round(RULES.specialChance * 100)}% 확률로 <b>특수 용병</b>입니다. 특수 용병은 비싸지만 고유 기술이 있고, 지도에서 모습이 다릅니다.${left <= 0 ? ' <b>이번 턴 고용을 모두 마쳤습니다.</b>' : ''}</p>
+    <div class="mercs">${m.mercs.map(mercCard).join('')}</div>
     <h3>내 용병단 · ${st.mercs.length}명 · 전투력 ${fmt(E.armyPower(st))}</h3>
-    <div class="army">${st.mercs.map((u) => chip(u)).join('') || '<p class="note">용병이 없습니다.</p>'}</div>`;
+    <div class="army">${[...st.mercs].sort((a, b) => bySpecial(a.cls, b.cls)).map((u) => chip(u)).join('') || '<p class="note">용병이 없습니다.</p>'}</div>`;
 }
 
 function tabInv() {
@@ -408,10 +425,12 @@ function chip(u, pickable) {
   let cls = 'chip';
   if (pickable && ui.picked.includes(u.id)) cls += ' picked';
   if (u.atk != null) cls += ' atk'; else if (u.dest != null) cls += ' mv';
-  if (c.legend) cls += ' legend';
+  if (c.legend) cls += ' legend'; else if (c.special) cls += ' special';
   const tag = pickable ? 'button' : 'div';
-  return `<${tag} class="${cls}" ${pickable ? `data-act="pick" data-id="${u.id}" aria-pressed="${ui.picked.includes(u.id)}"` : ''}><img src="${portraitURL(u.cls)}" alt="">
-    <span>${esc(u.name)} · ${esc(c.name)}<small>전투력 ${u.power}${u.wins ? ` · 승리 ${u.wins}` : ''} · ${esc(orderText(u))}</small></span></${tag}>`;
+  const ordered = u.atk != null || u.dest != null;
+  const tip = pickable ? (ordered ? '누르면 예약 해제' : ui.picked.includes(u.id) ? '선택됨' : '') : '';
+  return `<${tag} class="${cls}" ${pickable ? `data-act="pick" data-id="${u.id}" aria-pressed="${ui.picked.includes(u.id)}" title="${tip}"` : ''}><img src="${portraitURL(u.cls)}" alt="">
+    <span><span class="cn">${esc(u.name)} · ${esc(c.name)}${skillTag(u.cls)}${u.fresh && st.phase === 'deploy' ? '<span class="fr">신병</span>' : ''}</span><small>전투력 ${u.power}${u.wins ? ` · 승리 ${u.wins}` : ''} · ${esc(orderText(u))}</small></span>${pickable && ordered ? '<i class="x" aria-hidden="true">✕</i>' : ''}</${tag}>`;
 }
 
 // ── 배치 턴 ──────────────────────────────────────────────────────
@@ -438,7 +457,8 @@ function territoryCard(id) {
       const pw = pv.pWorst ?? 0;
       extra = `<div class="odds"><div class="vs"><span>공격 ${fmt(pv.a)}</span><span>방어 ${defText(k)}</span></div>
         <div class="bar"><i class="lo" style="width:${(pw * 100).toFixed(0)}%"></i><i class="hi" style="left:${(pw * 100).toFixed(0)}%;width:${((pv.pBest - pw) * 100).toFixed(0)}%"></i><span>${oddsText(pv)}</span></div>
-        <div class="note">공격 = ${esc(tname(pv.src))}의 기본 공격 ${pv.base} + 정벌대 ${fmt(pv.a - pv.base)} (${pv.units.length}명). 지면 정벌대 전원 전사.</div></div>`;
+        <div class="note">공격 = ${esc(tname(pv.src))}의 기본 공격 ${pv.base} + 정벌대 ${fmt(pv.a - pv.base)} (${pv.units.length}명, 맨몸 ${fmt(pv.raw)}${pv.a - pv.base > pv.raw + 0.5 ? ` → 기술로 +${fmt(pv.a - pv.base - pv.raw)}` : ''})${pv.wall ? ` · 성벽 −${Math.round(pv.wall * 100)}%` : ''}${pv.fear ? ` · 적 주둔 병력 −${Math.round(pv.fear * 100)}%` : ''}. 지면 정벌대 전원 전사${pv.units.some((u) => E.survives(u)) ? ' (비행 퇴각·불굴은 생존)' : ''}.</div>
+        <div class="squad"><span class="muted">정벌대 — 누르면 빠집니다</span><div class="army">${pv.units.map((u) => chip(u, true)).join('')}</div></div></div>`;
     } else if (st.phase === 'deploy') extra = '<p class="note">용병을 고른 뒤 이 군집을 누르면 정벌대가 됩니다.</p>';
     extra += `<p class="note">전리품: ${esc(TERRITORIES[id].loot.map((x) => ITEM[x].name).join(', '))}${cap && RIVALS.includes(t.owner) ? ' + 적국의 왕관 (수도를 빼앗으면 그 나라는 멸망)' : ''}</p>`;
   }
@@ -459,14 +479,15 @@ function panelDeploy() {
   const moves = st.mercs.filter((m) => m.dest != null);
   const pickBar = picked.length
     ? `<div class="pickbar"><span><b>${picked.length}명</b> 고름 · 전투력 ${fmt(picked.reduce((s, m) => s + m.power, 0))}<small>지도에서 갈 곳을 누르세요 — 내 군집은 이동, 적 군집은 정벌</small></span><button class="btn ghost small" data-act="unpick">해제</button></div>`
-    : '<p class="guide"><b>①</b> 용병을 고르거나 지도에서 내 군집을 누르고 <b>②</b> 갈 군집을 누르면 예상 경로가 지도에 뜹니다.</p>';
+    : '<p class="guide"><b>①</b> 용병을 고르거나 지도에서 내 군집을 누르고 <b>②</b> <b>맞닿은</b> 군집을 누르면 예상 경로가 뜹니다. 한 턴에 한 칸. 이미 예약한 용병을 다시 누르면 예약이 풀립니다.</p>';
   const plans = st.intel.turn === st.turn ? st.intel.plans : [];
   return `<div class="phase-h"><span class="kick">배치 턴 · ${st.turn}턴</span><h2>군대를 보내라</h2></div>${pickBar}
     ${plans.map((p) => `<p class="warn">! 찌라시: ${esc(KINGDOMS[p.k].short)} 군대가 ${esc(tname(p.target))}${st.terr[p.target].owner === 'P' ? '(우리 땅)' : ''}을(를) 노립니다</p>`).join('')}
     ${ui.sel != null ? territoryCard(ui.sel) : ''}
     <h3>내 용병 (있는 곳별)</h3>
-    ${Object.entries(groups).map(([at, ms]) => `<div class="grp"><div class="gh"><span>${esc(tname(+at))} · ${ms.length}명</span><button class="btn ghost small" data-act="pickAt" data-id="${at}">모두 고르기</button></div>
-      <div class="army">${ms.map((u) => chip(u, true)).join('')}</div></div>`).join('') || '<p class="note">용병이 없습니다. 기본 방어력만으로 지킵니다.</p>'}
+    ${Object.entries(groups).map(([at, ms]) => `<div class="grp"><div class="gh"><span>${esc(tname(+at))} · ${ms.length}명</span><button class="btn ghost small" data-act="pickAt" data-id="${at}">남은 용병 고르기</button></div>
+      <div class="army">${[...ms].sort((a, b) => bySpecial(a.cls, b.cls)).map((u) => chip(u, true)).join('')}</div></div>`).join('') || '<p class="note">용병이 없습니다. 기본 방어력만으로 지킵니다.</p>'}
+    ${st.mercs.some((m) => m.fresh) ? '<p class="note"><b>신병</b>은 상인이 데려다주므로 이번 배치 때 내 군집 어디로든 보낼 수 있습니다 (정벌은 맞닿은 곳만).</p>' : ''}
     <h3>이번 턴 명령</h3><div class="orders">
     ${atk.map((T) => { const pv = E.attackPreview(st, T); return `<div class="a"><span>⚔ 정벌 → ${esc(tname(T))} (${pv.units.length}명)</span><span>${oddsText(pv)}</span></div>`; }).join('')}
     ${moves.length ? `<div class="m"><span>➜ 이동 ${moves.length}명</span><span>${[...new Set(moves.map((m) => tname(m.dest)))].map(esc).join(', ')}</span></div>` : ''}
@@ -484,10 +505,12 @@ function battleHtml(b) {
   else if (mineD) { title = `${KINGDOMS[b.att].short}의 ${T} 침공 — ${b.win ? '함락당함' : '막아냄'}`; good = !b.win; }
   else { title = `${KINGDOMS[b.att].short} → ${T}(${KINGDOMS[b.def].short}) ${b.win ? '점령' : '격퇴'}`; good = null; }
   const res = good == null ? `<span class="res n" style="--c:${KINGDOMS[b.att].dark}">소식</span>` : `<span class="res ${good ? 'w' : 'l'}">${good ? '승리' : '패배'}</span>`;
-  const dead = b.dead.length ? `<small class="no">전사: ${b.dead.map((d) => esc(d.name)).join(', ')}</small>` : '';
+  const dead = (b.dead.length ? `<small class="no">전사: ${b.dead.map((d) => esc(d.name)).join(', ')}</small>` : '') + (b.saved && b.saved.length ? `<small class="ok">살아 돌아옴: ${b.saved.map((d) => esc(d.name)).join(', ')}</small>` : '');
+  const sk = [...(b.atkSkills || []).map((k) => [b.att, k]), ...(b.defSkills || []).map((k) => [b.def, k])].filter(([o]) => o === 'P' || mineA || mineD);
+  const skl = sk.length ? `<small class="sks">${sk.map(([o, k]) => `<span class="sk ${o === 'P' ? '' : 'foe'}">${esc(KINGDOMS[o].short)} ${esc(SKILL_NAME(k))}</span>`).join('')}</small>` : '';
   const loot = b.loot.length ? `<div>${b.loot.map((l) => `<span class="loot"><img src="${itemIcon(ITEM[l.id])}" alt="">${esc(ITEM[l.id].name)} ×${l.qty}</span>`).join('')}</div>` : '';
   const garr = mineA ? ` (적 주둔 ${fmt(b.gar)})` : '';
-  return `<div class="battle">${res}<div>${esc(title)}<small>공격 ${fmt(b.a)} 대 방어 ${fmt(b.d)}${garr} · 확률 ${pct(b.p)}</small>${dead}${loot}</div></div>`;
+  return `<div class="battle">${res}<div>${esc(title)}<small>공격 ${fmt(b.a)} 대 방어 ${fmt(b.d)}${garr} · 확률 ${pct(b.p)}</small>${skl}${dead}${loot}</div></div>`;
 }
 
 function battlesHtml() {
@@ -605,7 +628,9 @@ function helpHtml() {
       <br>· 적국 동향 — <b>보이지 않는 적 주둔 병력</b>과 침공 계획
       <br>· 용병 소식 — 다음 턴에 올 용병 (전설 용병이 오면 돈을 모아 두세요)</li>
     <li><b>적의 병력은 보이지 않습니다.</b> 레벨이 낮아 보여도 용병이 잔뜩 숨어 있을 수 있습니다.</li>
-    <li><b>배치 턴</b>: 용병을 고르고(지도에서 내 군집을 누르면 그곳 용병이 모두 골라집니다) 갈 군집을 누르면 예상 경로가 뜹니다. 내 군집이면 이동, 적 군집이면 정벌입니다. 한 군집에 몇 명이든 보낼 수 있습니다.</li>
+    <li><b>용병</b>: 모든 나라가 한 턴에 <b>3명</b>까지만 고용합니다. 매물마다 20% 확률로 <b>특수 용병</b>(비싸지만 기술 보유, 지도에서 모습이 다름)이 나옵니다. 예: 드워프 '철벽' 방어 +50%, 엘프 '일제 사격' 3명 이상 정벌 시 +50%, 기사 '지휘' 동료 +15%.</li>
+    <li><b>배치 턴</b>: 용병을 고르고(지도에서 내 군집을 누르면 그곳 용병이 골라집니다) <b>맞닿은</b> 군집을 누르면 예상 경로가 뜹니다. <b>한 턴에 한 칸</b>. 내 군집이면 이동, 적 군집이면 정벌입니다. 예약한 용병을 다시 누르면 예약이 풀려 승률 변화를 볼 수 있습니다. 신병은 첫 배치 때 내 군집 어디로든 갈 수 있습니다.</li>
+    <li>정벌에 성공한 용병은 그 군집에 머물러 다음 턴 그곳에서 시작합니다.</li>
     <li>공격력 = 목표와 맞닿은 내 군집의 기본 공격력 + 정벌대 · 방어력 = 기본 방어력 + 주둔 병력. 정벌에 지면 정벌대 전원, 방어에 지면 주둔 용병 전원이 죽습니다.</li>
     <li>정벌에 성공하면 그 땅의 세금이 매 턴 들어오고 <b>전리품</b>(팔기만 가능, 시세 변동)을 얻습니다.</li>
     <li>세 적국의 수도를 모두 빼앗으면 승리, 수도 <b>은사자성</b>을 잃으면 패배입니다.</li>
@@ -662,15 +687,14 @@ function finishBattle() {
   resultModal();
 }
 
-function drawArmy(x, y, owner, n, now, dir, shake) {
-  const k = Math.min(3, Math.max(1, Math.ceil(n / 2)));
-  const s = trooper(owner);
-  for (let i = 0; i < k; i++) {
+// 군대 그리기: 특수 용병은 제 모습, 나머지는 병사. 최대 3명까지 보인다
+function drawArmy(x, y, owner, cls, now, dir, shake) {
+  const list = [...(cls && cls.length ? cls : ['sword'])].sort(bySpecial).slice(0, 3);
+  for (let i = list.length - 1; i >= 0; i--) {
     const jx = shake ? Math.round(Math.sin(now / 55 + i * 2) * 1.5) : 0;
     const jy = Math.round(Math.abs(Math.sin(now / 110 + i)) * -2);
-    const px = Math.round(x + i * 5 * dir - 6 + jx), py = Math.round(y + (i % 2) * 3 - 14 + jy);
-    if (dir < 0) { mctx.save(); mctx.translate(px + 12, py); mctx.scale(-1, 1); mctx.drawImage(s, 0, 0); mctx.restore(); }
-    else mctx.drawImage(s, px, py);
+    drawUnit(mctx, owner, list[i], x - i * 6 * dir, y + 1 + (i % 2) * 2 + jy + jx * 0, dir < 0);
+    if (isSpecial(list[i]) && Math.floor(now / 200 + i) % 3 === 0) spark(mctx, Math.round(x - i * 6 * dir + 5), Math.round(y - 16), 1, MERC[list[i]].legend ? '#fff2a8' : '#bff0ff');
   }
 }
 function hpBar(x, y, f, color) {
@@ -714,7 +738,7 @@ function animFrame(now) {
       const f = m.kind === 'atk' ? marchF * 0.78 : marchF;
       const [x, y] = pointAlong(pts, f);
       const dir = pts[pts.length - 1][0] >= pts[0][0] ? 1 : -1;
-      drawArmy(x, y + 4, m.owner, m.n, now, dir, false);
+      drawArmy(x, y + 4, m.owner, m.cls, now, dir, false);
       num(x, y - 17, m.n, m.owner === 'P' ? '#bfe4ff' : '#ffd0c0');
     }
   }
@@ -729,8 +753,8 @@ function animFrame(now) {
     const attF = b.win ? 1 - (1 - f.keep) * ease : 1 - ease;
     const defF = b.win ? 1 - ease : 1 - (1 - f.keep) * ease;
     const fighting = t >= f.t0 && t < f.t1;
-    if (t < f.t1 || b.win) drawArmy(T.x - 15 * dir + (fighting ? Math.sin(now / 60) * 2 * dir : 0), T.y + 3, b.att, b.nAtt, now, dir, fighting);
-    if (b.nDef && (t < f.t1 || !b.win)) drawArmy(T.x + 12 * dir, T.y + 5, b.def, b.nDef, now, -dir, fighting);
+    if (t < f.t1 || b.win) drawArmy(T.x - 14 * dir + (fighting ? Math.sin(now / 60) * 2 * dir : 0), T.y + 6, b.att, b.attCls, now, dir, fighting);
+    if (b.nDef && (t < f.t1 || !b.win)) drawArmy(T.x + 13 * dir, T.y + 8, b.def, b.defCls, now, -dir, fighting);
     if (fighting) {
       const tick = Math.floor(now / 100);
       for (let k = 0; k < 4; k++) {
@@ -796,16 +820,17 @@ function tapTerritory(id) {
   if (picked.length) {
     // 고른 용병이 모두 명령 없이 이미 여기 있으면 → 고르기만 해제
     if (picked.every((m) => m.at === id && m.atk == null && m.dest == null)) { ui.picked = []; ui.sel = id; render(); return; }
-    let ok = 0, last = null, err = '';
-    for (const m of picked) { const r = E.order(st, m.id, id); if (r.ok) { ok++; last = r.kind; } else err = r.msg; }
+    let ok = 0, last = null, err = '', far = 0;
+    for (const m of picked) { const r = E.order(st, m.id, id); if (r.ok) { ok++; last = r.kind; } else { err = r.msg; far++; } }
     if (!ok) { toast(err); return; }
+    if (far) setTimeout(() => toast(`${far}명은 너무 멀어 못 갑니다 (한 턴에 한 칸)`), 1400);
     ui.picked = []; ui.sel = id;
     save(); render();
     toast(last === 'atk' ? `${ok}명이 ${josa(tname(id), '을', '를')} 정벌하러 갑니다` : last === 'move' ? `${ok}명이 ${tname(id)}${josa(tname(id), '으로', '로').slice(tname(id).length)} 이동합니다` : `${ok}명 명령 취소`);
     return;
   }
   ui.sel = ui.sel === id ? null : id;
-  if (ui.sel != null && st.terr[id].owner === 'P') ui.picked = st.mercs.filter((m) => m.at === id).map((m) => m.id);
+  if (ui.sel != null && st.terr[id].owner === 'P') ui.picked = st.mercs.filter((m) => m.at === id && m.atk == null && m.dest == null).map((m) => m.id);
   render();
 }
 
@@ -824,12 +849,21 @@ document.addEventListener('click', (e) => {
     case 'sellAll': act(E.sell(st, ui.item, st.inv[ui.item]?.qty || 0), '모두 팔았습니다'); break;
     case 'sellId': act(E.sell(st, b.dataset.id, st.inv[b.dataset.id]?.qty || 0), '모두 팔았습니다'); break;
     case 'rumor': act(E.buyRumor(st, b.dataset.topic), '찌라시를 샀습니다'); break;
-    case 'hire': { const r = E.buyMerc(st, +b.dataset.i); act(r, r.ok ? `${r.merc.name} 고용! 은사자성에서 대기합니다` : ''); break; }
+    case 'hire': { const r = E.buyMerc(st, +b.dataset.i); act(r, r.ok ? `${r.merc.name} 고용! (${st.market.hired}/${RULES.mercLimit})` : ''); break; }
     case 'endTrade': ui.sel = null; ui.picked = []; if (act(E.endTrade(st))) toast('용병을 고르고 갈 군집을 누르세요'); break;
     case 'back': st.phase = 'trade'; for (const m of st.mercs) { m.atk = null; m.dest = null; } ui.picked = []; ui.sel = null; save(); render(); break;
     case 'pin': tapTerritory(id); break;
-    case 'pick': ui.picked = ui.picked.includes(id) ? ui.picked.filter((x) => x !== id) : [...ui.picked, id]; render(); break;
-    case 'pickAt': ui.picked = st.mercs.filter((m) => m.at === id).map((m) => m.id); ui.sel = id; render(); break;
+    case 'pick': {
+      const m = st.mercs.find((x) => x.id === id);
+      if (m && (m.atk != null || m.dest != null)) {
+        const where = tname(m.atk ?? m.dest);
+        E.cancelOrder(st, id); ui.picked = ui.picked.filter((x) => x !== id); save(); render();
+        toast(`${m.name}의 ${where} 예약 해제`);
+        break;
+      }
+      ui.picked = ui.picked.includes(id) ? ui.picked.filter((x) => x !== id) : [...ui.picked, id]; render(); break;
+    }
+    case 'pickAt': ui.picked = st.mercs.filter((m) => m.at === id && m.atk == null && m.dest == null).map((m) => m.id); ui.sel = id; render(); break;
     case 'unpick': ui.picked = []; render(); break;
     case 'clearOrders': for (const m of st.mercs) { m.atk = null; m.dest = null; } save(); render(); break;
     case 'endDeploy': confirmDeploy(); break;

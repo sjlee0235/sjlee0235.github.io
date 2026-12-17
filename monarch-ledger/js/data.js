@@ -14,21 +14,24 @@ export const RULES = {
   spread: 0.04,            // 상인 매입·매도 차이 (사는 값 +4%, 파는 값 −4%)
   battleExp: 4,            // 승률 = 공^k / (공^k + 방^k)
   neutralBase: 1.35,       // 자유 부족 수비대 = 기본 방어 × (1.35 + 0.03 × 턴)
-  neutralGrow: 0.03,
+  neutralGrow: 0.015,
   mercPPP: 4.5,            // 용병 전투력 1당 평균 가격
-  mercGrow: 0.025,         // 턴마다 용병 전투력 +2.5%
+  mercGrow: 0.06,          // 턴마다 용병 전투력 +6% (고용이 한 턴 3명으로 묶여 있어 후반 성장을 여기서 낸다)
   mercOffers: 5,
   stockGrow: 0.1,          // 상인 재고 턴마다 +10%
   lotChance: 0.42,         // 보석·공예품 매물이 들어올 확률
   revert: 0.12,            // 시세가 기준값으로 돌아가려는 힘
-  eventPower: 1.25,
-  legendChance: 0.12,      // 턴 5부터 전설 용병이 섞여 올 확률        // 사건이 시세를 움직이는 세기 (EVENTS의 fx에 곱한다)
+  eventPower: 1.25,        // 사건이 시세를 움직이는 세기 (EVENTS의 fx에 곱한다)
+  specialChance: 0.2,      // 매물 한 명이 특수 용병일 확률
+  specialPrice: 1.6,       // 특수 용병 값 배율 (전투력 1당)
+  legendChance: 0.15,      // 특수 용병 자리에 전설 용병이 대신 올 확률 (5턴부터)
+  mercLimit: 3,            // 한 턴에 고용할 수 있는 용병 수 (모든 나라 같음)
 };
 
 export const DIFFICULTY = {
-  easy:   { name: '견습 군주', aiIncome: 0.75, aiThreshold: 0.86, grace: 5, aiAttacks: 1, aiStart: 0.8 },
-  normal: { name: '군주',     aiIncome: 0.95, aiThreshold: 0.76, grace: 4, aiAttacks: 1, aiStart: 1.0 },
-  hard:   { name: '폭군',     aiIncome: 1.3,  aiThreshold: 0.68, grace: 4, aiAttacks: 2, aiStart: 1.2 },
+  easy:   { name: '견습 군주', aiIncome: 0.5, aiThreshold: 0.86, grace: 5, aiAttacks: 1, aiStart: 0.8 },
+  normal: { name: '군주',     aiIncome: 0.65, aiThreshold: 0.76, grace: 4, aiAttacks: 1, aiStart: 1.0 },
+  hard:   { name: '폭군',     aiIncome: 0.85,  aiThreshold: 0.68, grace: 4, aiAttacks: 2, aiStart: 1.2 },
 };
 
 export const KINGDOMS = {
@@ -200,7 +203,7 @@ export const RUMOR_TOPICS = [
   { id: 'enemy', name: '적국 동향', what: '적 군집에 숨은 용병 수', icon: 'eye',
     help: { low: '국경 군집 하나의 분위기 (가끔 틀림)', mid: '군집 둘의 병력 범위', high: '군집 셋의 정확한 병력 + 나를 노리는 침공 계획', top: '모든 적 군집의 병력 + 모든 침공 계획' } },
   { id: 'merc', name: '용병 소식', what: '다음 턴에 올 용병', icon: 'sword',
-    help: { low: '센 녀석이 오는지 아닌지 (가끔 틀림)', mid: '가장 센 용병의 종류', high: '가장 센 용병의 종류·전투력·대략의 값', top: '다음 턴 용병 다섯 명 전부와 값' } },
+    help: { low: '특수 용병이 오는지 아닌지 (가끔 틀림)', mid: '오는 특수 용병의 종류', high: '특수 용병의 종류·전투력·대략의 값', top: '다음 턴 용병 다섯 명 전부와 값' } },
 ];
 export const ENEMY_FEEL = [
   { label: '적음', lines: ['{T}엔 병사가 거의 없다더군. 성벽만 덩그러니래.', '{T} 수비대는 술판만 벌인다지. 셀 사람도 몇 없대.'] },
@@ -208,23 +211,46 @@ export const ENEMY_FEEL = [
   { label: '많음', lines: ['{T}는 창끝이 숲을 이룰 만큼 바글바글하다더군.', '{T} 병영 굴뚝이 밤낮으로 연기를 뿜는대. 병사가 넘친다나.'] },
 ];
 
+// 일반 용병: 기술 없음. 턴이 지날수록 센 종류가 열린다
+// 특수 용병: 매물 한 명마다 20% 확률로 나온다 (한 번에 여러 명도 가능). 값이 비싸지만 기술이 있고 지도에서 모습이 다르다
+// 전설 용병: 특수 용병 자리에 5턴부터 가끔(15%) 대신 나온다
 export const MERC_CLASSES = [
-  { id: 'militia', name: '민병', min: 4, max: 7, unlock: 1, art: 'soldier', pal: 'militia' },
-  { id: 'spear', name: '창병', min: 7, max: 11, unlock: 1, art: 'soldier', pal: 'spear' },
-  { id: 'archer', name: '궁수', min: 8, max: 13, unlock: 1, art: 'archer', pal: 'archer' },
-  { id: 'sword', name: '검사', min: 11, max: 17, unlock: 2, art: 'soldier', pal: 'sword' },
-  { id: 'dwarf', name: '드워프 도끼병', min: 15, max: 23, unlock: 4, art: 'dwarf', pal: 'dwarf' },
-  { id: 'elf', name: '엘프 궁사', min: 15, max: 24, unlock: 5, art: 'archer', pal: 'elf' },
-  { id: 'knight', name: '기사', min: 22, max: 34, unlock: 7, art: 'soldier', pal: 'knight' },
-  { id: 'mage', name: '전투 마법사', min: 26, max: 40, unlock: 9, art: 'mage', pal: 'mage' },
-  { id: 'griffin', name: '그리폰 기수', min: 36, max: 52, unlock: 12, art: 'beast', pal: 'griffin' },
-  { id: 'ogre', name: '오우거', min: 45, max: 66, unlock: 15, art: 'beast', pal: 'ogre' },
-  // 전설 용병: 평소에는 오지 않고, 가끔(턴 5부터 약 12%) 한 명이 섞여 온다
-  { id: 'dragon', name: '용기사', min: 95, max: 125, unlock: 5, legend: true },
-  { id: 'archmage', name: '대마법사', min: 85, max: 115, unlock: 5, legend: true },
-  { id: 'titan', name: '거인 투사', min: 105, max: 140, unlock: 5, legend: true },
+  { id: 'militia', name: '민병', min: 4, max: 7, unlock: 1 },
+  { id: 'spear', name: '창병', min: 7, max: 11, unlock: 1 },
+  { id: 'archer', name: '궁수', min: 8, max: 13, unlock: 1 },
+  { id: 'sword', name: '검사', min: 11, max: 17, unlock: 2 },
+  { id: 'pike', name: '장창병', min: 15, max: 23, unlock: 4 },
+  { id: 'crossbow', name: '석궁병', min: 19, max: 29, unlock: 6 },
+  { id: 'cavalry', name: '창기병', min: 25, max: 38, unlock: 9 },
+  { id: 'veteran', name: '백전노장', min: 32, max: 48, unlock: 12 },
+  { id: 'heavy', name: '중갑 철퇴병', min: 40, max: 60, unlock: 15 },
+  { id: 'dwarf', name: '드워프 도끼병', min: 12, max: 18, unlock: 1, special: true, skill: 'bulwark' },
+  { id: 'elf', name: '엘프 궁사', min: 12, max: 19, unlock: 1, special: true, skill: 'volley' },
+  { id: 'knight', name: '기사', min: 18, max: 28, unlock: 3, special: true, skill: 'command' },
+  { id: 'mage', name: '전투 마법사', min: 22, max: 34, unlock: 5, special: true, skill: 'siege' },
+  { id: 'griffin', name: '그리폰 기수', min: 30, max: 44, unlock: 8, special: true, skill: 'wings' },
+  { id: 'ogre', name: '오우거', min: 40, max: 58, unlock: 11, special: true, skill: 'rage' },
+  { id: 'dragon', name: '용기사', min: 95, max: 125, unlock: 5, special: true, legend: true, skill: 'dread' },
+  { id: 'archmage', name: '대마법사', min: 85, max: 115, unlock: 5, special: true, legend: true, skill: 'ward' },
+  { id: 'titan', name: '거인 투사', min: 105, max: 140, unlock: 5, special: true, legend: true, skill: 'unbroken' },
 ];
 export const MERC = Object.fromEntries(MERC_CLASSES.map((m) => [m.id, m]));
+
+// 특수 용병의 기술. 같은 종류의 효과는 겹치지 않고 가장 큰 것만 적용된다 (자기 자신에게만 붙는 효과는 각자 따로).
+// selfAtk/selfDef: 정벌·방어 때 자신 +x · squad [n, x]: n명 이상이 함께 정벌하면 자신 +x · lead: 함께 정벌하는 다른 용병 +x
+// wall: 정벌 때 적 군집 기본 방어 −x · fear: 정벌 때 적 주둔 병력 −x · aura: 방어 때 같은 군집 아군 모두 +x · survive: 져도 살아남는다
+export const SKILLS = {
+  bulwark: { name: '철벽', icon: 'shield', desc: '방어할 때 자신의 전투력 +50%', fx: { selfDef: 0.5 } },
+  volley: { name: '일제 사격', icon: 'bow', desc: '3명 이상이 함께 정벌하면 자신의 전투력 +50%', fx: { squad: [3, 0.5] } },
+  command: { name: '지휘', icon: 'banner', desc: '함께 정벌하는 다른 용병 모두 전투력 +15%', fx: { lead: 0.15 } },
+  siege: { name: '성벽 파괴', icon: 'fire', desc: '정벌할 때 적 군집의 기본 방어력 −20%', fx: { wall: 0.2 } },
+  wings: { name: '비행 퇴각', icon: 'wing', desc: '싸움에 져도 죽지 않고 날아서 돌아온다', fx: { survive: true } },
+  rage: { name: '광폭', icon: 'fist', desc: '정벌할 때 자신의 전투력 +40%', fx: { selfAtk: 0.4 } },
+  dread: { name: '용의 공포', icon: 'fire', desc: '정벌할 때 적 주둔 병력 −30%, 자신 +20%', fx: { fear: 0.3, selfAtk: 0.2 } },
+  ward: { name: '수호 결계', icon: 'shield', desc: '방어할 때 같은 군집 아군 모두 +30%, 정벌할 때 성벽 −25%', fx: { aura: 0.3, wall: 0.25 } },
+  unbroken: { name: '불굴', icon: 'fist', desc: '방어할 때 자신 +30%, 싸움에 져도 살아남는다', fx: { selfDef: 0.3, survive: true } },
+};
+export const skillOf = (cls) => (MERC[cls]?.skill ? SKILLS[MERC[cls].skill] : null);
 export const MERC_NAMES = [
   '브란', '토르길', '엘무트', '카야', '로웬', '바르크', '이솔데', '군나르', '펠릭스', '마르타',
   '디트리히', '세렌', '하랄', '오드', '리베카', '울프', '아스트리드', '그레타', '케인', '닐스',

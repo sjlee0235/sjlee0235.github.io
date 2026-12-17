@@ -38,15 +38,19 @@ function randomPlay(seed) {
     ok(st.market.mercs.every((o) => MERC[o.cls]), '용병 종류');
     ok(st.next && st.next.turn === st.turn + 1, '다음 턴 용병 예고');
     ok(E.buyRumor(st, 'merc').ok === false || st.market.rumor.bought, '찌라시 한 턴 한 번');
+    for (let i = 0; i < 5; i++) E.buyMerc(st, i);
+    ok(st.market.hired <= 3 && st.market.mercs.filter((o) => o.sold).length === st.market.hired, '한 턴 고용 3명까지');
     E.endTrade(st);
-    // 배치
-    const mine = E.ownedBy(st, 'P');
+    // 배치: 맞닿은 곳으로만
     for (const m of st.mercs) {
-      if (rand() < 0.4) {
-        const cands = st.terr.filter((x) => x.owner !== 'P' && E.attackSource(st, 'P', x.id) >= 0);
-        if (cands.length) E.orderAttack(st, m.id, cands[Math.floor(rand() * cands.length)].id);
-      } else E.station(st, m.id, mine[Math.floor(rand() * mine.length)].id);
+      const r = rand();
+      if (r < 0.6) { const n = E.ADJ[m.at][Math.floor(rand() * E.ADJ[m.at].length)]; ok(E.order(st, m.id, n).ok, '맞닿은 곳 명령'); }
+      if (r > 0.9) E.cancelOrder(st, m.id);
+      const far = st.terr.find((x) => x.id !== m.at && !E.ADJ[m.at].includes(x.id));
+      if (far && !m.fresh) ok(!E.order({ ...st, mercs: st.mercs.map((x) => ({ ...x })) }, m.id, far.id).ok, '두 칸 이상은 못 간다');
     }
+    const posBefore = new Map(st.mercs.map((m) => [m.id, m.at]));
+    const freshIds = new Set(st.mercs.filter((m) => m.fresh).map((m) => m.id));
     const before = JSON.stringify(st);
     const res = E.endDeploy(st);
     ok(res.ok, 'endDeploy 실패');
@@ -55,7 +59,11 @@ function randomPlay(seed) {
     E.endDeploy(replay);
     ok(JSON.stringify(replay) === JSON.stringify(st), `재현 불일치 (턴 ${st.turn})`);
     // 불변 조건
-    for (const m of st.mercs) ok(st.terr[m.at].owner === 'P' && m.atk == null, '용병은 내 군집에 있어야 한다');
+    for (const m of st.mercs) {
+      ok(st.result === 'lose' || (st.terr[m.at].owner === 'P' && m.atk == null), `용병은 내 군집에 있어야 한다 (${st.result} ${m.cls} at ${m.at} owner ${st.terr[m.at].owner} atk ${m.atk})`);
+      const b = posBefore.get(m.id);
+      ok(b == null || b === m.at || E.ADJ[b].includes(m.at) || m.at === 0 || freshIds.has(m.id), '한 턴에 한 칸');
+    }
     for (const k of RIVALS) {
       const ai = st.ai[k];
       if (!ai.alive) ok(ai.units.length === 0 && E.ownedBy(st, k).length === 0, `${k} 멸망 뒤 정리`);
@@ -65,7 +73,20 @@ function randomPlay(seed) {
     for (const id of Object.keys(st.prices)) ok(st.prices[id] > 0 && Number.isFinite(st.prices[id]), '시세 이상');
     for (const h of Object.values(st.inv)) ok(h.qty > 0 && h.cost >= -1e-6, '창고 이상');
     if (st.result === 'lose') ok(st.terr[0].owner !== 'P', '패배면 수도를 잃었어야 한다');
-    if (st.phase === 'report') E.nextTurn(st);
+    if (st.phase === 'report') {
+      const aiBefore = Object.fromEntries(RIVALS.map((k) => [k, new Set(st.ai[k].units.map((u) => u.id))]));
+      E.nextTurn(st);
+      for (const k of RIVALS) {
+        const ai = st.ai[k];
+        if (!ai.alive) continue;
+        ok(ai.units.filter((u) => !aiBefore[k].has(u.id)).length <= 3, `${k} 한 턴 고용 3명까지`);
+        for (const u of ai.units) {
+          ok(u.fresh || u.at === u.from || E.ADJ[u.from].includes(u.at), `${k} 한 턴에 한 칸`);
+          if (u.atk != null) ok(E.ADJ[u.at].includes(u.atk), `${k} 맞닿은 곳만 정벌`);
+          ok(MERC[u.cls], `${k} 병력 종류`);
+        }
+      }
+    }
     actions.push(st.turn);
   }
   return st;

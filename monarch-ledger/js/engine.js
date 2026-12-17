@@ -2,10 +2,10 @@
 // 상태(st)는 순수 JSON이라 그대로 저장·불러오기 할 수 있다.
 import {
   LEVELS, RULES, DIFFICULTY, KINGDOMS, RIVALS, TERRITORIES, LINKS, ITEMS, ITEM, GOODS, SPECIALS,
-  EVENTS, EVENT, CALM_RUMORS, RUMOR_GRADES, RUMOR_TOPICS, ENEMY_FEEL, MERC_CLASSES, MERC, MERC_NAMES, MERCHANTS,
+  EVENTS, EVENT, CALM_RUMORS, RUMOR_GRADES, RUMOR_TOPICS, ENEMY_FEEL, MERC_CLASSES, MERC, MERC_NAMES, MERCHANTS, SKILLS, skillOf,
 } from './data.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // ── 난수 (mulberry32, 상태를 st.rng에 보관) ─────────────────────────
 export function rnd(st) {
@@ -81,9 +81,9 @@ export function newGame(seed = Date.now(), diff = 'normal') {
   for (const k of RIVALS) {
     const cap = KINGDOMS[k].capital;
     const ai = { gold: Math.round(120 * d.aiStart), alive: true, units: [], plan: [] };
-    for (const p of [22, 16, 12]) ai.units.push({ id: st.nextId++, power: Math.round(p * d.aiStart), at: cap, atk: null, from: cap });
+    for (const [cls, p] of [['sword', 22], ['sword', 16], ['spear', 12]]) ai.units.push({ id: st.nextId++, cls, power: Math.round(p * d.aiStart), at: cap, atk: null, from: cap });
     const second = st.terr.find((t) => t.owner === k && t.id !== cap);
-    if (second) ai.units.push({ id: st.nextId++, power: Math.round(10 * d.aiStart), at: second.id, atk: null, from: second.id });
+    if (second) ai.units.push({ id: st.nextId++, cls: 'spear', power: Math.round(10 * d.aiStart), at: second.id, atk: null, from: second.id });
     st.ai[k] = ai;
   }
   st.mercs.push(makeMerc(st, 'militia', 6, PLAYER_CAPITAL));
@@ -122,12 +122,54 @@ export function baseDefense(st, tid) {
   return LEVELS[t.level].def * (t.owner === 'N' ? neutralMult(st.turn) : 1);
 }
 
-// 주둔 병력 (정벌 나가는 병력 제외, 이번 턴 이동해 오는 병력 포함). 적국 것은 화면에 그대로 보여 주지 않는다.
-export function garrison(st, tid) {
+// ── 기술 계산 ────────────────────────────────────────────────────
+export const fxOf = (u) => skillOf(u.cls)?.fx || {};
+const maxFx = (units, key) => units.reduce((m, u) => Math.max(m, fxOf(u)[key] || 0), 0);
+// 정벌대 한 명의 실제 공격력 (자기 기술 + 함께 가는 동료의 지휘)
+export function attackPowerOf(u, units) {
+  const f = fxOf(u);
+  let mul = 1 + (f.selfAtk || 0);
+  if (f.squad && units.length >= f.squad[0]) mul += f.squad[1];
+  let lead = 0;
+  for (const v of units) if (v !== u) lead = Math.max(lead, fxOf(v).lead || 0);
+  return u.power * (mul + lead);
+}
+export const attackPowerSum = (units) => sum(units, (u) => attackPowerOf(u, units));
+export function defensePowerOf(u, units) {
+  return u.power * (1 + (fxOf(u).selfDef || 0) + maxFx(units, 'aura'));
+}
+export const defensePowerSum = (units) => sum(units, (u) => defensePowerOf(u, units));
+export const survives = (u) => !!fxOf(u).survive;
+
+// 군집을 지키는 병력 (정벌 나가는 병력 제외, 이번 턴 이동해 오는 병력 포함)
+export function defenders(st, tid) {
   const t = st.terr[tid];
-  if (t.owner === 'P') return sum(st.mercs.filter((m) => placeOf(m) === tid && m.atk == null), (m) => m.power);
-  if (st.ai[t.owner]) return sum(st.ai[t.owner].units.filter((u) => u.at === tid), (u) => u.power);
-  return 0;
+  if (t.owner === 'P') return st.mercs.filter((m) => placeOf(m) === tid && m.atk == null);
+  if (st.ai[t.owner]) return st.ai[t.owner].units.filter((u) => u.at === tid && u.atk == null);
+  return [];
+}
+// 주둔 병력 = 방어 기술까지 더한 실제 방어력. 적국 것은 화면에 그대로 보여 주지 않는다.
+export const garrison = (st, tid) => Math.round(defensePowerSum(defenders(st, tid)));
+
+// 정벌대가 출발하는 곳: 정벌대가 서 있는 내 군집 중 레벨이 가장 높은 곳 (그 군집의 기본 공격력이 더해진다)
+const unitPlace = (owner, u) => (owner === 'P' ? u.at : u.from ?? u.at);
+export function attackOrigin(st, owner, units) {
+  let best = -1;
+  for (const u of units) {
+    const at = unitPlace(owner, u);
+    if (st.terr[at].owner !== owner) continue;
+    if (best < 0 || st.terr[at].level > st.terr[best].level) best = at;
+  }
+  return best;
+}
+// 전투 수치: 공격력·방어력 (기술 포함)
+export function battleNumbers(st, att, T, units) {
+  const src = attackOrigin(st, att, units);
+  const base = src >= 0 ? LEVELS[st.terr[src].level].atk : 0;
+  const wall = maxFx(units, 'wall'), fear = maxFx(units, 'fear');
+  const defs = defenders(st, T);
+  const gar = defensePowerSum(defs) * (1 - fear);
+  return { src: src >= 0 ? src : unitPlace(att, units[0]), base, wall, fear, defs, a: base + attackPowerSum(units), gar, d: baseDefense(st, T) * (1 - wall) + gar };
 }
 export const defensePower = (st, tid) => baseDefense(st, tid) + garrison(st, tid);
 
@@ -144,12 +186,16 @@ export function knownDefense(st, tid) {
 }
 
 export function attackPreview(st, target) {
-  const src = attackSource(st, 'P', target);
   const units = st.mercs.filter((m) => m.atk === target);
+  const src = units.length ? attackOrigin(st, 'P', units) : attackSource(st, 'P', target);
   const base = src >= 0 ? LEVELS[st.terr[src].level].atk : 0;
-  const a = src >= 0 ? base + sum(units, (m) => m.power) : 0;
+  const raw = sum(units, (m) => m.power);
+  const a = units.length ? base + attackPowerSum(units) : 0;
+  const wall = maxFx(units, 'wall'), fear = maxFx(units, 'fear');
   const k = knownDefense(st, target);
-  return { src, base, units, a, def: k, pBest: winProb(a, k.lo), pWorst: k.hi == null ? null : winProb(a, k.hi) };
+  const dOf = (v) => k.base * (1 - wall) + (v - k.base) * (1 - fear);
+  const lo = dOf(k.lo), hi = k.hi == null ? null : dOf(k.hi);
+  return { src, base, units, raw, a, wall, fear, def: k, dLo: lo, dHi: hi, pBest: winProb(a, lo), pWorst: hi == null ? null : winProb(a, hi) };
 }
 
 // ── 턴 시작: 사건 뽑기 → 적국 준비 → 상인 도착 ─────────────────────
@@ -181,10 +227,6 @@ function planNext(st, turn) {
   const mer = pick(st, MERCHANTS.filter((m) => m.id !== st.lastMerchant));
   const mercs = [];
   for (let i = 0; i < RULES.mercOffers; i++) mercs.push(makeOffer(st, mer, turn));
-  if (turn >= 5 && rnd(st) < RULES.legendChance) {
-    const L = pick(st, MERC_CLASSES.filter((c) => c.legend));
-    mercs[0] = offerOf(st, L, turn);
-  }
   mercs.sort((a, b) => a.power - b.power);
   return { turn, merchant: mer.id, mercs };
 }
@@ -211,21 +253,24 @@ function makeMarket(st) {
   let r = rnd(st), grade = RUMOR_GRADES[0];
   for (const g of RUMOR_GRADES) { r -= g.weight; if (r < 0) { grade = g; break; } }
   const rumor = { grade: grade.id, price: Math.round(grade.base + grade.grow * (st.turn - 1)), bought: null, lines: null, truth: null };
-  return { merchant: mer.id, stock, lots, rumor, mercs: plan.mercs.map((o) => ({ ...o, sold: false })) };
+  return { merchant: mer.id, stock, lots, rumor, hired: 0, mercs: plan.mercs.map((o) => ({ ...o, sold: false })) };
 }
 
 function offerOf(st, cls, turn) {
   const power = Math.round(ri(st, cls.min, cls.max) * (1 + RULES.mercGrow * (turn - 1)));
   const mult = Math.min(1.75, Math.max(0.55, Math.exp(gauss(st) * 0.3)));
-  const price = Math.max(5, Math.round(power * RULES.mercPPP * mult));
-  return { cls: cls.id, name: pick(st, MERC_NAMES), power, price, legend: !!cls.legend };
+  const price = Math.max(5, Math.round(power * RULES.mercPPP * mult * (cls.special ? RULES.specialPrice : 1)));
+  return { cls: cls.id, name: pick(st, MERC_NAMES), power, price, special: !!cls.special, legend: !!cls.legend };
 }
+// 매물 한 명: 20% 확률로 특수 용병 (전설은 그 자리에 5턴부터 가끔)
 function makeOffer(st, mer, turn) {
-  const open = MERC_CLASSES.filter((c) => !c.legend && c.unlock <= turn);
-  const weights = open.map((c, i) => (i >= open.length - 4 ? 2 : 1));
+  const special = rnd(st) < RULES.specialChance;
+  if (special && turn >= 5 && rnd(st) < RULES.legendChance) return offerOf(st, pick(st, MERC_CLASSES.filter((c) => c.legend)), turn);
+  const open = MERC_CLASSES.filter((c) => !c.legend && !!c.special === special && c.unlock <= turn);
   let cls;
-  if (mer.mercBias && rnd(st) < 0.3) cls = MERC[mer.mercBias];
+  if (special && mer.mercBias && MERC[mer.mercBias].unlock <= turn && rnd(st) < 0.5) cls = MERC[mer.mercBias];
   else {
+    const weights = open.map((c, i) => (i >= open.length - 3 ? 2 : 1));
     let r = rnd(st) * sum(weights, (w) => w);
     cls = open[open.length - 1];
     for (let i = 0; i < open.length; i++) { r -= weights[i]; if (r < 0) { cls = open[i]; break; } }
@@ -358,23 +403,28 @@ function rumorEnemy(st, g) {
 
 function rumorMerc(st, g) {
   const offers = st.next.mercs;
-  const best = offers.reduce((a, b) => (b.power > a.power ? b : a));
+  const specials = offers.filter((o) => o.special).sort((a, b) => b.power - a.power);
   const C = (o) => MERC[o.cls].name;
   const lines = [];
   let truth = true;
   if (g.id === 'low') {
-    const strong = best.legend || best.power >= 30 * (1 + RULES.mercGrow * st.turn);
     truth = rnd(st) < 0.65;
-    const say = truth ? strong : !strong;
-    lines.push(say ? '다음 상인 수레에 굉장한 녀석이 탄다더군. 금화를 아껴 두라고.' : '다음 상인은 별 볼 일 없는 풋내기들만 데려온다나.');
+    const say = truth ? specials.length > 0 : specials.length === 0;
+    lines.push(say ? '다음 상인 수레에 범상치 않은 녀석이 탄다더군. 금화를 아껴 두라고.' : '다음 상인은 평범한 풋내기들만 데려온다나.');
+  } else if (!specials.length) {
+    lines.push(g.id === 'top' ? '다음 상인이 데려올 용병 명단을 통째로 빼 왔지:' : '다음 턴엔 특수 용병이 하나도 없다더군. 평범한 녀석들뿐이래.');
+    if (g.id === 'top') for (const o of offers) lines.push(`${C(o)} ${o.name} — 전투력 ${o.power}, ${o.price}골드`);
   } else if (g.id === 'mid') {
-    lines.push(`다음 턴엔 ${josa(C(best), '이', '가')} 온다더군.${best.legend ? ' 전설로만 듣던 그 사람 말이야!' : ''}`);
+    const legend = specials.some((o) => o.legend);
+    lines.push(`다음 턴엔 ${specials.map(C).join(', ')}${josa(C(specials[specials.length - 1]), '이', '가')} 온다더군.${legend ? ' 전설로만 듣던 그 사람 말이야!' : ''}`);
   } else if (g.id === 'high') {
-    const approx = Math.round((best.price * (0.88 + rnd(st) * 0.24)) / 10) * 10;
-    lines.push(`다음 턴 가장 센 용병은 ${C(best)}, 전투력 ${best.power}. 몸값은 ${approx}골드쯤 부른다더군.`);
+    for (const o of specials) {
+      const approx = Math.round((o.price * (0.88 + rnd(st) * 0.24)) / 10) * 10;
+      lines.push(`${C(o)}, 전투력 ${o.power}. 몸값은 ${approx}골드쯤 부른다더군.`);
+    }
   } else {
     lines.push('다음 상인이 데려올 용병 명단을 통째로 빼 왔지:');
-    for (const o of offers) lines.push(`${C(o)} ${o.name} — 전투력 ${o.power}, ${o.price}골드`);
+    for (const o of offers) lines.push(`${o.special ? '★ ' : ''}${C(o)} ${o.name} — 전투력 ${o.power}, ${o.price}골드`);
   }
   return { lines, truth };
 }
@@ -383,10 +433,11 @@ export function buyMerc(st, idx) {
   if (st.phase !== 'trade') return fail('거래 턴이 아닙니다');
   const o = st.market.mercs[idx];
   if (!o || o.sold) return fail('이미 고용된 용병입니다');
+  if (st.market.hired >= RULES.mercLimit) return fail(`한 턴에 용병은 ${RULES.mercLimit}명까지만 고용할 수 있습니다`);
   if (o.price > st.gold) return fail('금화가 모자랍니다');
-  st.gold -= o.price; o.sold = true; st.stats.spentMercs += o.price;
+  st.gold -= o.price; o.sold = true; st.stats.spentMercs += o.price; st.market.hired += 1;
   const m = makeMerc(st, o.cls, o.power, PLAYER_CAPITAL);
-  m.name = o.name;
+  m.name = o.name; m.fresh = true;
   st.mercs.push(m);
   return { ok: true, merc: m };
 }
@@ -399,19 +450,29 @@ export function endTrade(st) {
 
 // ── 배치 단계: 용병을 고르고 군집을 누르면 이번 턴 그 경로로 움직인다 ──
 // 내 군집 → 이동(주둔), 남의 군집 → 정벌, 지금 있는 곳 → 명령 취소
+// 한 턴에 한 칸: 용병이 서 있는 군집과 맞닿은 곳으로만 이동·정벌할 수 있다
+// 신병은 상인이 데려다주므로 첫 배치 때 내 군집 어디로든 갈 수 있다 (정벌은 맞닿은 곳만)
+export const canReach = (st, m, tid) => ADJ[m.at].includes(tid) || (!!m.fresh && st.terr[tid].owner === 'P');
 export function order(st, mercId, tid) {
   const m = st.mercs.find((x) => x.id === mercId);
   if (!m || st.phase !== 'deploy') return fail('배치 턴이 아닙니다');
   if (tid === m.at) { m.atk = null; m.dest = null; return { ok: true, kind: 'stay' }; }
-  const path = findPath(st, 'P', m.at, tid);
-  if (!path) return fail(st.terr[tid].owner === 'P' ? '이어진 길이 없습니다' : '맞닿은 내 군집을 거쳐야 정벌할 수 있습니다');
+  if (!canReach(st, m, tid)) return fail(st.terr[tid].owner === 'P' ? '한 턴에 한 칸(맞닿은 군집)만 움직일 수 있습니다' : '맞닿은 군집만 정벌할 수 있습니다');
+  const path = [m.at, tid];
   if (st.terr[tid].owner === 'P') { m.dest = tid; m.atk = null; return { ok: true, kind: 'move', path }; }
   m.atk = tid; m.dest = null;
   return { ok: true, kind: 'atk', path };
 }
+export function cancelOrder(st, mercId) {
+  const m = st.mercs.find((x) => x.id === mercId);
+  if (!m || st.phase !== 'deploy') return fail('배치 턴이 아닙니다');
+  const had = m.atk != null || m.dest != null;
+  m.atk = null; m.dest = null;
+  return { ok: true, had };
+}
 export function orderPath(st, m) {
-  if (m.atk != null) return findPath(st, 'P', m.at, m.atk);
-  if (m.dest != null) return findPath(st, 'P', m.at, m.dest);
+  if (m.atk != null) return [m.at, m.atk];
+  if (m.dest != null) return [m.at, m.dest];
   return null;
 }
 // 시뮬레이션·이전 화면 호환용
@@ -430,19 +491,20 @@ export function endDeploy(st) {
     const path = orderPath(st, m);
     if (!path) continue;
     const key = path.join('-') + (m.atk != null ? 'a' : 'm');
-    const g = groups.get(key) || { owner: 'P', kind: m.atk != null ? 'atk' : 'move', path, n: 0, power: 0 };
-    g.n++; g.power += m.power; groups.set(key, g);
+    const g = groups.get(key) || { owner: 'P', kind: m.atk != null ? 'atk' : 'move', path, n: 0, power: 0, cls: [] };
+    g.n++; g.power += m.power; g.cls.push(m.cls); groups.set(key, g);
   }
   rep.marches.push(...groups.values());
   for (const m of st.mercs) if (m.dest != null) { m.at = m.dest; m.dest = null; }
   for (const k of RIVALS) {
     if (!st.ai[k].alive) continue;
     for (const p of st.ai[k].plan) {
-      const units = st.ai[k].units.filter((u) => u.atk === p.target);
-      if (!units.length) continue;
-      const src = attackSource(st, k, p.target);
-      if (src < 0) continue;
-      rep.marches.push({ owner: k, kind: 'atk', path: [src, p.target], n: units.length, power: sum(units, (u) => u.power) });
+      const by = new Map();
+      for (const u of st.ai[k].units.filter((x) => x.atk === p.target)) {
+        const g = by.get(u.from) || { owner: k, kind: 'atk', path: [u.from, p.target], n: 0, power: 0, cls: [] };
+        g.n++; g.power += u.power; g.cls.push(u.cls); by.set(u.from, g);
+      }
+      rep.marches.push(...by.values());
     }
   }
 
@@ -450,7 +512,7 @@ export function endDeploy(st) {
   const targets = [...new Set(st.mercs.filter((m) => m.atk != null).map((m) => m.atk))];
   for (const T of targets) {
     const units = st.mercs.filter((m) => m.atk === T);
-    if (st.terr[T].owner === 'P' || attackSource(st, 'P', T) < 0) { units.forEach((m) => (m.atk = null)); continue; }
+    if (st.terr[T].owner === 'P') { units.forEach((m) => (m.atk = null)); continue; }
     battle(st, 'P', T, units, rep, 0);
     if (st.result) break;
   }
@@ -463,15 +525,15 @@ export function endDeploy(st) {
     const ai = st.ai[p.k];
     if (!ai.alive || st.terr[p.target].owner === p.k) continue;
     const units = ai.units.filter((u) => u.atk === p.target);
-    if (!units.length || attackSource(st, p.k, p.target) < 0) continue;
+    if (!units.length) continue;
     battle(st, p.k, p.target, units, rep, 1);
   }
   // 3) 정리
-  for (const m of st.mercs) { m.atk = null; m.dest = null; if (st.terr[m.at].owner !== 'P') m.at = PLAYER_CAPITAL; }
+  for (const m of st.mercs) { m.atk = null; m.dest = null; m.fresh = false; if (st.terr[m.at].owner !== 'P') m.at = PLAYER_CAPITAL; }
   for (const k of RIVALS) {
     const ai = st.ai[k];
     ai.plan = [];
-    for (const u of ai.units) { u.atk = null; if (st.terr[u.at].owner !== k) u.at = KINGDOMS[k].capital; u.from = u.at; }
+    for (const u of ai.units) { u.atk = null; u.fresh = false; if (st.terr[u.at].owner !== k) u.at = KINGDOMS[k].capital; u.from = u.at; }
   }
   // 4) 세금
   if (!st.result) {
@@ -510,28 +572,33 @@ export function nextTurn(st) {
 function battle(st, att, T, units, rep, wave) {
   const t = st.terr[T];
   const def = t.owner;
-  const src = attackSource(st, att, T);
-  const a = LEVELS[st.terr[src].level].atk + sum(units, (u) => u.power);
-  const gar = garrison(st, T);
-  const d = baseDefense(st, T) + gar;
-  const p = winProb(a, d);
+  const N = battleNumbers(st, att, T, units);
+  const p = winProb(N.a, N.d);
   const win = rnd(st) < p;
-  const b = { att, def, target: T, src, a: Math.round(a), d: Math.round(d), gar: Math.round(gar), p, win, wave, nAtt: units.length, dead: [], loot: [] };
-  if (def === 'P') b.nDef = st.mercs.filter((m) => m.at === T && m.atk == null).length;
-  else if (st.ai[def]) b.nDef = st.ai[def].units.filter((u) => u.at === T).length;
-  else b.nDef = 0;
+  const skills = (list) => [...new Set(list.map((u) => MERC[u.cls]?.skill).filter(Boolean))];
+  const b = {
+    att, def, target: T, src: N.src, a: Math.round(N.a), d: Math.round(N.d), gar: Math.round(N.gar), p, win, wave,
+    nAtt: units.length, nDef: N.defs.length, dead: [], saved: [], loot: [], atkSkills: skills(units), defSkills: skills(N.defs),
+    attCls: units.map((u) => u.cls), defCls: N.defs.map((u) => u.cls),
+  };
+  const info = (u) => ({ name: u.name || MERC[u.cls]?.name || '병사', cls: u.cls, power: u.power });
   if (win) {
+    // 수비대 패배: 전원 전사, 단 '살아남는' 기술이 있으면 수도로 물러난다
+    const losers = N.defs;
+    const saved = losers.filter(survives), dead = losers.filter((u) => !survives(u));
     if (def === 'P') {
-      const dead = st.mercs.filter((m) => m.at === T && m.atk == null);
-      b.dead = dead.map((m) => ({ name: m.name, cls: m.cls, power: m.power }));
+      b.dead = dead.map(info); b.saved = saved.map(info);
       st.mercs = st.mercs.filter((m) => !dead.includes(m));
+      for (const m of saved) { m.at = PLAYER_CAPITAL; m.dest = null; }
       st.stats.mercsLost += dead.length; rep.lostMercs += dead.length;
       st.stats.lostTerr += 1;
     } else if (st.ai[def]) {
-      st.ai[def].units = st.ai[def].units.filter((u) => u.at !== T);
+      st.ai[def].units = st.ai[def].units.filter((u) => !dead.includes(u));
+      for (const u of saved) u.at = KINGDOMS[def].capital;
     }
     t.owner = att;
-    for (const u of units) { u.at = T; u.atk = null; if (att === 'P') u.wins = (u.wins || 0) + 1; }
+    // 정벌대는 그 군집에 그대로 머문다 (다음 턴 그곳에서 시작)
+    for (const u of units) { u.at = T; u.atk = null; if (att !== 'P') u.from = T; if (att === 'P') u.wins = (u.wins || 0) + 1; }
     if (att === 'P') {
       st.stats.conquered += 1;
       b.loot = genLoot(st, t, def);
@@ -539,12 +606,17 @@ function battle(st, att, T, units, rep, wave) {
     }
     if (RIVALS.includes(def) && KINGDOMS[def].capital === T) destroy(st, def, rep);
     if (def === 'P' && T === PLAYER_CAPITAL) st.result = 'lose';
-  } else if (att === 'P') {
-    b.dead = units.map((m) => ({ name: m.name, cls: m.cls, power: m.power }));
-    st.mercs = st.mercs.filter((m) => !units.includes(m));
-    st.stats.mercsLost += units.length; rep.lostMercs += units.length;
   } else {
-    st.ai[att].units = st.ai[att].units.filter((u) => !units.includes(u));
+    // 정벌 실패: 정벌대 전원 전사, 단 '살아남는' 기술이 있으면 출발한 곳으로 돌아온다
+    const saved = units.filter(survives), dead = units.filter((u) => !survives(u));
+    for (const u of saved) u.atk = null;
+    if (att === 'P') {
+      b.dead = dead.map(info); b.saved = saved.map(info);
+      st.mercs = st.mercs.filter((m) => !dead.includes(m));
+      st.stats.mercsLost += dead.length; rep.lostMercs += dead.length;
+    } else {
+      st.ai[att].units = st.ai[att].units.filter((u) => !dead.includes(u));
+    }
   }
   rep.battles.push(b);
 }
@@ -594,21 +666,27 @@ function updatePrices(st) {
 }
 
 // ── 적국 인공지능: 나와 같은 규칙 (상대 배치는 지난 턴 모습으로 어림짐작) ──
+const AI_MERCHANT = { mercBias: null };
+const ownerArmy = (st, k) => (k === 'P' ? armyPower(st) : sum(st.ai[k].units, (u) => u.power));
 function aiPrepare(st, k) {
   const ai = st.ai[k];
   const K = KINGDOMS[k];
   const d = diffOf(st);
+  // 1) 고용: 플레이어처럼 상인이 데려온 5명 중 한 턴 최대 3명. 전투력 1당 값이 싼 순서로
   const spend = Math.floor(ai.gold * (1 - K.bank));
-  if (spend >= 20) {
-    let power = spend / (RULES.mercPPP * (0.9 + rnd(st) * 0.25));
-    ai.gold -= spend;
-    const chunk = 8 + st.turn * 1.2;
-    while (power > 2) {
-      const p = Math.min(power, Math.round(chunk * (0.7 + rnd(st) * 0.6)));
-      ai.units.push({ id: st.nextId++, power: Math.round(p), at: K.capital, atk: null, from: K.capital });
-      power -= p;
-    }
+  const offers = [];
+  for (let i = 0; i < RULES.mercOffers; i++) offers.push(makeOffer(st, AI_MERCHANT, st.turn));
+  const worth = (o) => o.power * (o.special ? 1.35 : 1);
+  offers.sort((a, b) => a.price / worth(a) - b.price / worth(b));
+  let left = spend, hired = 0;
+  for (const o of offers) {
+    if (hired >= RULES.mercLimit) break;
+    if (o.price > left) continue;
+    left -= o.price; hired++;
+    ai.units.push({ id: st.nextId++, cls: o.cls, power: o.power, at: K.capital, atk: null, from: K.capital, fresh: true });
   }
+  ai.gold -= spend - left;
+
   ai.plan = [];
   for (const u of ai.units) { u.atk = null; u.from = u.at; }
   const own = new Set(ownedBy(st, k).map((t) => t.id));
@@ -616,53 +694,91 @@ function aiPrepare(st, k) {
   const total = sum(ai.units, (u) => u.power);
   let budget = total * K.atkShare;
   const thrMul = (d.aiThreshold / (1 - d.aiThreshold)) ** (1 / RULES.battleExp);
+  // 수도는 병력의 40%를 남긴다
+  const capLoad = sum(ai.units.filter((u) => u.at === K.capital), (u) => u.power);
+  let capFree = capLoad * 0.6;
+
+  // 2) 정벌 계획: 정벌대와 맞닿은 군집만 (한 턴에 한 칸)
   const cands = [];
   for (const t of st.terr) {
     if (t.owner === k) continue;
-    const src = attackSource(st, k, t.id);
-    if (src < 0) continue;
     if (t.owner === 'P' && st.turn <= d.grace) continue;
-    // 남의 병력은 정확히 모른다: 지난 턴 배치에 ±25% 어림
-    const guess = garrison(st, t.id) * (0.75 + rnd(st) * 0.5);
+    const origins = ADJ[t.id].filter((n) => own.has(n));
+    if (!origins.length) continue;
+    const base = Math.max(...origins.map((n) => LEVELS[st.terr[n].level].atk));
+    // 남의 병력 배치는 플레이어처럼 모른다: 그 나라 전체 병력을 군집 수로 나눈 평균을 어림한다 (자유 부족은 수비대가 없다)
+    const guess = t.owner === 'N' ? 0 : (ownerArmy(st, t.owner) / Math.max(1, ownedBy(st, t.owner).length)) * (0.6 + rnd(st) * 0.8);
     const def = baseDefense(st, t.id) + guess;
-    const need = Math.max(4, def * thrMul - LEVELS[st.terr[src].level].atk);
+    const need = Math.max(4, def * thrMul - base);
     let value = LEVELS[t.level].income * 3 + LEVELS[t.level].loot * 0.3;
     if (t.owner === 'P') value *= K.aggro;
     if (isCapitalOf(t.id) && t.owner !== 'N') value *= 1.8;
-    cands.push({ T: t.id, src, need, score: value / Math.max(need, 12) });
+    cands.push({ T: t.id, origins, need, score: value / Math.max(need, 12) });
   }
   cands.sort((a, b) => b.score - a.score);
-  const free = [...ai.units].sort((a, b) => b.power - a.power);
   for (const c of cands) {
     if (ai.plan.length >= d.aiAttacks) break;
-    if (c.need * 1.1 > budget) continue;
-    let got = 0;
-    for (const u of free) {
-      if (u.atk != null) continue;
+    const avail = ai.units.filter((u) => u.atk == null && c.origins.includes(u.at)).sort((a, b) => b.power - a.power);
+    const usable = sum(avail, (u) => (u.at === K.capital ? 0 : u.power)) + capFree;
+    if (c.need * 1.1 > Math.min(budget, usable)) continue;
+    const squad = [];
+    let got = 0, capUsed = 0;
+    for (const u of avail) {
       if (got >= c.need * 1.15) break;
-      u.atk = c.T; u.at = c.src; got += u.power;
+      if (u.at === K.capital && capUsed + u.power > capFree) continue;
+      squad.push(u);
+      got = attackPowerSum(squad);
+      if (u.at === K.capital) capUsed += u.power;
     }
+    if (got < c.need * 1.1) continue;
+    for (const u of squad) u.atk = c.T;
+    capFree -= capUsed;
     budget -= got;
     ai.plan.push({ target: c.T });
   }
-  const terrs = [...own].map((id) => {
+
+  // 3) 남은 병력은 한 칸씩 필요한 곳(국경·수도)으로 옮긴다
+  const ids = [...own];
+  const want = {};
+  for (const id of ids) {
     const t = st.terr[id];
     const enemies = ADJ[id].filter((n) => st.terr[n].owner !== k);
     const nearP = enemies.some((n) => st.terr[n].owner === 'P');
-    let w = id === K.capital ? 3 : enemies.length ? 1 + 0.3 * t.level : 0.3;
-    if (nearP) w += 0.5;
-    return { id, w, got: 0 };
-  });
-  const W = sum(terrs, (x) => x.w);
+    want[id] = id === K.capital ? 3 : enemies.length ? 1 + 0.3 * t.level + (nearP ? 0.5 : 0) : 0.2;
+  }
+  const W = sum(ids, (id) => want[id]);
   const stay = ai.units.filter((u) => u.atk == null).sort((a, b) => b.power - a.power);
   const pool = sum(stay, (u) => u.power);
+  const load = Object.fromEntries(ids.map((id) => [id, 0]));
+  for (const u of stay) if (u.at in load) load[u.at] += u.power;
+  const desired = Object.fromEntries(ids.map((id) => [id, (want[id] / W) * pool]));
+  // 모자란 군집까지의 거리 (내 땅 안에서만)
+  const dist = {};
+  const q = ids.filter((id) => desired[id] - load[id] > 0);
+  for (const id of q) dist[id] = 0;
+  while (q.length) {
+    const c = q.shift();
+    for (const n of ADJ[c]) if (own.has(n) && !(n in dist)) { dist[n] = dist[c] + 1; q.push(n); }
+  }
   for (const u of stay) {
-    let best = terrs[0], gap = -Infinity;
-    for (const x of terrs) {
-      const g = (x.w / W) * pool - x.got;
-      if (g > gap) { gap = g; best = x; }
+    const x = u.at;
+    if (!own.has(x)) continue;
+    if (load[x] - u.power < desired[x] * 0.9) continue;
+    if (u.fresh) {
+      let best = null;
+      for (const id of ids) if (best == null || desired[id] - load[id] > desired[best] - load[best]) best = id;
+      if (best != null && best !== x && desired[best] - load[best] > u.power * 0.4) { u.at = best; load[x] -= u.power; load[best] += u.power; }
+      continue;
     }
-    u.at = best.id; best.got += u.power;
+    let best = null;
+    for (const n of ADJ[x]) {
+      if (!own.has(n) || !(n in dist)) continue;
+      if (dist[n] < (dist[x] ?? Infinity) || (dist[n] === 0 && desired[n] - load[n] > u.power * 0.4)) {
+        if (!best || dist[n] < dist[best] || (dist[n] === dist[best] && desired[n] - load[n] > desired[best] - load[best])) best = n;
+      }
+    }
+    if (best == null) continue;
+    u.at = best; load[x] -= u.power; load[best] += u.power;
   }
 }
 

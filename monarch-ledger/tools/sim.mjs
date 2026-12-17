@@ -7,13 +7,17 @@ const evOfLine = (line) => EVENTS.find((e) => e.rumors.includes(line))?.id;
 const N = +(process.argv[2] || 200);
 const DIFFS = process.argv[3] ? [process.argv[3]] : ['easy', 'normal', 'hard'];
 const CAP = 70;
+const [KEEP, CAPKEEP, EST, THR] = (process.env.BOT || '0.35,0.15,1,0.7').split(',').map(Number);
 
 function trade(st, mode) {
   // 지난 턴 물건 정리 (전리품 포함 전부 판다)
   for (const id of Object.keys(st.inv)) E.sell(st, id, st.inv[id].qty);
   if (mode === 'trader') traderInvest(st);
-  const offers = st.market.mercs.map((o, i) => ({ o, i })).sort((a, b) => a.o.price / a.o.power - b.o.price / b.o.power);
-  for (const { o, i } of offers) if (o.price / o.power <= 5.2 && o.price <= st.gold) E.buyMerc(st, i);
+  // 전쟁 정보: 시장 찌라시를 사지 않는 봇은 쓸 만한 적국 동향을 산다
+  if ((mode === 'none' || mode === 'random') && st.market.rumor.grade !== 'low' && st.market.rumor.price < st.gold * 0.2) E.buyRumor(st, 'enemy');
+  const val = (o) => o.price / (o.power * (o.special ? 1.35 : 1));
+  const offers = st.market.mercs.map((o, i) => ({ o, i })).sort((a, b) => val(a.o) - val(b.o));
+  for (const { o, i } of offers) if (val(o) <= 5.4 && o.price <= st.gold) E.buyMerc(st, i);
   if (mode === 'rumor' && st.gold > 120) {
     const R = st.market.rumor;
     if (R.price < st.gold * 0.25) E.buyRumor(st, 'market');
@@ -69,52 +73,69 @@ function traderInvest(st) {
   }
 }
 
+// 한 턴 한 칸 규칙에 맞춘 단순 봇: 국경 방어 → 맞닿은 약한 군집 정벌 → 남은 병력은 국경 쪽으로 한 칸
 function deploy(st) {
-  const total = E.armyPower(st);
-  const mine = E.ownedBy(st, 'P');
-  const threatened = new Set();
-  
-  // 방어 필요량: 적국과 맞닿은 군집
-  const need = {};
-  for (const t of mine) {
-    const enemyNear = E.ADJ[t.id].filter((n) => RIVALS.includes(st.terr[n].owner));
-    let w = 0;
-    if (enemyNear.length) w = Math.max(...enemyNear.map((n) => E.garrison(st, n))) * 0.7 - LEVELS[t.level].def * 0.5;
-    if (t.id === 0) w = Math.max(w, total * 0.25);
-    if (threatened.has(t.id)) w *= 1.5;
-    need[t.id] = Math.max(0, w);
+  const mine = new Set(E.ownedBy(st, 'P').map((t) => t.id));
+  const front = (id) => E.ADJ[id].some((n) => st.terr[n].owner !== 'P');
+  // 국경까지 거리
+  const dist = {};
+  const q = [...mine].filter(front);
+  for (const id of q) dist[id] = 0;
+  while (q.length) { const c = q.shift(); for (const n of E.ADJ[c]) if (mine.has(n) && !(n in dist)) { dist[n] = dist[c] + 1; q.push(n); } }
+  // 군집별 방어 필요량
+  const keep = {};
+  for (const id of mine) {
+    const rivalNear = E.ADJ[id].filter((n) => RIVALS.includes(st.terr[n].owner));
+    // 적국 병력은 안 보이므로 '적도 나만큼 강하다'고 어림해 국경 군집에 나눠 둔다
+    const fronts = [...mine].filter((x) => E.ADJ[x].some((n) => RIVALS.includes(st.terr[n].owner))).length || 1;
+    let w = rivalNear.length ? (E.armyPower(st) * KEEP) / fronts - LEVELS[st.terr[id].level].def * 0.5 : 0;
+    if (id === 0) w = Math.max(w, E.armyPower(st) * CAPKEEP);
+    keep[id] = Math.max(0, w);
   }
-  const free = [...st.mercs].sort((a, b) => b.power - a.power);
-  for (const m of free) m.atk = null;
-  // 공격 후보
-  const cands = st.terr.filter((t) => t.owner !== 'P' && E.attackSource(st, 'P', t.id) >= 0)
+  const used = new Set();
+  // 정벌: 맞닿은 군집마다, 그 옆에 있는 용병으로 (방어 필요량을 넘는 몫만)
+  const cands = st.terr.filter((t) => t.owner !== 'P' && E.ADJ[t.id].some((n) => mine.has(n)))
     .map((t) => {
-      const src = E.attackSource(st, 'P', t.id);
-      const d = E.defensePower(st, t.id);
-      const req = d * (0.85 / 0.15) ** 0.25 - LEVELS[st.terr[src].level].atk;
       const cap = E.isCapitalOf(t.id) && t.owner !== 'N' ? 3 : 1;
-      return { t, req, score: (LEVELS[t.level].income * cap) / Math.max(req, 10) };
+      const k = E.knownDefense(st, t.id);
+      // 모르면 '적도 나만큼 강하다'고 어림: 내 병력을 내 군집 수로 나눈 만큼 숨어 있다고 본다
+      const d = k.hi ?? k.base + (t.owner === 'N' ? 0 : Math.min((E.armyPower(st) / Math.max(1, mine.size)) * EST, 25 + st.turn * 9));
+      return { t, d, score: (LEVELS[t.level].income * cap) / Math.max(d, 10) };
     })
     .sort((a, b) => b.score - a.score);
-  const defPool = Object.values(need).reduce((s, x) => s + x, 0);
-  let atkBudget = total - defPool;
-  const used = new Set();
   for (const c of cands) {
-    if (c.req > atkBudget) continue;
-    let got = 0;
-    for (const m of free.slice().reverse()) {
-      if (used.has(m.id) || got >= c.req * 1.05) continue;
-      used.add(m.id); E.orderAttack(st, m.id, c.t.id); got += m.power;
+    const avail = st.mercs.filter((m) => !used.has(m.id) && E.ADJ[m.at].includes(c.t.id)).sort((a, b) => b.power - a.power);
+    const spare = {};
+    for (const m of st.mercs) spare[m.at] = (spare[m.at] || 0) + m.power;
+    for (const id in spare) spare[id] -= keep[id] || 0;
+    const squad = [];
+    for (const m of avail) {
+      if (spare[m.at] < m.power * 0.5) continue;
+      squad.push(m); spare[m.at] -= m.power;
+      const base = Math.max(...squad.map((x) => LEVELS[st.terr[x.at].level].atk));
+      if (E.winProb(base + E.attackPowerSum(squad), c.d) >= THR + 0.05) break;
     }
-    atkBudget -= got;
+    if (!squad.length) continue;
+    const base = Math.max(...squad.map((x) => LEVELS[st.terr[x.at].level].atk));
+    if (E.winProb(base + E.attackPowerSum(squad), c.d) < THR) continue;
+    for (const m of squad) { used.add(m.id); E.order(st, m.id, c.t.id); }
   }
-  // 남은 병력 방어 배치
-  const rest = free.filter((m) => !used.has(m.id));
-  const ids = Object.keys(need).map(Number).sort((a, b) => need[b] - need[a]);
-  for (const m of rest) {
-    const tgt = ids.find((id) => need[id] > 0) ?? 0;
-    E.station(st, m.id, tgt);
-    need[tgt] -= m.power;
+  // 남은 병력: 신병은 방어가 가장 모자란 국경으로, 나머지는 국경 쪽으로 한 칸
+  const load = {};
+  for (const m of st.mercs) if (!used.has(m.id)) load[m.at] = (load[m.at] || 0) + m.power;
+  for (const m of st.mercs) {
+    if (used.has(m.id) || !m.fresh) continue;
+    let best = null;
+    for (const id of mine) if (dist[id] === 0 && (best == null || (keep[id] || 0) - (load[id] || 0) > (keep[best] || 0) - (load[best] || 0))) best = id;
+    if (best != null && best !== m.at && (keep[best] || 0) - (load[best] || 0) > 0 && (m.at !== 0 || (load[0] || 0) - m.power >= keep[0])) {
+      E.order(st, m.id, best); load[m.at] -= m.power; load[best] = (load[best] || 0) + m.power; used.add(m.id);
+    }
+  }
+  for (const m of st.mercs) {
+    if (used.has(m.id) || !(m.at in dist) || dist[m.at] === 0) continue;
+    if (m.at === 0 && E.garrison(st, 0) - m.power < keep[0]) continue;
+    const n = E.ADJ[m.at].find((x) => mine.has(x) && dist[x] < dist[m.at]);
+    if (n != null) E.order(st, m.id, n);
   }
   E.endDeploy(st);
 }
