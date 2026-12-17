@@ -1,7 +1,8 @@
 // 밸런스 시뮬레이션: node monarch-ledger/tools/sim.mjs [판 수] [난이도]
 // 봇 전략 3가지(투자 안 함 / 무작위 투자 / 찌라시 투자)로 승률·걸린 턴·투자 손익을 잰다.
 import * as E from '../js/engine.js';
-import { LEVELS, KINGDOMS, RIVALS, EVENT, ITEM, GOODS } from '../js/data.js';
+import { LEVELS, KINGDOMS, RIVALS, EVENT, EVENTS, ITEM, GOODS } from '../js/data.js';
+const evOfLine = (line) => EVENTS.find((e) => e.rumors.includes(line))?.id;
 
 const N = +(process.argv[2] || 200);
 const DIFFS = process.argv[3] ? [process.argv[3]] : ['easy', 'normal', 'hard'];
@@ -14,12 +15,13 @@ function trade(st, mode) {
   const offers = st.market.mercs.map((o, i) => ({ o, i })).sort((a, b) => a.o.price / a.o.power - b.o.price / b.o.power);
   for (const { o, i } of offers) if (o.price / o.power <= 5.2 && o.price <= st.gold) E.buyMerc(st, i);
   if (mode === 'rumor' && st.gold > 120) {
-    st.market.rumors.forEach((r, i) => { if (r.price < st.gold * 0.25) E.buyRumor(st, i); });
+    const R = st.market.rumor;
+    if (R.price < st.gold * 0.25) E.buyRumor(st, 'market');
     const score = {};
-    for (const r of st.market.rumors) {
-      if (!r.bought || r.kind !== 'market' || !r.eventId) continue;
-      const w = r.src === 'maid' ? 1 : r.src === 'bard' ? 0.6 : 0.25;
-      for (const [k, v] of Object.entries(EVENT[r.eventId].fx)) {
+    for (const line of R.bought === 'market' ? R.lines : []) {
+      const ev = evOfLine(line); if (!ev) continue;
+      const w = { low: 0.3, mid: 0.6, high: 0.9, top: 1 }[R.grade];
+      for (const [k, v] of Object.entries(EVENT[ev].fx)) {
         const ids = k.startsWith('cat:') ? [] : [k];
         for (const id of ids) score[id] = (score[id] || 0) + v * w;
       }
@@ -42,12 +44,13 @@ function trade(st, mode) {
 // 투자 중시 봇: 믿을 만한 찌라시만 사고, 신호가 강하면 용병보다 먼저 돈의 절반 이상을 넣는다
 function traderInvest(st) {
   if (st.gold < 160) return;
-  st.market.rumors.forEach((r, i) => { if (r.src === 'maid' && r.price < st.gold * 0.2) E.buyRumor(st, i); });
+  const R = st.market.rumor;
+  if ((R.grade === 'high' || R.grade === 'top') && R.price < st.gold * 0.3) E.buyRumor(st, 'market');
   const score = {};
-  for (const r of st.market.rumors) {
-    if (!r.bought || r.kind !== 'market' || !r.eventId) continue;
-    const w = r.src === 'maid' ? 1 : 0.7;
-    for (const [k, v] of Object.entries(EVENT[r.eventId].fx)) {
+  for (const line of R.bought === 'market' ? R.lines : []) {
+    const ev = evOfLine(line); if (!ev) continue;
+    const w = 1;
+    for (const [k, v] of Object.entries(EVENT[ev].fx)) {
       const ids = k.startsWith('cat:') ? Object.values(ITEM).filter((it) => it.cat === k.slice(4)).map((it) => it.id) : [k];
       for (const id of ids) score[id] = (score[id] || 0) + v * w;
     }
@@ -70,7 +73,7 @@ function deploy(st) {
   const total = E.armyPower(st);
   const mine = E.ownedBy(st, 'P');
   const threatened = new Set();
-  for (const r of st.market.rumors) if (r.bought && r.kind === 'war') threatened.add(r.target);
+  
   // 방어 필요량: 적국과 맞닿은 군집
   const need = {};
   for (const t of mine) {

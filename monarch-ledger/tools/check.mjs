@@ -1,7 +1,7 @@
 // 엔진 점검: node monarch-ledger/tools/check.mjs
 // 무작위 행동으로 수백 판을 돌려 규칙이 깨지지 않는지(금화 음수, 소유 불일치, 저장 후 재현 등) 확인한다.
 import * as E from '../js/engine.js';
-import { TERRITORIES, RIVALS, KINGDOMS, ITEM, GOODS, EVENTS, MERC_CLASSES } from '../js/data.js';
+import { TERRITORIES, RIVALS, KINGDOMS, ITEM, GOODS, EVENTS, MERC_CLASSES, MERC } from '../js/data.js';
 
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; if (fails < 20) console.log('실패:', msg); } };
@@ -29,12 +29,15 @@ function randomPlay(seed) {
       const k = Math.floor(rand() * 5);
       if (k === 0) { const g = GOODS[Math.floor(rand() * GOODS.length)]; E.buyGood(st, g.id, 1 + Math.floor(rand() * 20)); }
       if (k === 1) { const ids = Object.keys(st.inv); if (ids.length) { const id = ids[Math.floor(rand() * ids.length)]; E.sell(st, id, 1 + Math.floor(rand() * st.inv[id].qty)); } }
-      if (k === 2) E.buyRumor(st, Math.floor(rand() * 3));
+      if (k === 2) E.buyRumor(st, ['market', 'enemy', 'merc'][Math.floor(rand() * 3)]);
       if (k === 3) E.buyMerc(st, Math.floor(rand() * 5));
       if (k === 4 && st.market.lots.length) E.buyLot(st, 0, 1);
       ok(st.gold >= 0, `금화 음수 (턴 ${st.turn})`);
     }
     ok(Object.values(st.market.stock).every((v) => v >= 0), '재고 음수');
+    ok(st.market.mercs.every((o) => MERC[o.cls]), '용병 종류');
+    ok(st.next && st.next.turn === st.turn + 1, '다음 턴 용병 예고');
+    ok(E.buyRumor(st, 'merc').ok === false || st.market.rumor.bought, '찌라시 한 턴 한 번');
     E.endTrade(st);
     // 배치
     const mine = E.ownedBy(st, 'P');

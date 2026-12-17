@@ -21,7 +21,8 @@ export const RULES = {
   stockGrow: 0.1,          // 상인 재고 턴마다 +10%
   lotChance: 0.42,         // 보석·공예품 매물이 들어올 확률
   revert: 0.12,            // 시세가 기준값으로 돌아가려는 힘
-  eventPower: 1.25,        // 사건이 시세를 움직이는 세기 (EVENTS의 fx에 곱한다)
+  eventPower: 1.25,
+  legendChance: 0.12,      // 턴 5부터 전설 용병이 섞여 올 확률        // 사건이 시세를 움직이는 세기 (EVENTS의 fx에 곱한다)
 };
 
 export const DIFFICULTY = {
@@ -31,36 +32,36 @@ export const DIFFICULTY = {
 };
 
 export const KINGDOMS = {
-  P: { name: '은빛 사자 왕국', short: '은사자', color: '#4a8fe0', dark: '#1d4c8c', capital: 0 },
-  A: { name: '붉은 매 왕국', short: '붉은 매', color: '#d9483b', dark: '#7d1f1a', capital: 4, aggro: 1.5, atkShare: 0.55, bank: 0.10 },
-  B: { name: '검은 늑대 공국', short: '검은 늑대', color: '#8a5fc4', dark: '#3e2466', capital: 7, aggro: 1.0, atkShare: 0.5, bank: 0.12 },
-  C: { name: '황금 뱀 술탄국', short: '황금 뱀', color: '#e0b030', dark: '#7a5a10', capital: 9, aggro: 0.8, atkShare: 0.42, bank: 0.22 },
-  N: { name: '자유 부족', short: '자유 부족', color: '#a0a090', dark: '#4a4a40' },
+  P: { name: '은빛 사자 왕국', short: '은사자', color: '#4a8fe0', dark: '#23508f', light: '#8cc4f8', capital: 0 },
+  A: { name: '붉은 매 왕국', short: '붉은 매', color: '#d84a4a', dark: '#82243a', light: '#f8907a', capital: 4, aggro: 1.5, atkShare: 0.55, bank: 0.10 },
+  B: { name: '검은 늑대 공국', short: '검은 늑대', color: '#8a62c8', dark: '#43296e', light: '#c0a0f0', capital: 7, aggro: 1.0, atkShare: 0.5, bank: 0.12 },
+  C: { name: '황금 뱀 술탄국', short: '황금 뱀', color: '#e2b23a', dark: '#8a5a1a', light: '#f8e08a', capital: 9, aggro: 0.8, atkShare: 0.42, bank: 0.22 },
+  N: { name: '자유 부족', short: '자유 부족', color: '#a08a78', dark: '#5a4440', light: '#d8c0a8' },
 };
 export const RIVALS = ['A', 'B', 'C'];
 
-// 지도: 192×128 도트 좌표
+// 지도: 288×192 도트 좌표
 export const TERRITORIES = [
-  { id: 0, name: '은사자성', owner: 'P', level: 4, x: 30, y: 100, loot: ['armor', 'banner'] },
-  { id: 1, name: '버들마을', owner: 'P', level: 1, x: 62, y: 108, loot: ['fur'] },
-  { id: 2, name: '회색언덕', owner: 'N', level: 1, x: 20, y: 74, loot: ['fur', 'tooth'] },
-  { id: 3, name: '개울목', owner: 'N', level: 2, x: 54, y: 82, loot: ['fur', 'tooth'] },
-  { id: 4, name: '붉은매성', owner: 'A', level: 5, x: 24, y: 18, loot: ['crown', 'banner', 'armor'] },
-  { id: 5, name: '매사냥터', owner: 'A', level: 2, x: 54, y: 24, loot: ['armor', 'fur'] },
-  { id: 6, name: '서리고개', owner: 'N', level: 2, x: 20, y: 46, loot: ['fur', 'giantbone'] },
-  { id: 7, name: '늑대성', owner: 'B', level: 5, x: 168, y: 16, loot: ['crown', 'banner', 'armor'] },
-  { id: 8, name: '검은숲', owner: 'B', level: 2, x: 138, y: 26, loot: ['armor', 'fur'] },
-  { id: 9, name: '황금뱀성', owner: 'C', level: 5, x: 168, y: 104, loot: ['crown', 'banner', 'armor'] },
-  { id: 10, name: '모래샘', owner: 'C', level: 2, x: 136, y: 110, loot: ['armor', 'tooth'] },
-  { id: 11, name: '고블린굴', owner: 'N', level: 1, x: 96, y: 112, loot: ['tooth', 'fur'] },
-  { id: 12, name: '풍차벌판', owner: 'N', level: 2, x: 52, y: 52, loot: ['fur', 'tooth'] },
-  { id: 13, name: '옛 왕도', owner: 'N', level: 4, x: 96, y: 70, loot: ['relic', 'armor'] },
-  { id: 14, name: '은광산맥', owner: 'N', level: 3, x: 108, y: 30, loot: ['rune', 'tooth'] },
-  { id: 15, name: '호숫가', owner: 'N', level: 2, x: 124, y: 84, loot: ['fur', 'tooth'] },
-  { id: 16, name: '거인무덤', owner: 'N', level: 3, x: 80, y: 38, loot: ['giantbone', 'relic'] },
-  { id: 17, name: '안개늪', owner: 'N', level: 1, x: 172, y: 50, loot: ['tooth', 'fur'] },
-  { id: 18, name: '별빛항구', owner: 'N', level: 3, x: 142, y: 58, loot: ['relic', 'fur'] },
-  { id: 19, name: '드워프요새', owner: 'N', level: 4, x: 176, y: 80, loot: ['rune', 'giantbone'] },
+  { id: 0, name: '은사자성', owner: 'P', level: 4, x: 45, y: 150, loot: ['armor', 'banner'] },
+  { id: 1, name: '버들마을', owner: 'P', level: 1, x: 93, y: 162, loot: ['fur'] },
+  { id: 2, name: '회색언덕', owner: 'N', level: 1, x: 30, y: 111, loot: ['fur', 'tooth'] },
+  { id: 3, name: '개울목', owner: 'N', level: 2, x: 81, y: 123, loot: ['fur', 'tooth'] },
+  { id: 4, name: '붉은매성', owner: 'A', level: 5, x: 36, y: 27, loot: ['crown', 'banner', 'armor'] },
+  { id: 5, name: '매사냥터', owner: 'A', level: 2, x: 81, y: 36, loot: ['armor', 'fur'] },
+  { id: 6, name: '서리고개', owner: 'N', level: 2, x: 30, y: 69, loot: ['fur', 'giantbone'] },
+  { id: 7, name: '늑대성', owner: 'B', level: 5, x: 252, y: 24, loot: ['crown', 'banner', 'armor'] },
+  { id: 8, name: '검은숲', owner: 'B', level: 2, x: 207, y: 39, loot: ['armor', 'fur'] },
+  { id: 9, name: '황금뱀성', owner: 'C', level: 5, x: 252, y: 156, loot: ['crown', 'banner', 'armor'] },
+  { id: 10, name: '모래샘', owner: 'C', level: 2, x: 204, y: 165, loot: ['armor', 'tooth'] },
+  { id: 11, name: '고블린굴', owner: 'N', level: 1, x: 144, y: 168, loot: ['tooth', 'fur'] },
+  { id: 12, name: '풍차벌판', owner: 'N', level: 2, x: 78, y: 78, loot: ['fur', 'tooth'] },
+  { id: 13, name: '옛 왕도', owner: 'N', level: 4, x: 144, y: 105, loot: ['relic', 'armor'] },
+  { id: 14, name: '은광산맥', owner: 'N', level: 3, x: 162, y: 45, loot: ['rune', 'tooth'] },
+  { id: 15, name: '호숫가', owner: 'N', level: 2, x: 186, y: 126, loot: ['fur', 'tooth'] },
+  { id: 16, name: '거인무덤', owner: 'N', level: 3, x: 120, y: 57, loot: ['giantbone', 'relic'] },
+  { id: 17, name: '안개늪', owner: 'N', level: 1, x: 258, y: 75, loot: ['tooth', 'fur'] },
+  { id: 18, name: '별빛항구', owner: 'N', level: 3, x: 213, y: 87, loot: ['relic', 'fur'] },
+  { id: 19, name: '드워프요새', owner: 'N', level: 4, x: 264, y: 120, loot: ['rune', 'giantbone'] },
 ];
 
 export const LINKS = [
@@ -186,18 +187,25 @@ export const CALM_RUMORS = [
   '이번 철엔 별일 없을 거라고 점쟁이가 하품을 하더라.',
 ];
 
-// 찌라시 출처: 값이 비쌀수록 믿을 만하다
-export const SOURCES = [
-  { id: 'drunk', name: '술 취한 용병', trust: 0.55, trustLabel: '낮음', base: 4, grow: 0.3 },
-  { id: 'bard', name: '떠돌이 음유시인', trust: 0.75, trustLabel: '보통', base: 9, grow: 0.8 },
-  { id: 'maid', name: '왕궁 시녀', trust: 0.92, trustLabel: '높음', base: 20, grow: 1.5 },
+// 찌라시: 상인이 매 턴 한 등급을 들고 온다. 한 턴에 하나만 살 수 있고, 주제(시장·적국·용병)는 고른다.
+export const RUMOR_GRADES = [
+  { id: 'low', name: '하급', weight: 0.36, base: 6, grow: 0.4, trust: 0.6 },
+  { id: 'mid', name: '중급', weight: 0.32, base: 18, grow: 1.2, trust: 0.78 },
+  { id: 'high', name: '상급', weight: 0.22, base: 38, grow: 2, trust: 0.92 },
+  { id: 'top', name: '특급', weight: 0.1, base: 90, grow: 5, trust: 1 },
 ];
-
-// 전쟁 소문 문구: {K} 나라, {T} 군집
-export const WAR_RUMORS = [
-  '{K} 병영 취사장 솥이 두 배로 늘었다더군. 척후병이 {T} 가는 길을 묻더래.',
-  '{K} 대장간이 밤새 창날을 벼린다지. 보급 수레가 {T} 쪽으로 향했다나.',
-  '{K} 기사들이 {T} 지도를 펼쳐 놓고 술잔을 부딪쳤다는 소문이야.',
+export const RUMOR_TOPICS = [
+  { id: 'market', name: '시장 소문', what: '다음 턴 시세를 움직일 사건', icon: 'coins',
+    help: { low: '단서 하나, 자주 틀린다', mid: '단서 하나, 대체로 맞다', high: '단서 최대 둘, 거의 맞다', top: '모든 사건의 단서, 반드시 맞다' } },
+  { id: 'enemy', name: '적국 동향', what: '적 군집에 숨은 용병 수', icon: 'eye',
+    help: { low: '국경 군집 하나의 분위기 (가끔 틀림)', mid: '군집 둘의 병력 범위', high: '군집 셋의 정확한 병력 + 나를 노리는 침공 계획', top: '모든 적 군집의 병력 + 모든 침공 계획' } },
+  { id: 'merc', name: '용병 소식', what: '다음 턴에 올 용병', icon: 'sword',
+    help: { low: '센 녀석이 오는지 아닌지 (가끔 틀림)', mid: '가장 센 용병의 종류', high: '가장 센 용병의 종류·전투력·대략의 값', top: '다음 턴 용병 다섯 명 전부와 값' } },
+];
+export const ENEMY_FEEL = [
+  { label: '적음', lines: ['{T}엔 병사가 거의 없다더군. 성벽만 덩그러니래.', '{T} 수비대는 술판만 벌인다지. 셀 사람도 몇 없대.'] },
+  { label: '보통', lines: ['{T} 수비대가 제법 된다지. 만만히 볼 곳은 아니래.', '{T} 성벽 위에 창끝이 꽤 보이더군.'] },
+  { label: '많음', lines: ['{T}는 창끝이 숲을 이룰 만큼 바글바글하다더군.', '{T} 병영 굴뚝이 밤낮으로 연기를 뿜는대. 병사가 넘친다나.'] },
 ];
 
 export const MERC_CLASSES = [
@@ -211,6 +219,10 @@ export const MERC_CLASSES = [
   { id: 'mage', name: '전투 마법사', min: 26, max: 40, unlock: 9, art: 'mage', pal: 'mage' },
   { id: 'griffin', name: '그리폰 기수', min: 36, max: 52, unlock: 12, art: 'beast', pal: 'griffin' },
   { id: 'ogre', name: '오우거', min: 45, max: 66, unlock: 15, art: 'beast', pal: 'ogre' },
+  // 전설 용병: 평소에는 오지 않고, 가끔(턴 5부터 약 12%) 한 명이 섞여 온다
+  { id: 'dragon', name: '용기사', min: 95, max: 125, unlock: 5, legend: true },
+  { id: 'archmage', name: '대마법사', min: 85, max: 115, unlock: 5, legend: true },
+  { id: 'titan', name: '거인 투사', min: 105, max: 140, unlock: 5, legend: true },
 ];
 export const MERC = Object.fromEntries(MERC_CLASSES.map((m) => [m.id, m]));
 export const MERC_NAMES = [

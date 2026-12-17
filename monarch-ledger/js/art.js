@@ -1,24 +1,67 @@
-// 군주의 장부 — 도트 그림 (코드로 1픽셀 단위로 그린다). 지도·성·초상·아이콘.
+// 군주의 장부 — 도트 그림. 1픽셀 단위 버퍼(Pix)에 명암 타원·외곽선을 얹어 그린다.
+// 톤: 짙은 보라 외곽선, 차가운 그림자, 3~4단 명암 (눈 덮인 숲 + 꼬마 기사 느낌)
 import { TERRITORIES, KINGDOMS, LINKS } from './data.js';
 
-export const MAP_W = 192, MAP_H = 128;
+export const MAP_W = 288, MAP_H = 192;
+export const OL = '#24182e';
 
-const C = {
-  k: '#1a1320', w: '#f4ecd8', s: '#c2b8a3', S: '#8a7f6c', d: '#5a5248', b: '#94603a', B: '#5e3a22',
-  y: '#f2cd55', Y: '#b48a22', r: '#c4503c', g: '#5f9e3c', G: '#3a6e2c', m: '#d0d6de', M: '#7f8a96',
-  p: '#f2c9a0', P: '#c99470',
-};
-
-function cv(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const x = c.getContext('2d');
-  x.imageSmoothingEnabled = false;
-  return [c, x];
+const RGB = new Map();
+function rgb(hex) {
+  let v = RGB.get(hex);
+  if (!v) { v = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]; RGB.set(hex, v); }
+  return v;
 }
-const R = (x, px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
 
-// ── 결정적 잡음 (지도 지형) ──────────────────────────────────────
+// ── 픽셀 버퍼 ────────────────────────────────────────────────────
+export class Pix {
+  constructor(w, h) { this.w = w; this.h = h; this.d = new Array(w * h).fill(null); }
+  set(x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = c; }
+  get(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.d[y * this.w + x] : null; }
+  rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c); return this; }
+  ell(cx, cy, rx, ry, c, only) {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      if (((x - cx) / (rx + 0.35)) ** 2 + ((y - cy) / (ry + 0.35)) ** 2 <= 1 && (!only || this.get(x, y) != null)) this.set(x, y, c);
+    }
+    return this;
+  }
+  // 명암 공: [어둠, 중간, 밝음, 반짝]
+  ball(cx, cy, rx, ry, t) {
+    this.ell(cx, cy, rx, ry, t[0]);
+    this.ell(cx - 0.5, cy - 0.7, rx - 0.7, ry - 0.8, t[1]);
+    if (rx > 2) this.ell(cx - rx * 0.32, cy - ry * 0.38, rx * 0.42, ry * 0.36, t[2]);
+    if (t[3] && rx > 3) this.set(cx - rx * 0.48, cy - ry * 0.55, t[3]);
+    return this;
+  }
+  tri(cx, top, h, w0, w1, c) { for (let j = 0; j < h; j++) { const w = w0 + ((w1 - w0) * j) / Math.max(1, h - 1); this.rect(Math.round(cx - w / 2), top + j, Math.round(w), 1, c); } return this; }
+  line(x0, y0, x1, y1, c) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) this.set(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, c); return this; }
+  outline(c = OL) {
+    const add = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      if (this.get(x, y) != null) continue;
+      if (this.get(x + 1, y) != null || this.get(x - 1, y) != null || this.get(x, y + 1) != null || this.get(x, y - 1) != null) add.push([x, y]);
+    }
+    for (const [x, y] of add) this.set(x, y, c);
+    return this;
+  }
+  stamp(p, ox, oy) { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const c = p.d[y * p.w + x]; if (c) this.set(ox + x, oy + y, c); } return this; }
+  canvas() {
+    const c = document.createElement('canvas');
+    c.width = this.w; c.height = this.h;
+    const x = c.getContext('2d');
+    const img = x.createImageData(this.w, this.h);
+    this.d.forEach((col, i) => {
+      if (!col) return;
+      const [r, g, b] = rgb(col);
+      img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+    });
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+}
+const cache = new Map();
+const cached = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
+
+// ── 잡음 ─────────────────────────────────────────────────────────
 function hash(x, y, s = 0) {
   let h = (x * 374761393 + y * 668265263 + s * 2246822519) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -30,336 +73,563 @@ function noise(x, y, sc, s) {
   const a = hash(x0, y0, s), b = hash(x0 + 1, y0, s), c = hash(x0, y0 + 1, s), d = hash(x0 + 1, y0 + 1, s);
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
+const fbm = (x, y, s) => noise(x, y, 18, s) * 0.6 + noise(x, y, 7, s + 1) * 0.3 + noise(x, y, 3, s + 2) * 0.1;
 
-// 지역 기후: 북서 설원, 남동 사막, 동쪽 늪, 가운데 호수
-const biomes = [
-  { kind: 'snow', x: 18, y: 22, r: 34 },
-  { kind: 'sand', x: 168, y: 112, r: 38 },
-  { kind: 'swamp', x: 176, y: 50, r: 16 },
+// ── 지형 ─────────────────────────────────────────────────────────
+const GROUND = {
+  grass: ['#3f7a46', '#4f8f4c', '#62a555', '#7cba62'],
+  snow: ['#a9b9d8', '#cfdcec', '#e6eef7', '#f7fafd'],
+  sand: ['#c09a5c', '#d6b472', '#e6c98a', '#f2deaa'],
+  swamp: ['#33503e', '#3f6048', '#4d7052', '#62845e'],
+};
+const BIOMES = [
+  { kind: 'snow', x: 30, y: 36, r: 62 },
+  { kind: 'sand', x: 256, y: 170, r: 62 },
+  { kind: 'swamp', x: 264, y: 76, r: 24 },
 ];
-const lakes = [{ x: 112, y: 98, rx: 13, ry: 7 }, { x: 72, y: 66, rx: 5, ry: 3 }];
-const mountains = [[100, 18], [114, 20], [120, 34], [96, 36], [184, 70], [184, 92], [68, 28], [10, 60], [36, 34]];
-const forests = [[132, 14, 14], [150, 36, 10], [84, 52, 9], [40, 64, 8], [70, 92, 8], [152, 82, 7]];
+const LAKES = [{ x: 168, y: 148, rx: 20, ry: 10 }, { x: 108, y: 100, rx: 8, ry: 5 }];
+const MOUNTAINS = [[150, 26, 9], [166, 22, 11], [180, 46, 8], [142, 52, 7], [276, 104, 9], [280, 136, 8], [100, 40, 7], [14, 92, 8], [58, 52, 7], [120, 20, 6]];
+const FORESTS = [[198, 22, 22], [228, 54, 14], [126, 76, 12], [60, 98, 12], [106, 140, 12], [226, 124, 10], [24, 70, 14], [80, 18, 12], [262, 30, 10]];
 
 function biomeAt(x, y) {
-  for (const b of biomes) {
-    const n = noise(x, y, 9, 7) * 10;
-    if (Math.hypot(x - b.x, y - b.y) < b.r + n - 5) return b.kind;
-  }
+  for (const b of BIOMES) if (Math.hypot(x - b.x, y - b.y) < b.r + (fbm(x, y, 7) - 0.5) * 26) return b.kind;
   return 'grass';
 }
-function inLake(x, y) {
-  return lakes.some((l) => ((x - l.x) / l.rx) ** 2 + ((y - l.y) / l.ry) ** 2 + (noise(x, y, 4, 3) - 0.5) * 0.5 < 1);
-}
-// 강: 북쪽 산에서 호수로
-function riverX(y) { return 104 + Math.sin(y / 9) * 5 + (y - 40) * 0.12; }
+const lakeV = (x, y) => Math.min(...LAKES.map((l) => ((x - l.x) / l.rx) ** 2 + ((y - l.y) / l.ry) ** 2 + (noise(x, y, 5, 3) - 0.5) * 0.6));
+const riverX = (y) => 157 + Math.sin(y / 13) * 7 + (y - 60) * 0.12;
+const inRiver = (x, y) => y > 36 && y < 142 && Math.abs(x - riverX(y)) < 1.6 + (y > 100 ? 0.6 : 0);
+const nearTown = (x, y, d) => TERRITORIES.some((t) => Math.abs(t.x - x) < d && Math.abs(t.y - y) < d * 0.8);
 
-const GROUND = {
-  grass: ['#6faa48', '#62993f', '#7ab653'],
-  snow: ['#e6eef2', '#d4e0e8', '#f4f8fa'],
-  sand: ['#e2c27a', '#d4b064', '#ecd08e'],
-  swamp: ['#5a7a4a', '#4d6b40', '#66884f'],
-};
-
-// 군집 소속 (가까운 군집) — 한 번만 계산
 let nearest = null;
 function computeNearest() {
   nearest = new Int16Array(MAP_W * MAP_H);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
     let best = -1, bd = 1e9;
     for (const t of TERRITORIES) {
-      const d = (x - t.x) ** 2 + (y - t.y) ** 2 * 1.15;
+      const d = (x - t.x) ** 2 + (y - t.y) ** 2 * 1.15 + (noise(x, y, 6, 21) - 0.5) * 260;
       if (d < bd) { bd = d; best = t.id; }
     }
-    nearest[y * MAP_W + x] = bd < 34 * 34 ? best : -1;
+    nearest[y * MAP_W + x] = bd < 52 * 52 ? best : -1;
   }
+}
+
+function pineSprite(snowy) {
+  return cached(`pine${snowy}`, () => {
+    const p = new Pix(11, 15);
+    const t = ['#173a3c', '#1f5046', '#2c6a52', '#46875c'];
+    for (let k = 0; k < 3; k++) {
+      const top = 1 + k * 3, h = 5, w1 = 5 + k * 2;
+      p.tri(5, top, h, 1, w1, t[0]);
+      p.tri(4.6, top, h - 1, 1, w1 - 2, t[1]);
+      p.tri(4, top + 1, h - 2, 1, Math.max(1, w1 - 5), t[2]);
+      if (snowy) { p.rect(5 - Math.floor(w1 / 2) + 1, top + h - 2, w1 - 3, 1, '#e6eef7'); p.set(4, top, '#f7fafd'); }
+    }
+    p.rect(4, 12, 2, 2, '#4a3040');
+    return p.outline().canvas();
+  });
+}
+function bushSprite(kind, v) {
+  return cached(`bush${kind}${v}`, () => {
+    const p = new Pix(14, 13);
+    const t = kind === 'swamp' ? ['#1f3a34', '#2f5244', '#41684e', '#6a8a5e'] : ['#1f4a3e', '#2c6a4c', '#46905a', '#78b86c'];
+    p.ball(5, 7, 4, 3.5, t); p.ball(9, 6.5, 3.5, 3.5, t); p.ball(7, 4, 3.5, 3, t);
+    if (v % 2) p.ball(4, 4.5, 2.5, 2.5, t);
+    p.set(6, 2, '#8cc47a'); p.set(9, 4, '#8cc47a');
+    return p.outline().canvas();
+  });
+}
+function rockSprite(snowy) {
+  return cached(`rock${snowy}`, () => {
+    const p = new Pix(8, 6);
+    p.ball(3.5, 3, 3, 2.2, ['#3c3550', '#5c5672', '#8a86a0', '#b8b6c8']);
+    if (snowy) p.rect(2, 1, 3, 1, '#f7fafd');
+    return p.outline().canvas();
+  });
+}
+function mountainSprite(r, snowy) {
+  return cached(`mt${r}${snowy}`, () => {
+    const w = r * 2 + 3, h = r + 4;
+    const p = new Pix(w, h);
+    const cx = r + 1;
+    for (let j = 0; j <= r; j++) {
+      for (let i = -j; i <= j; i++) {
+        const x = cx + i, y = 1 + j;
+        const left = i < -j * 0.15;
+        let c = left ? '#8a86a0' : '#5c5672';
+        if (j < r * 0.38) c = left ? '#f7fafd' : '#cfdcec';
+        else if (j < r * 0.48 && hash(x, y, 4) > 0.45) c = left ? '#e6eef7' : '#a9b9d8';
+        if (!left && hash(x, y, 9) > 0.86) c = '#3c3550';
+        p.set(x, y, c);
+      }
+    }
+    if (snowy) for (let i = -r; i <= r; i++) if (hash(i, 3, 2) > 0.5) p.set(cx + i, r + 1, '#e6eef7');
+    return p.outline().canvas();
+  });
 }
 
 let terrainCache = null;
 export function terrain() {
   if (terrainCache) return terrainCache;
   if (!nearest) computeNearest();
-  const [c, x] = cv(MAP_W, MAP_H);
+  const c = document.createElement('canvas');
+  c.width = MAP_W; c.height = MAP_H;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
   const img = x.createImageData(MAP_W, MAP_H);
-  const put = (px, py, hex) => {
-    const i = (py * MAP_W + px) * 4;
-    img.data[i] = parseInt(hex.slice(1, 3), 16); img.data[i + 1] = parseInt(hex.slice(3, 5), 16);
-    img.data[i + 2] = parseInt(hex.slice(5, 7), 16); img.data[i + 3] = 255;
-  };
+  const put = (px, py, hex) => { const i = (py * MAP_W + px) * 4, [r, g, b] = rgb(hex); img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255; };
   for (let py = 0; py < MAP_H; py++) for (let px = 0; px < MAP_W; px++) {
     const b = biomeAt(px, py);
-    const n = noise(px, py, 5, 1) + hash(px, py, 2) * 0.35;
     const pal = GROUND[b];
-    let col = n < 0.45 ? pal[1] : n > 0.95 ? pal[2] : pal[0];
-    if (inLake(px, py)) col = hash(px, py, 9) < 0.08 ? '#8fd0f0' : '#3f86c8';
-    else if (py > 26 && py < 92 && Math.abs(px - riverX(py)) < 1.4) col = '#4a92d0';
-    // 바다 (가장자리 남서·북동은 땅, 오른쪽 위 구석에 작은 만)
+    const n = fbm(px, py, 1) + (hash(px, py, 2) - 0.5) * 0.12;
+    const dith = (px + py) % 2 === 0 ? 0.03 : -0.03;
+    const v = n + dith;
+    let col = v < 0.36 ? pal[0] : v < 0.5 ? pal[1] : v < 0.66 ? pal[2] : pal[3];
+    const lv = lakeV(px, py);
+    if (lv < 1) col = lv > 0.78 ? '#6aa8e0' : lv > 0.5 ? '#3f7cc8' : '#2f5fa8';
+    else if (lv < 1.18) col = b === 'snow' ? '#f7fafd' : '#d6c08a';
+    else if (inRiver(px, py)) col = Math.abs(px - riverX(py)) < 0.6 ? '#6aa8e0' : '#3f7cc8';
+    if (lv < 0.5 && hash(px, py, 5) > 0.93) col = '#d8ecf8';
     put(px, py, col);
   }
   x.putImageData(img, 0, 0);
-  // 길: 이웃 군집 사이 흙길 점선
-  x.fillStyle = '#a07a4c';
+  // 풀 뭉치·꽃
+  for (let i = 0; i < 900; i++) {
+    const px = Math.floor(hash(i, 7, 31) * MAP_W), py = Math.floor(hash(i, 8, 31) * MAP_H);
+    if (lakeV(px, py) < 1.3 || inRiver(px, py)) continue;
+    const b = biomeAt(px, py);
+    if (b === 'grass') {
+      x.fillStyle = '#3f7a46'; x.fillRect(px, py, 1, 1); x.fillRect(px + 2, py, 1, 1);
+      x.fillStyle = '#7cba62'; x.fillRect(px + 1, py - 1, 1, 1);
+      if (i % 23 === 0) { x.fillStyle = i % 2 ? '#f2e07a' : '#f4f7fb'; x.fillRect(px + 4, py + 1, 1, 1); }
+    } else if (b === 'snow' && i % 2) { x.fillStyle = '#a9b9d8'; x.fillRect(px, py, 2, 1); }
+    else if (b === 'sand' && i % 3 === 0) { x.fillStyle = '#c09a5c'; x.fillRect(px, py, 2, 1); }
+  }
+  // 길
   for (const [a, b] of LINKS) {
     const A = TERRITORIES[a], B = TERRITORIES[b];
     const n = Math.max(Math.abs(B.x - A.x), Math.abs(B.y - A.y));
-    for (let i = 0; i <= n; i++) {
-      if (i % 3 === 2) continue;
+    for (let i = 3; i <= n - 3; i++) {
       const px = Math.round(A.x + ((B.x - A.x) * i) / n), py = Math.round(A.y + ((B.y - A.y) * i) / n);
-      x.fillRect(px, py, 1, 1);
+      if (lakeV(px, py) < 1) continue;
+      x.fillStyle = inRiver(px, py) ? '#8a6a44' : biomeAt(px, py) === 'snow' ? '#b8a0a0' : '#b08a5a';
+      x.fillRect(px, py, 2, 2);
+      if (i % 5 === 0) { x.fillStyle = '#8a6a44'; x.fillRect(px + 1, py + 1, 1, 1); }
     }
   }
-  // 숲
-  for (const [fx, fy, fr] of forests) {
-    for (let i = 0; i < fr * 3; i++) {
-      const tx = Math.round(fx + (hash(i, fx, 4) - 0.5) * fr * 2.2), ty = Math.round(fy + (hash(i, fy, 5) - 0.5) * fr * 1.6);
-      if (TERRITORIES.some((t) => Math.abs(t.x - tx) < 7 && Math.abs(t.y - ty) < 7)) continue;
-      tree(x, tx, ty, biomeAt(tx, ty));
+  // 장식: 그림자 → 물체 (위에서 아래 순서)
+  const props = [];
+  for (const [mx, my, r] of MOUNTAINS) props.push({ y: my + r, draw: () => { const s = mountainSprite(r, biomeAt(mx, my) === 'snow'); x.fillStyle = 'rgba(36,24,46,.22)'; x.fillRect(mx - r + 2, my + r + 2, r * 2, 2); x.drawImage(s, mx - r - 1, my - 1); } });
+  for (const [fx, fy, fr] of FORESTS) {
+    for (let i = 0; i < fr * 2.2; i++) {
+      const tx = Math.round(fx + (hash(i, fx, 4) - 0.5) * fr * 2.2), ty = Math.round(fy + (hash(i, fy, 5) - 0.5) * fr * 1.5);
+      if (nearTown(tx, ty, 13) || lakeV(tx, ty) < 1.3 || inRiver(tx, ty) || tx < 4 || tx > MAP_W - 6) continue;
+      const bi = biomeAt(tx, ty);
+      const pine = bi === 'snow' || hash(i, 3, fx) > 0.6;
+      props.push({ y: ty, draw: () => {
+        x.fillStyle = bi === 'snow' ? 'rgba(80,96,150,.35)' : 'rgba(20,30,30,.28)';
+        x.fillRect(tx - 3, ty + 1, 8, 2);
+        if (pine) x.drawImage(pineSprite(bi === 'snow'), tx - 5, ty - 13);
+        else x.drawImage(bushSprite(bi, i), tx - 7, ty - 10);
+      } });
     }
   }
-  // 산
-  for (const [mx, my] of mountains) mountain(x, mx, my, biomeAt(mx, my) === 'snow');
-  // 늪 웅덩이, 사막 선인장
-  for (let i = 0; i < 40; i++) {
-    const px = Math.floor(hash(i, 1, 11) * MAP_W), py = Math.floor(hash(i, 2, 11) * MAP_H);
+  for (let i = 0; i < 46; i++) {
+    const px = Math.floor(hash(i, 1, 11) * (MAP_W - 10)) + 5, py = Math.floor(hash(i, 2, 11) * (MAP_H - 10)) + 6;
+    if (nearTown(px, py, 12) || lakeV(px, py) < 1.3 || inRiver(px, py)) continue;
     const bi = biomeAt(px, py);
-    if (TERRITORIES.some((t) => Math.abs(t.x - px) < 8 && Math.abs(t.y - py) < 8)) continue;
-    if (bi === 'swamp') { R(x, px, py, 3, 1, '#2f5a4a'); R(x, px + 1, py - 1, 1, 1, '#7aa05a'); }
-    if (bi === 'sand') { R(x, px, py - 3, 1, 4, '#4f8a3a'); R(x, px - 1, py - 2, 1, 1, '#4f8a3a'); R(x, px + 1, py - 1, 1, 1, '#4f8a3a'); }
-    if (bi === 'grass' && i % 3 === 0) { R(x, px, py, 1, 1, '#e8d060'); R(x, px + 2, py + 1, 1, 1, '#f0f0f0'); }
+    props.push({ y: py, draw: () => {
+      if (bi === 'sand' && i % 2) { x.fillStyle = '#3c6a3a'; x.fillRect(px, py - 4, 2, 5); x.fillRect(px - 2, py - 3, 1, 2); x.fillRect(px + 3, py - 2, 1, 2); x.fillStyle = '#62a555'; x.fillRect(px, py - 4, 1, 4); }
+      else if (bi === 'swamp') { x.fillStyle = '#2a4a48'; x.fillRect(px - 2, py, 6, 2); x.fillStyle = '#6aa8a0'; x.fillRect(px - 1, py, 2, 1); x.fillStyle = '#7a9a5a'; x.fillRect(px + 3, py - 3, 1, 3); }
+      else x.drawImage(rockSprite(bi === 'snow'), px - 4, py - 4);
+    } });
   }
+  props.sort((a, b) => a.y - b.y).forEach((p) => p.draw());
+  // 가장자리 그늘
+  const g = x.createLinearGradient(0, 0, 0, MAP_H);
+  g.addColorStop(0, 'rgba(36,24,46,.18)'); g.addColorStop(0.15, 'rgba(36,24,46,0)'); g.addColorStop(0.85, 'rgba(36,24,46,0)'); g.addColorStop(1, 'rgba(36,24,46,.22)');
+  x.fillStyle = g; x.fillRect(0, 0, MAP_W, MAP_H);
   terrainCache = c;
   return c;
 }
 
-function tree(x, tx, ty, bi) {
-  const leaf = bi === 'snow' ? '#2f5f4a' : bi === 'swamp' ? '#3a5a32' : '#2f6a2a';
-  const lit = bi === 'snow' ? '#e8f0f4' : '#4a8a36';
-  R(x, tx, ty - 5, 1, 1, leaf);
-  R(x, tx - 1, ty - 4, 3, 1, leaf);
-  R(x, tx - 1, ty - 3, 3, 1, leaf);
-  R(x, tx - 2, ty - 2, 5, 1, leaf);
-  R(x, tx - 1, ty - 4, 1, 1, lit);
-  R(x, tx - 2, ty - 2, 1, 1, lit);
-  R(x, tx, ty - 1, 1, 2, '#5e3a22');
-  R(x, tx - 2, ty + 1, 5, 1, 'rgba(0,0,0,.18)');
-}
-function mountain(x, mx, my, snowy) {
-  for (let i = 0; i < 8; i++) {
-    R(x, mx - i, my - 8 + i, i * 2 + 1, 1, i < 3 ? '#f4f6f8' : i % 2 ? '#8a7f74' : '#9a8f84');
-    R(x, mx - i, my - 8 + i, 1, 1, '#5a5248');
-  }
-  R(x, mx, my - 6, 1, 6, '#6e655c');
-  R(x, mx - 7, my, 15, 1, 'rgba(0,0,0,.2)');
-  if (!snowy) R(x, mx - 1, my - 7, 3, 1, '#f4f6f8');
-}
-
-// 영토 색 덧칠 + 경계선
-export function ownership(terr) {
+// 영토 색 + 경계선
+export function ownership(owners) {
   if (!nearest) computeNearest();
-  const [c, x] = cv(MAP_W, MAP_H);
+  const c = document.createElement('canvas');
+  c.width = MAP_W; c.height = MAP_H;
+  const x = c.getContext('2d');
   const img = x.createImageData(MAP_W, MAP_H);
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const cols = {};
-  for (const k in KINGDOMS) cols[k] = rgb(KINGDOMS[k].color);
   for (let y = 0; y < MAP_H; y++) for (let px = 0; px < MAP_W; px++) {
     const id = nearest[y * MAP_W + px];
     if (id < 0) continue;
-    const owner = terr[id].owner;
-    const edge = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => {
+    const owner = owners[id];
+    let edge = false, outer = false;
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const nx = px + dx, ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) return false;
+      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
       const n = nearest[ny * MAP_W + nx];
-      return n !== id && (n < 0 || terr[n].owner !== owner);
-    });
+      if (n !== id) { edge = true; if (n < 0 || owners[n] !== owner) outer = true; }
+    }
     const i = (y * MAP_W + px) * 4;
-    const [r, g, b] = cols[owner];
-    if (edge) { img.data[i] = r * 0.55; img.data[i + 1] = g * 0.55; img.data[i + 2] = b * 0.55; img.data[i + 3] = owner === 'N' ? 90 : 230; }
-    else { img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = owner === 'N' ? 0 : 58; }
+    const K = KINGDOMS[owner];
+    if (outer) {
+      const [r, g, b] = rgb(owner === 'N' ? '#5a4440' : K.dark);
+      img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = owner === 'N' ? 110 : 235;
+    } else if (edge && (px + y) % 2 === 0) {
+      img.data[i] = 36; img.data[i + 1] = 24; img.data[i + 2] = 46; img.data[i + 3] = 50;
+    } else if (owner !== 'N') {
+      const [r, g, b] = rgb(K.color);
+      img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = (px + y) % 2 ? 46 : 62;
+    }
   }
   x.putImageData(img, 0, 0);
   return c;
 }
 
-// ── 성·마을 (레벨별) ─────────────────────────────────────────────
-export function settlement(x, cx, cy, level, owner) {
-  const K = KINGDOMS[owner];
-  const roof = owner === 'N' ? '#a8503a' : K.color, roofD = owner === 'N' ? '#6a2e22' : K.dark;
-  const wall = '#d8ccb4', wallD = '#9a8c74', k = C.k;
-  R(x, cx - 8, cy + 4, 17, 2, 'rgba(0,0,0,.22)');
-  const flag = (fx, fy) => { R(x, fx, fy, 1, 5, k); R(x, fx + 1, fy, 3, 2, K.color); R(x, fx + 1, fy + 1, 3, 1, K.dark); };
-  const house = (hx, hy, w) => {
-    R(x, hx, hy, w, 3, wall); R(x, hx, hy + 2, w, 1, wallD);
-    R(x, hx + Math.floor(w / 2), hy + 1, 1, 2, '#5e3a22');
-    for (let i = 0; i < 2; i++) R(x, hx - 1 + i, hy - 1 - i, w + 2 - i * 2, 1, i ? roof : roofD);
-    R(x, hx + 1, hy - 3, w - 2, 1, roof);
-  };
-  const tower = (tx, ty, h) => {
-    R(x, tx - 1, ty - 1, 5, h + 1, k);
-    R(x, tx, ty, 3, h, wall); R(x, tx + 2, ty, 1, h, wallD);
-    R(x, tx + 1, ty + 1, 1, 1, k);
-    R(x, tx - 1, ty - 2, 5, 1, roofD); R(x, tx, ty - 3, 3, 1, roof); R(x, tx + 1, ty - 4, 1, 1, roof);
-  };
-  if (level === 1) {
-    // 천막 야영지
-    for (let i = 0; i < 5; i++) R(x, cx - i, cy - 3 + i, i * 2 + 1, 1, i === 4 ? roofD : roof);
-    R(x, cx, cy - 1, 1, 3, k);
-    R(x, cx + 4, cy + 1, 2, 1, '#f08a30'); R(x, cx + 4, cy, 1, 1, '#f2cd55');
-    flag(cx, cy - 8);
-  } else if (level === 2) {
-    house(cx - 5, cy - 1, 4); house(cx + 1, cy, 4);
-    flag(cx - 1, cy - 8);
-  } else if (level === 3) {
-    R(x, cx - 7, cy + 1, 15, 3, k); R(x, cx - 6, cy + 1, 13, 2, wall); R(x, cx - 6, cy + 2, 13, 1, wallD);
-    for (let i = -6; i <= 6; i += 2) R(x, cx + i, cy, 1, 1, wall);
-    house(cx - 4, cy - 3, 4); tower(cx + 2, cy - 5, 6);
-    flag(cx + 3, cy - 13);
+// ── 성·마을 ──────────────────────────────────────────────────────
+const STONE = ['#5c5672', '#8a86a0', '#b8b6c8', '#e0dfe8'];
+function roofT(owner) { const K = KINGDOMS[owner]; return owner === 'N' ? ['#5a3040', '#9a4a4a', '#c87060', '#e8a088'] : [K.dark, K.color, K.light, '#ffffff']; }
+
+function tower(p, x, y, w, h, owner, cone = true) {
+  const R = roofT(owner);
+  p.rect(x, y, w, h, STONE[1]);
+  p.rect(x, y, 1, h, STONE[2]);
+  p.rect(x + w - 2, y, 2, h, STONE[0]);
+  for (let j = 2; j < h; j += 3) for (let i = (j % 2) + 1; i < w - 2; i += 3) p.set(x + i, y + j, STONE[0]);
+  p.rect(x + Math.floor(w / 2) - 1, y + 3, 2, 3, OL);
+  p.set(x + Math.floor(w / 2) - 1, y + 4, '#f2c75c');
+  if (cone) {
+    const ch = Math.ceil(w * 0.9);
+    p.tri(x + w / 2 - 0.5, y - ch, ch, 1, w + 2, R[0]);
+    p.tri(x + w / 2 - 1, y - ch + 1, ch - 1, 1, w - 1, R[1]);
+    p.tri(x + w / 2 - 1.5, y - ch + 2, ch - 3, 1, Math.max(1, w - 5), R[2]);
   } else {
-    const big = level === 5;
-    const hw = big ? 8 : 6;
-    R(x, cx - hw - 1, cy - 4, hw * 2 + 3, 9, k);
-    R(x, cx - hw, cy - 3, hw * 2 + 1, 7, wall); R(x, cx - hw, cy + 2, hw * 2 + 1, 2, wallD);
-    for (let i = -hw; i <= hw; i += 2) R(x, cx + i, cy - 5, 1, 1, wall);
-    R(x, cx - 1, cy, 3, 4, '#3a2a1c'); R(x, cx, cy - 1, 1, 1, '#3a2a1c');
-    tower(cx - hw - 1, cy - 8, 12); tower(cx + hw - 1, cy - 8, 12);
-    if (big) {
-      R(x, cx - 3, cy - 12, 7, 9, k); R(x, cx - 2, cy - 11, 5, 8, wall); R(x, cx + 2, cy - 11, 1, 8, wallD);
-      R(x, cx - 3, cy - 13, 7, 1, roofD); R(x, cx - 2, cy - 14, 5, 1, roof); R(x, cx - 1, cy - 15, 3, 1, roof); R(x, cx, cy - 16, 1, 1, roof);
-      R(x, cx, cy - 9, 1, 2, k);
-      flag(cx, cy - 22);
-    } else flag(cx, cy - 13);
+    for (let i = 0; i < w; i += 2) p.rect(x + i, y - 2, 1, 2, i === 0 ? STONE[2] : STONE[1]);
   }
 }
-
-// ── 흉상 초상 (용병·상인) ────────────────────────────────────────
-const MERC_LOOK = {
-  militia: { hat: 'cap', hatC: '#8a6a44', cloth: '#7a6a50', trim: '#5a4a36', weapon: 'pitch' },
-  spear: { hat: 'helm', hatC: '#9aa4b0', cloth: '#5a7a9a', trim: '#3a5470', weapon: 'spear' },
-  archer: { hat: 'hood', hatC: '#4f7a3a', cloth: '#4f7a3a', trim: '#33552a', weapon: 'bow' },
-  sword: { hat: 'helm', hatC: '#c8d0d8', cloth: '#a8463a', trim: '#6a2a22', weapon: 'sword' },
-  dwarf: { hat: 'horn', hatC: '#9aa4b0', cloth: '#8a5a32', trim: '#5e3a22', beard: '#c8662a', weapon: 'axe', short: true },
-  elf: { hat: 'none', hair: '#f2e08a', cloth: '#3a8a6a', trim: '#22604a', ears: true, weapon: 'bow' },
-  knight: { hat: 'great', hatC: '#d8dee6', cloth: '#3a5aa8', trim: '#f2cd55', weapon: 'lance' },
-  mage: { hat: 'wizard', hatC: '#5a3a9a', cloth: '#6a4aaa', trim: '#f2cd55', beard: '#e8e8f0', weapon: 'staff' },
-  griffin: { hat: 'wing', hatC: '#e8d8a8', cloth: '#b0782a', trim: '#6a4418', weapon: 'spear' },
-  ogre: { hat: 'none', skin: '#8aa860', skinD: '#5f7a40', hair: '#3a3020', cloth: '#7a5a3a', trim: '#4a3420', tusk: true, weapon: 'club' },
-};
-const MERCHANT_LOOK = {
-  hamel: { hat: 'wide', hatC: '#6a4a2a', cloth: '#a8463a', trim: '#f2cd55', mustache: '#5a3a20', hair: '#5a3a20' },
-  grom: { hat: 'horn', hatC: '#b0782a', cloth: '#5a6a7a', trim: '#f2cd55', beard: '#a8a8b0', short: true },
-  lysel: { hat: 'hood', hatC: '#2f7a5a', cloth: '#2f7a5a', trim: '#e8d8a8', hair: '#f2e08a', ears: true },
-  kasim: { hat: 'turban', hatC: '#f0ece0', cloth: '#3a6ab0', trim: '#f2cd55', skin: '#b07a4a', skinD: '#8a5a32', beard: '#2a1a12' },
-};
-
-export function bust(look, size = 16) {
-  const [c, x] = cv(size, size);
-  const L = look;
-  const skin = L.skin || C.p, skinD = L.skinD || C.P, k = C.k;
-  const o = size === 16 ? 0 : 0;
-  const top = L.short ? 5 : 4;
-  // 몸
-  R(x, 2, 12, 12, 4, k); R(x, 3, 12, 10, 4, L.cloth); R(x, 7, 12, 2, 4, L.trim);
-  R(x, 1, 14, 14, 2, k); R(x, 2, 14, 12, 2, L.cloth); R(x, 7, 14, 2, 2, L.trim);
-  // 얼굴
-  R(x, 4, top, 8, 8, k); R(x, 5, top + 1, 6, 7, skin); R(x, 10, top + 1, 1, 7, skinD);
-  R(x, 6, top + 3, 1, 1, k); R(x, 9, top + 3, 1, 1, k);
-  R(x, 7, top + 5, 2, 1, skinD);
-  if (L.ears) { R(x, 3, top + 2, 1, 2, skin); R(x, 2, top + 1, 1, 1, skin); R(x, 12, top + 2, 1, 2, skin); R(x, 13, top + 1, 1, 1, skin); }
-  if (L.hair) { R(x, 4, top, 8, 2, L.hair); R(x, 4, top, 1, 6, L.hair); R(x, 11, top, 1, 6, L.hair); }
-  if (L.beard) { R(x, 5, top + 5, 6, 3, L.beard); R(x, 6, top + 8, 4, 2, L.beard); R(x, 7, top + 5, 2, 1, skinD); }
-  if (L.mustache) R(x, 6, top + 5, 4, 1, L.mustache);
-  if (L.tusk) { R(x, 6, top + 6, 1, 1, '#f4ecd8'); R(x, 9, top + 6, 1, 1, '#f4ecd8'); }
-  const hc = L.hatC;
-  switch (L.hat) {
-    case 'cap': R(x, 4, top - 1, 8, 3, hc); R(x, 3, top + 1, 10, 1, k); break;
-    case 'helm': R(x, 4, top - 1, 8, 3, hc); R(x, 4, top - 1, 8, 1, '#e8eef4'); R(x, 7, top + 2, 2, 2, hc); R(x, 3, top + 1, 1, 2, k); R(x, 12, top + 1, 1, 2, k); break;
-    case 'great': R(x, 4, top - 1, 8, 6, hc); R(x, 5, top + 2, 6, 1, k); R(x, 7, top - 3, 2, 2, C.r); R(x, 11, top, 1, 5, '#9aa4b0'); break;
-    case 'horn': R(x, 4, top - 1, 8, 3, hc); R(x, 2, top - 3, 2, 3, '#f4ecd8'); R(x, 12, top - 3, 2, 3, '#f4ecd8'); R(x, 4, top + 1, 8, 1, k); break;
-    case 'hood': R(x, 3, top - 1, 10, 3, hc); R(x, 3, top - 1, 1, 9, hc); R(x, 12, top - 1, 1, 9, hc); R(x, 5, top - 2, 6, 1, hc); break;
-    case 'wizard': R(x, 3, top, 10, 1, hc); R(x, 5, top - 2, 6, 2, hc); R(x, 6, top - 3, 4, 1, hc); R(x, 7, top - 4, 3, 1, hc); R(x, 9, top - 5, 2, 1, hc); R(x, 6, top - 1, 4, 1, L.trim); break;
-    case 'wing': R(x, 4, top - 1, 8, 3, '#c8d0d8'); R(x, 1, top - 3, 3, 4, hc); R(x, 12, top - 3, 3, 4, hc); R(x, 0, top - 4, 2, 2, hc); R(x, 14, top - 4, 2, 2, hc); break;
-    case 'wide': R(x, 2, top, 12, 1, hc); R(x, 4, top - 2, 8, 2, hc); R(x, 4, top - 1, 8, 1, C.r); break;
-    case 'turban': R(x, 4, top - 2, 8, 4, hc); R(x, 5, top - 3, 6, 1, hc); R(x, 7, top - 1, 2, 2, C.r); break;
-    default: break;
-  }
-  // 무기
-  switch (L.weapon) {
-    case 'sword': R(x, 14, 4, 1, 8, '#e8eef4'); R(x, 13, 11, 3, 1, C.y); R(x, 14, 12, 1, 2, C.B); break;
-    case 'spear': case 'lance': R(x, 14, 1, 1, 14, C.B); R(x, 13, 1, 3, 1, '#e8eef4'); R(x, 14, 0, 1, 1, '#e8eef4'); if (L.weapon === 'lance') R(x, 13, 3, 3, 1, C.r); break;
-    case 'pitch': R(x, 14, 2, 1, 13, C.b); R(x, 13, 1, 1, 2, '#c8d0d8'); R(x, 15, 1, 1, 2, '#c8d0d8'); R(x, 14, 1, 1, 1, '#c8d0d8'); break;
-    case 'bow': R(x, 14, 3, 1, 1, C.b); R(x, 15, 4, 1, 7, C.b); R(x, 14, 11, 1, 1, C.b); R(x, 14, 4, 1, 7, '#e8e0c8'); break;
-    case 'axe': R(x, 14, 3, 1, 12, C.B); R(x, 12, 3, 2, 4, '#c8d0d8'); R(x, 15, 3, 1, 4, '#c8d0d8'); break;
-    case 'staff': R(x, 14, 3, 1, 12, C.b); R(x, 13, 1, 3, 3, '#7ad8f8'); R(x, 14, 2, 1, 1, '#ffffff'); break;
-    case 'club': R(x, 13, 3, 3, 5, C.b); R(x, 14, 8, 1, 7, C.B); R(x, 13, 4, 1, 1, '#c8d0d8'); break;
-    default: break;
-  }
-  return c;
+function wall(p, x, y, w, h) {
+  p.rect(x, y, w, h, STONE[1]);
+  p.rect(x, y, w, 1, STONE[2]);
+  p.rect(x, y + h - 2, w, 2, STONE[0]);
+  for (let i = 0; i < w; i += 2) p.set(x + i, y - 1, STONE[2]);
+  for (let j = 2; j < h - 2; j += 3) for (let i = (j % 2) * 2; i < w; i += 4) p.set(x + i, y + j, STONE[0]);
 }
-export const mercLook = (cls) => MERC_LOOK[cls] || MERC_LOOK.militia;
-export const merchantLook = (id) => MERCHANT_LOOK[id] || MERCHANT_LOOK.hamel;
+function house(p, x, y, w, owner) {
+  const R = roofT(owner);
+  p.rect(x, y, w, 5, '#d8c8b0'); p.rect(x, y + 4, w, 1, '#a08870'); p.rect(x + w - 1, y, 1, 5, '#b8a088');
+  p.rect(x + Math.floor(w / 2), y + 2, 2, 3, '#5a3a3a');
+  p.set(x + 1, y + 1, '#f2c75c');
+  for (let j = 0; j < 4; j++) { p.rect(x - 1 + j, y - 1 - j, w + 2 - j * 2, 1, j === 0 ? R[0] : j === 3 ? R[2] : R[1]); }
+}
+function flag(p, x, y, owner) {
+  const R = roofT(owner);
+  p.rect(x, y, 1, 7, '#4a3040');
+  p.rect(x + 1, y, 4, 3, R[1]); p.rect(x + 1, y + 2, 4, 1, R[0]); p.set(x + 5, y + 1, R[1]); p.set(x + 1, y, R[2]);
+}
 
-// ── 품목 아이콘 12×12 ───────────────────────────────────────────
-const GEM = { ruby: ['#e03a4a', '#8a1a2a'], sapphire: ['#3a6ae0', '#1a3a8a'], emerald: ['#3ac070', '#1a7a40'] };
-export function icon(name, tint) {
-  const [c, x] = cv(12, 12);
-  const k = C.k;
-  switch (name) {
-    case 'wheat':
-      for (const sx of [3, 6, 9]) { R(x, sx, 5, 1, 7, '#b48a22'); for (let i = 0; i < 4; i++) { R(x, sx - 1, 1 + i, 1, 1, '#f2cd55'); R(x, sx + 1, 1 + i, 1, 1, '#e0b840'); } R(x, sx, 0, 1, 1, '#f2cd55'); }
-      R(x, 2, 8, 8, 1, '#8a5a32'); break;
-    case 'wine':
-      R(x, 5, 0, 2, 3, '#3a6a3a'); R(x, 4, 3, 4, 1, '#3a6a3a'); R(x, 3, 4, 6, 8, '#2f5a2f'); R(x, 4, 6, 4, 4, '#e8d8b8'); R(x, 5, 7, 2, 2, '#8a1a3a'); R(x, 4, 4, 1, 7, '#5a8a5a'); break;
-    case 'wool':
-      R(x, 2, 3, 8, 7, '#f4f0e8'); R(x, 3, 2, 6, 9, '#f4f0e8'); R(x, 1, 4, 10, 5, '#f4f0e8'); R(x, 3, 5, 6, 1, '#d8d0c0'); R(x, 2, 7, 8, 1, '#d8d0c0'); R(x, 4, 9, 4, 1, '#d8d0c0'); R(x, 9, 9, 2, 2, '#c8b8a0'); break;
-    case 'ore':
-      R(x, 2, 4, 8, 6, '#6a6058'); R(x, 3, 3, 6, 8, '#6a6058'); R(x, 1, 6, 10, 3, '#5a5048'); R(x, 4, 5, 2, 2, '#c87a4a'); R(x, 7, 7, 2, 1, '#d88a5a'); R(x, 3, 8, 1, 1, '#c87a4a'); R(x, 4, 3, 3, 1, '#8a8078'); break;
-    case 'log':
-      R(x, 1, 4, 9, 5, '#94603a'); R(x, 1, 4, 9, 1, '#b07a4a'); R(x, 1, 8, 9, 1, '#5e3a22'); R(x, 8, 3, 4, 7, '#d8b080'); R(x, 9, 5, 2, 3, '#b08050'); R(x, 9, 6, 1, 1, '#8a5a32'); break;
-    case 'salt':
-      R(x, 3, 3, 6, 8, '#e8dcc0'); R(x, 2, 5, 8, 6, '#e8dcc0'); R(x, 4, 1, 4, 2, '#d8c8a0'); R(x, 4, 3, 4, 1, '#94603a'); R(x, 4, 6, 4, 3, '#ffffff'); R(x, 5, 7, 2, 1, '#c8d8e8'); break;
-    case 'gem': {
-      const [a, b] = GEM[tint] || GEM.ruby;
-      R(x, 3, 2, 6, 2, a); R(x, 2, 4, 8, 2, a); R(x, 3, 6, 6, 2, b); R(x, 4, 8, 4, 1, b); R(x, 5, 9, 2, 1, b); R(x, 4, 3, 2, 2, '#ffffff'); R(x, 2, 4, 8, 1, b); break;
+export function settlementSprite(level, owner) {
+  return cached(`set${level}${owner}`, () => {
+    const p = new Pix(40, 36);
+    const cx = 20, by = 30;
+    if (level === 1) {
+      const R = roofT(owner);
+      p.tri(cx, by - 9, 9, 1, 13, R[0]); p.tri(cx - 1, by - 8, 8, 1, 8, R[1]); p.tri(cx - 2, by - 7, 6, 1, 3, R[2]);
+      p.rect(cx - 1, by - 4, 2, 4, OL);
+      p.rect(cx + 7, by - 1, 3, 1, '#8a5a3a'); p.set(cx + 8, by - 2, '#f2a040'); p.set(cx + 8, by - 3, '#f8e07a');
+      flag(p, cx, by - 16, owner);
+    } else if (level === 2) {
+      house(p, cx - 9, by - 6, 7, owner); house(p, cx + 1, by - 5, 8, owner);
+      p.rect(cx - 2, by - 1, 3, 1, '#a08870');
+      flag(p, cx - 1, by - 17, owner);
+    } else if (level === 3) {
+      house(p, cx - 9, by - 9, 7, owner);
+      tower(p, cx + 2, by - 14, 6, 13, owner);
+      wall(p, cx - 12, by - 4, 24, 5);
+      p.rect(cx - 2, by - 3, 3, 4, '#3a2a30');
+      flag(p, cx + 4, by - 27, owner);
+    } else {
+      const big = level === 5;
+      const hw = big ? 14 : 11;
+      wall(p, cx - hw, by - 9, hw * 2, 10);
+      p.rect(cx - 2, by - 6, 5, 7, '#3a2a30'); p.rect(cx - 1, by - 7, 3, 1, '#3a2a30'); p.rect(cx - 1, by - 5, 3, 6, '#5a3a3a');
+      for (let j = by - 5; j < by; j += 2) p.rect(cx - 1, j, 3, 1, '#3a2a30');
+      tower(p, cx - hw - 2, by - 17, 7, 18, owner);
+      tower(p, cx + hw - 5, by - 17, 7, 18, owner);
+      if (big) {
+        tower(p, cx - 4, by - 22, 9, 14, owner);
+        flag(p, cx, by - 36, owner);
+      } else {
+        tower(p, cx - 3, by - 16, 7, 8, owner, false);
+        flag(p, cx, by - 25, owner);
+      }
     }
-    case 'cup':
-      R(x, 2, 1, 8, 1, '#f2cd55'); R(x, 2, 2, 8, 4, '#d8a830'); R(x, 3, 6, 6, 1, '#b48a22'); R(x, 5, 7, 2, 3, '#d8a830'); R(x, 3, 10, 6, 1, '#b48a22'); R(x, 4, 3, 1, 2, '#ffffff'); R(x, 6, 3, 2, 2, '#e03a4a'); break;
-    case 'cloak':
-      R(x, 4, 1, 4, 2, '#c8d0d8'); R(x, 3, 3, 6, 2, '#a8b4c4'); R(x, 2, 5, 8, 6, '#a8b4c4'); R(x, 5, 5, 2, 6, '#e8eef4'); R(x, 5, 3, 2, 1, '#3ac070'); R(x, 2, 10, 8, 1, '#7a8a9a'); break;
-    case 'box':
-      R(x, 1, 4, 10, 7, '#8a4a9a'); R(x, 1, 3, 10, 2, '#a86ab8'); R(x, 5, 6, 2, 2, '#f2cd55'); R(x, 2, 1, 3, 1, '#7ad8f8'); R(x, 7, 0, 2, 2, '#7ad8f8'); R(x, 1, 10, 10, 1, '#5a2a6a'); break;
-    case 'fur':
-      R(x, 2, 2, 8, 8, '#8a6a4a'); R(x, 1, 3, 10, 6, '#8a6a4a'); R(x, 0, 1, 2, 2, '#8a6a4a'); R(x, 10, 1, 2, 2, '#8a6a4a'); R(x, 0, 9, 2, 2, '#8a6a4a'); R(x, 10, 9, 2, 2, '#8a6a4a'); R(x, 4, 4, 4, 4, '#a8885a'); break;
-    case 'tooth':
-      R(x, 3, 2, 6, 4, '#f2cd55'); R(x, 3, 6, 2, 4, '#f2cd55'); R(x, 7, 6, 2, 4, '#e0b840'); R(x, 4, 3, 2, 1, '#ffffff'); break;
-    case 'bone':
-      R(x, 3, 5, 6, 2, '#ece4d0'); R(x, 1, 3, 3, 3, '#ece4d0'); R(x, 1, 6, 3, 3, '#ece4d0'); R(x, 8, 3, 3, 3, '#ece4d0'); R(x, 8, 6, 3, 3, '#ece4d0'); R(x, 3, 6, 6, 1, '#c8bca0'); break;
-    case 'rune':
-      R(x, 2, 1, 8, 10, '#7a7a8a'); R(x, 1, 3, 10, 6, '#7a7a8a'); R(x, 5, 3, 2, 6, '#7ad8f8'); R(x, 4, 4, 1, 1, '#7ad8f8'); R(x, 7, 6, 1, 1, '#7ad8f8'); R(x, 2, 10, 8, 1, '#5a5a6a'); break;
-    case 'relic':
-      R(x, 5, 0, 2, 4, '#f2cd55'); R(x, 3, 1, 6, 2, '#f2cd55'); R(x, 4, 4, 4, 4, '#d8a830'); R(x, 3, 8, 6, 1, '#b48a22'); R(x, 2, 9, 8, 2, '#94603a'); R(x, 5, 5, 2, 2, '#7ad8f8'); break;
-    case 'armor':
-      R(x, 2, 2, 8, 8, '#a8b4c4'); R(x, 1, 2, 2, 3, '#a8b4c4'); R(x, 9, 2, 2, 3, '#a8b4c4'); R(x, 4, 1, 4, 2, '#1a1320'); R(x, 5, 3, 2, 6, '#d8e0e8'); R(x, 2, 9, 8, 1, '#7a8696'); break;
-    case 'banner':
-      R(x, 2, 0, 1, 12, '#5e3a22'); R(x, 3, 1, 7, 7, '#c4503c'); R(x, 3, 8, 3, 2, '#c4503c'); R(x, 7, 8, 3, 2, '#c4503c'); R(x, 5, 3, 3, 3, '#f2cd55'); break;
-    case 'crown':
-      R(x, 1, 5, 10, 5, '#f2cd55'); R(x, 1, 2, 2, 3, '#f2cd55'); R(x, 5, 1, 2, 4, '#f2cd55'); R(x, 9, 2, 2, 3, '#f2cd55'); R(x, 1, 9, 10, 1, '#b48a22'); R(x, 3, 6, 2, 2, '#e03a4a'); R(x, 7, 6, 2, 2, '#3a6ae0'); break;
-    case 'gold':
-      R(x, 2, 6, 8, 3, '#b48a22'); R(x, 2, 5, 8, 1, '#f2cd55'); R(x, 3, 3, 7, 3, '#d8a830'); R(x, 3, 2, 7, 1, '#f2cd55'); R(x, 5, 3, 3, 1, '#fff2a8'); R(x, 4, 7, 4, 1, '#d8a830'); break;
-    case 'sword':
-      R(x, 8, 1, 2, 2, '#e8eef4'); R(x, 7, 2, 2, 2, '#e8eef4'); R(x, 6, 3, 2, 2, '#e8eef4'); R(x, 5, 4, 2, 2, '#c8d0d8'); R(x, 2, 6, 4, 1, '#f2cd55'); R(x, 4, 5, 1, 4, '#f2cd55'); R(x, 2, 8, 2, 2, '#5e3a22'); break;
-    case 'shield':
-      R(x, 2, 1, 8, 6, '#4a8fe0'); R(x, 3, 7, 6, 2, '#4a8fe0'); R(x, 4, 9, 4, 1, '#4a8fe0'); R(x, 5, 10, 2, 1, '#4a8fe0'); R(x, 5, 1, 2, 9, '#f2cd55'); R(x, 2, 3, 8, 2, '#f2cd55'); break;
-    case 'scroll':
-      R(x, 2, 2, 8, 8, '#ece0c0'); R(x, 1, 1, 10, 2, '#c8b080'); R(x, 1, 9, 10, 2, '#c8b080'); R(x, 3, 4, 6, 1, '#8a7a5a'); R(x, 3, 6, 5, 1, '#8a7a5a'); break;
-    default: R(x, 3, 3, 6, 6, '#999');
+    return p.outline().canvas();
+  });
+}
+export function settlement(ctx, cx, cy, level, owner) {
+  ctx.fillStyle = 'rgba(36,24,46,.28)';
+  const w = level >= 4 ? 30 : level === 3 ? 24 : 18;
+  ctx.fillRect(cx - w / 2, cy + 1, w, 3); ctx.fillRect(cx - w / 2 + 2, cy + 4, w - 4, 1);
+  ctx.drawImage(settlementSprite(level, owner), cx - 20, cy - 30);
+}
+
+// ── 꼬마 병사 (지도 위 부대) ──────────────────────────────────────
+export function trooper(owner, kind = 'knight') {
+  return cached(`tr${owner}${kind}`, () => {
+    const R = roofT(owner);
+    const p = new Pix(12, 15);
+    const arm = ['#4a4a66', '#7a7a96', '#b0b0c8', '#e8ecf4'];
+    // 칼
+    p.line(9, 7, 11, 4, '#8fe0ff'); p.set(10, 6, '#ffffff'); p.set(8, 8, '#f2c75c');
+    // 몸
+    p.rect(3, 9, 5, 3, arm[1]); p.rect(3, 9, 1, 3, arm[2]); p.rect(7, 9, 1, 3, arm[0]);
+    p.rect(3, 8, 5, 1, R[1]);
+    p.rect(3, 12, 2, 2, arm[0]); p.rect(6, 12, 2, 2, arm[0]);
+    p.rect(1, 10, 2, 3, R[1]); p.set(1, 10, R[2]);
+    // 머리
+    p.ball(5.5, 4.5, 4, 3.8, arm);
+    p.rect(3, 5, 5, 3, '#f4c7a8'); p.rect(3, 4, 5, 1, '#c0602e'); p.set(3, 5, '#c0602e');
+    p.set(4, 6, '#2f6fd0'); p.set(6, 6, '#2f6fd0');
+    p.set(5, 0, R[1]); p.set(6, 0, R[2]); p.set(7, 1, R[1]); p.set(8, 2, R[0]);
+    return p.outline().canvas();
+  });
+}
+
+// ── 초상 32×32 (용병·상인) ───────────────────────────────────────
+const SKIN = ['#b8705e', '#d99a82', '#f4c7a8', '#fde2cc'];
+const ARMOR = ['#3c3a58', '#6a6a8a', '#9c9cb8', '#e0e4f0'];
+const LOOKS = {
+  militia: { head: 'cap', hc: ['#5a3a2a', '#8a5a3a', '#b0804e', '#d8a870'], hair: '#7a4a2a', body: 'cloth', bc: ['#4a3a30', '#7a6048', '#9a7c5c'], scarf: '#a85a3a', weapon: 'pitch', eye: ['#3a2a20', '#6a4a30'] },
+  spear: { head: 'kettle', hc: ARMOR, hair: '#c8a040', body: 'armor', scarf: '#3a6ac8', weapon: 'spear', eye: ['#2a5a3a', '#4a9a5a'] },
+  archer: { head: 'hood', hc: ['#1f4a3a', '#2f6a4a', '#4a8a5a', '#7ab07a'], hair: '#5a3a2a', body: 'cloth', bc: ['#1f4a3a', '#2f6a4a', '#4a8a5a'], scarf: '#8a5a3a', weapon: 'bow', eye: ['#3a2a20', '#7a5a3a'] },
+  sword: { head: 'knight', hc: ARMOR, plume: ['#8a1f30', '#c83a4a', '#f07a7a'], hair: '#c0602e', body: 'armor', scarf: '#c83a4a', weapon: 'sword', eye: ['#1f4f9a', '#5fb0f0'] },
+  dwarf: { head: 'horn', hc: ARMOR, hair: '#c86a2a', beard: ['#8a3a1a', '#c86a2a', '#f09a4a'], body: 'armor', scarf: '#8a5a3a', weapon: 'axe', eye: ['#3a2a20', '#6a4a30'], short: true },
+  elf: { head: 'hair', hair: '#f2e08a', hairT: ['#b8902a', '#e0c050', '#f8ec9a', '#ffffff'], ears: true, body: 'cloth', bc: ['#1f5a4a', '#2f8a6a', '#5ab08a'], scarf: '#e0d8a0', weapon: 'bow', eye: ['#1f6a4a', '#5ad0a0'] },
+  knight: { head: 'knight', hc: ARMOR, plume: ['#1f4f9a', '#2f6fd0', '#7fc0f8'], hair: '#c0602e', body: 'armor', scarf: '#c83a4a', weapon: 'sword', eye: ['#1f4f9a', '#5fb0f0'] },
+  mage: { head: 'wizard', hc: ['#2a1f5a', '#4a3a9a', '#7a6ad0', '#b0a0f8'], hair: '#e8e8f4', beard: ['#a0a0b8', '#d8d8e8', '#ffffff'], body: 'cloth', bc: ['#2a1f5a', '#4a3a9a', '#7a6ad0'], scarf: '#f2c75c', weapon: 'staff', eye: ['#5a3aa0', '#a080f0'] },
+  griffin: { head: 'wing', hc: ['#8a6a2a', '#c8a04a', '#f2d88a', '#ffffff'], hair: '#5a3a2a', body: 'armor', scarf: '#c8a04a', weapon: 'spear', eye: ['#8a5a1a', '#f2b040'] },
+  ogre: { head: 'ogre', skin: ['#3a5a30', '#5a8040', '#7aa858', '#a8d080'], hair: '#3a2a20', body: 'cloth', bc: ['#4a3020', '#7a5030', '#a07048'], scarf: '#6a4a30', weapon: 'club', eye: ['#a02a1a', '#f0602a'], tusk: true },
+  dragon: { head: 'knight', hc: ['#5a1f2a', '#a02a3a', '#e05a4a', '#f8b090'], plume: ['#8a5a10', '#f2c75c', '#fff2a8'], hair: '#e8e8f4', body: 'armor', ac: ['#5a1f2a', '#a02a3a', '#e05a4a', '#f8b090'], scarf: '#f2c75c', weapon: 'lance', eye: ['#a05a10', '#f2c75c'] },
+  archmage: { head: 'wizard', hc: ['#0f2a4a', '#1f5a8a', '#3a90c8', '#9ad8f8'], hair: '#ffffff', beard: ['#a0a0b8', '#e8e8f4', '#ffffff'], body: 'cloth', bc: ['#0f2a4a', '#1f5a8a', '#3a90c8'], scarf: '#9ad8f8', weapon: 'staff', eye: ['#1f6aa0', '#9ad8f8'] },
+  titan: { head: 'horn', hc: ['#4a3a2a', '#7a5a3a', '#a8804e', '#d8b080'], skin: ['#8a5a40', '#b07a5a', '#d8a07a', '#f0c8a0'], hair: '#2a1a14', beard: ['#1a1010', '#3a2a20', '#5a4030'], body: 'cloth', bc: ['#3a2a20', '#6a4a30', '#8a6a48'], scarf: '#c83a4a', weapon: 'club', eye: ['#6a2a10', '#d06a2a'] },
+  // 상인
+  hamel: { head: 'wide', hc: ['#3a2a20', '#6a4a2a', '#8a6a3a', '#b08a5a'], hair: '#7a4a2a', mustache: '#5a3a20', body: 'cloth', bc: ['#6a1f2a', '#a83a3a', '#d06050'], scarf: '#f2c75c', eye: ['#3a2a20', '#6a4a30'] },
+  grom: { head: 'horn', hc: ['#6a4a1a', '#b07a2a', '#e0a84a', '#f8d888'], hair: '#9a9ab0', beard: ['#6a6a80', '#a8a8c0', '#e0e0ec'], body: 'cloth', bc: ['#2a3a4a', '#4a6070', '#6a8898'], scarf: '#f2c75c', eye: ['#3a2a20', '#6a4a30'], short: true },
+  lysel: { head: 'hood', hc: ['#14402f', '#1f6a4a', '#3a9a6a', '#8ad0a0'], hair: '#f2e08a', ears: true, body: 'cloth', bc: ['#14402f', '#1f6a4a', '#3a9a6a'], scarf: '#e8d8a8', eye: ['#1f6a4a', '#5ad0a0'] },
+  kasim: { head: 'turban', hc: ['#a8a090', '#d8d0c0', '#f2ece0', '#ffffff'], skin: ['#6a3a2a', '#9a5a3a', '#c07a50', '#e0a070'], hair: '#1a1010', beard: ['#100808', '#2a1a14', '#4a3020'], body: 'cloth', bc: ['#1f3a7a', '#2f5ab0', '#5a8ad8'], scarf: '#f2c75c', eye: ['#3a2a20', '#6a4a30'] },
+};
+export const LOOK_IDS = Object.keys(LOOKS);
+
+function face(p, L) {
+  const sk = L.skin || SKIN;
+  const top = L.short ? 13 : 12;
+  p.ball(16, top + 5, 7.5, 6.5, sk);
+  if (L.ears) { p.tri(6.5, top + 2, 5, 1, 3, sk[2]); p.set(7, top + 2, sk[3]); p.tri(25.5, top + 2, 5, 1, 3, sk[1]); }
+  // 앞머리
+  const hT = L.hairT || [shade(L.hair, -0.35), L.hair, shade(L.hair, 0.25), shade(L.hair, 0.5)];
+  p.ell(16, top + 1, 7.5, 3, hT[1]);
+  p.rect(9, top + 2, 2, 3, hT[1]); p.rect(21, top + 2, 3, 3, hT[0]);
+  p.set(13, top + 4, hT[1]); p.set(17, top + 4, hT[1]); p.set(14, top + 3, hT[1]);
+  p.rect(11, top, 4, 1, hT[2]); p.set(12, top - 1, hT[3]);
+  // 눈
+  const ey = top + 5;
+  for (const ex of [11, 19]) {
+    p.rect(ex, ey - 1, 3, 1, OL);
+    p.rect(ex, ey, 3, 3, L.eye[0]);
+    p.rect(ex, ey + 2, 3, 1, L.eye[1]);
+    p.set(ex, ey, '#ffffff'); p.set(ex + 2, ey + 2, shade(L.eye[1], 0.4));
   }
-  return c;
+  if (!L.beard && !L.tusk) { p.set(10, ey + 4, '#f08a9a'); p.set(22, ey + 4, '#f08a9a'); }
+  p.set(16, ey + 4, sk[0]);
+  if (L.mustache) { p.rect(13, ey + 4, 3, 1, L.mustache); p.rect(17, ey + 4, 3, 1, L.mustache); }
+  if (L.tusk) { p.set(13, ey + 4, '#fff8e8'); p.set(19, ey + 4, '#fff8e8'); p.set(13, ey + 3, '#fff8e8'); p.set(19, ey + 3, '#fff8e8'); }
+  if (L.beard) {
+    const B = L.beard;
+    p.ell(16, ey + 7, 7, 4.5, B[0]); p.ell(15.5, ey + 6.5, 6, 3.8, B[1]); p.ell(14, ey + 6, 3, 2, B[2]);
+    p.rect(13, ey + 3, 7, 2, B[1]); p.set(16, ey + 4, sk[0]);
+  }
+}
+function shade(hex, amt) {
+  const [r, g, b] = rgb(hex);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(amt > 0 ? v + (255 - v) * amt : v * (1 + amt))));
+  return '#' + [f(r), f(g), f(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+export function portrait(id) {
+  return cached(`pt${id}`, () => {
+    const L = LOOKS[id] || LOOKS.militia;
+    const p = new Pix(32, 32);
+    const H = L.hc;
+    // 무기 (뒤)
+    switch (L.weapon) {
+      case 'sword': p.line(26, 31, 31, 14, '#5fb0f0'); p.line(27, 31, 31, 16, '#8fe0ff'); p.set(30, 15, '#ffffff'); break;
+      case 'spear': case 'lance': p.line(28, 31, 28, 3, '#6a4a30'); p.rect(27, 1, 3, 4, '#c8d0e0'); p.set(28, 0, '#ffffff'); if (L.weapon === 'lance') p.rect(27, 6, 3, 3, '#f2c75c'); break;
+      case 'pitch': p.line(28, 31, 28, 5, '#8a6a3a'); p.rect(26, 3, 1, 3, '#b0b8c8'); p.rect(28, 2, 1, 3, '#b0b8c8'); p.rect(30, 3, 1, 3, '#b0b8c8'); p.rect(26, 5, 5, 1, '#b0b8c8'); break;
+      case 'bow': for (let y = 4; y < 28; y++) p.set(29 + Math.round(Math.sin(((y - 4) / 24) * Math.PI) * 2), y, '#8a5a2a'); p.line(29, 4, 29, 27, '#e8e0c8'); break;
+      case 'axe': p.line(27, 31, 27, 6, '#6a4a30'); p.ball(29, 8, 3, 4, ['#5c5672', '#9c9cb8', '#e0e4f0']); break;
+      case 'staff': p.line(28, 31, 28, 6, '#7a5a3a'); p.ball(28, 5, 3, 3, ['#1f6aa0', '#5ab0f0', '#bff0ff', '#ffffff']); break;
+      case 'club': p.ball(28, 10, 3.5, 7, ['#4a3020', '#7a5030', '#a07048']); p.line(27, 31, 27, 16, '#4a3020'); break;
+      default: break;
+    }
+    // 몸
+    const A = L.ac || ARMOR;
+    if (L.body === 'armor') {
+      p.rect(9, 24, 14, 8, A[1]); p.rect(9, 24, 3, 8, A[2]); p.rect(20, 24, 3, 8, A[0]);
+      p.ball(7, 26, 5, 4, A); p.ball(25, 26, 5, 4, A);
+      p.rect(14, 26, 4, 5, A[2]); p.set(15, 27, A[3]);
+    } else {
+      const B = L.bc;
+      p.ell(16, 29, 12, 6, B[0]); p.ell(15, 28.5, 11, 5.5, B[1]); p.ell(11, 27, 4, 2.5, B[2]);
+    }
+    p.rect(10, 22, 12, 3, L.scarf); p.rect(10, 22, 12, 1, shade(L.scarf, 0.3)); p.rect(18, 24, 3, 3, shade(L.scarf, -0.25));
+    // 머리 장식 뒤쪽 + 얼굴
+    const hd = L.head;
+    if (hd === 'knight' || hd === 'kettle' || hd === 'horn' || hd === 'wing') {
+      const big = hd === 'knight' || hd === 'wing';
+      p.ball(16, 14, big ? 11 : 10, big ? 10.5 : 9.5, H);
+      if (hd === 'knight') { p.rect(15, 3, 2, 8, H[2]); p.set(15, 4, H[3]); }
+      p.ell(16, 18, 7.5, 6.5, null);
+      face(p, L);
+      // 투구 테두리
+      for (let x = 7; x <= 25; x++) { const y = Math.round(11 - Math.sqrt(Math.max(0, 1 - ((x - 16) / 9.5) ** 2)) * 0.5); p.set(x, y + (hd === 'kettle' ? 0 : 0), H[0]); }
+      if (hd === 'kettle') { p.rect(3, 12, 26, 2, H[1]); p.rect(3, 12, 26, 1, H[2]); p.rect(3, 13, 26, 1, H[0]); }
+      if (hd === 'knight' && L.plume) {
+        const P = L.plume;
+        p.ball(19, 3, 3, 2.5, P); p.ball(23, 2.5, 3, 2.2, P); p.ball(27, 4, 2.5, 2.5, P); p.ball(29, 7, 2, 2, P);
+      }
+      if (hd === 'horn') { p.ball(5, 9, 2.5, 3, ['#b0a080', '#e8dcc0', '#fff8e8']); p.ball(3, 5, 1.8, 2.2, ['#b0a080', '#e8dcc0', '#fff8e8']); p.ball(27, 9, 2.5, 3, ['#b0a080', '#e8dcc0', '#fff8e8']); p.ball(29, 5, 1.8, 2.2, ['#b0a080', '#e8dcc0', '#fff8e8']); }
+      if (hd === 'wing') { p.ball(4, 9, 3.5, 5, ['#c8a04a', '#f2d88a', '#ffffff']); p.ball(28, 9, 3.5, 5, ['#c8a04a', '#f2d88a', '#ffffff']); p.ball(3, 4, 2, 3, ['#c8a04a', '#f2d88a', '#ffffff']); p.ball(29, 4, 2, 3, ['#c8a04a', '#f2d88a', '#ffffff']); }
+      // 얼굴 둘레(투구 안쪽 그림자)
+      for (let y = 12; y <= 24; y++) for (let x = 7; x <= 25; x++) {
+        const c = p.get(x, y);
+        if (H.includes(c) && (SKIN.includes(p.get(x + 1, y)) || SKIN.includes(p.get(x - 1, y)) || (L.skin || []).includes(p.get(x + 1, y)) || (L.skin || []).includes(p.get(x - 1, y)))) p.set(x, y, H[0]);
+      }
+    } else if (hd === 'hood') {
+      p.ball(16, 14, 11, 11, H); p.tri(16, 0, 5, 1, 7, H[1]);
+      face(p, L);
+      p.rect(8, 11, 16, 1, H[0]);
+    } else if (hd === 'wizard') {
+      p.ell(16, 11, 13, 3, H[0]); p.ell(16, 10.5, 12, 2.3, H[1]);
+      face(p, L);
+      p.ell(16, 11, 13, 2, H[1]); p.rect(4, 11, 24, 1, H[0]);
+      p.tri(16, 0, 10, 2, 13, H[1]); p.tri(14.5, 1, 9, 1, 6, H[2]); p.set(18, 0, H[1]); p.set(20, 0, H[0]);
+      p.rect(10, 8, 12, 2, L.scarf); p.set(16, 3, '#f2c75c'); p.set(13, 6, '#ffffff');
+    } else if (hd === 'cap') {
+      face(p, L);
+      p.ell(16, 10, 9, 4, H[1]); p.ell(14, 9, 5, 2, H[2]); p.rect(6, 12, 20, 1, H[0]); p.set(11, 8, H[3]);
+    } else if (hd === 'wide') {
+      face(p, L);
+      p.ell(16, 11, 15, 2.5, H[0]); p.ell(16, 10.5, 14, 1.8, H[1]);
+      p.ell(16, 7, 8, 4, H[1]); p.ell(14, 6, 4, 2, H[2]); p.rect(8, 9, 16, 2, '#c83a4a'); p.rect(8, 9, 16, 1, '#f07a7a');
+      p.set(22, 6, '#f2c75c'); p.set(23, 5, '#f8e07a');
+    } else if (hd === 'turban') {
+      face(p, L);
+      p.ball(16, 8, 10, 5.5, H); p.ball(18, 5, 5, 3, H);
+      p.line(8, 10, 24, 6, H[0]); p.ball(16, 9, 2, 2, ['#8a1f30', '#c83a4a', '#f07a7a', '#ffffff']);
+    } else if (hd === 'ogre') {
+      face(p, L);
+      p.rect(9, 11, 14, 2, L.hair); p.set(16, 10, L.hair); p.set(12, 10, L.hair);
+    } else {
+      face(p, L);
+      const hT = L.hairT;
+      p.ell(16, 10, 9, 4, hT[1]); p.ell(13, 9, 4, 2, hT[2]); p.set(12, 8, hT[3]);
+      p.rect(7, 11, 2, 10, hT[1]); p.rect(23, 11, 2, 10, hT[0]);
+    }
+    return p.outline().canvas();
+  });
+}
+
+// ── 아이콘 16×16 ─────────────────────────────────────────────────
+const GEM = { ruby: ['#7a1a2a', '#c8303a', '#f06a6a', '#ffffff'], sapphire: ['#1a2a7a', '#2f5ad0', '#6aa0f8', '#ffffff'], emerald: ['#0f5a34', '#22a05a', '#6ae0a0', '#ffffff'] };
+export function icon(name, tint) {
+  return cached(`ic${name}${tint || ''}`, () => {
+    const p = new Pix(16, 16);
+    switch (name) {
+      case 'wheat':
+        for (const [sx, h] of [[4, 0], [8, -1], [12, 0]]) { p.line(sx, 15, sx, 7 + h, '#a07a2a'); for (let i = 0; i < 4; i++) { p.set(sx - 1, 2 + h + i * 1.5, '#e0b840'); p.set(sx + 1, 2.5 + h + i * 1.5, '#f2d060'); p.set(sx, 1.5 + h + i * 1.5, '#f8e88a'); } }
+        p.rect(3, 10, 11, 2, '#c08a3a'); p.rect(3, 10, 11, 1, '#e0b060'); break;
+      case 'wine':
+        p.rect(7, 1, 2, 4, '#2a5a2a'); p.rect(6, 1, 4, 1, '#8a5a3a');
+        p.ball(8, 10, 4.5, 5, ['#1a3a22', '#2a5a2a', '#4a8a4a', '#bff0c0']); p.rect(5, 8, 6, 4, '#ece0c0'); p.rect(6, 9, 4, 2, '#a02a3a'); break;
+      case 'wool': p.ball(8, 9, 6, 5.5, ['#b8b0a8', '#e6e0d8', '#fbf8f2', '#ffffff']); p.line(4, 7, 12, 12, '#c8c0b8'); p.line(3, 10, 10, 14, '#c8c0b8'); break;
+      case 'ore': p.ball(8, 9, 6, 5, ['#3c3550', '#5c5672', '#8a86a0', '#b8b6c8']); p.rect(6, 7, 2, 2, '#e08a4a'); p.set(10, 10, '#f0a060'); p.set(5, 11, '#e08a4a'); p.set(9, 7, '#ffe0a0'); break;
+      case 'log':
+        p.rect(1, 6, 11, 6, '#8a5a32'); p.rect(1, 6, 11, 2, '#b07a4a'); p.rect(1, 11, 11, 1, '#5e3a22');
+        p.ball(12, 9, 3, 3.5, ['#a07848', '#d8b080', '#f0d0a0']); p.set(12, 9, '#8a5a32'); break;
+      case 'salt':
+        p.ball(8, 10, 5.5, 5, ['#a89878', '#d8c8a0', '#f0e4c8']); p.rect(6, 3, 4, 3, '#c8b890'); p.rect(5, 5, 6, 1, '#8a5a3a');
+        p.ball(8, 11, 2.5, 2, ['#c8d8e8', '#f4f8fb', '#ffffff']); break;
+      case 'gem': {
+        const G = GEM[tint] || GEM.ruby;
+        p.tri(8, 3, 4, 6, 13, G[1]); p.tri(8, 7, 7, 13, 1, G[0]); p.tri(7, 4, 3, 2, 5, G[2]); p.set(5, 4, G[3]); p.line(4, 6, 12, 6, G[0]); break;
+      }
+      case 'cup':
+        p.ball(8, 5, 5.5, 3.5, ['#8a6010', '#d8a830', '#f8d870', '#ffffff']); p.rect(7, 8, 2, 4, '#b08020'); p.rect(4, 12, 8, 2, '#d8a830'); p.rect(4, 12, 8, 1, '#f8d870'); p.set(8, 5, '#e03a4a'); break;
+      case 'cloak':
+        p.tri(8, 2, 13, 5, 14, '#8a96b0'); p.tri(7, 3, 11, 3, 8, '#c8d4e8'); p.rect(6, 2, 4, 2, '#e8eef8'); p.ball(8, 4, 1.5, 1.5, GEM.emerald); break;
+      case 'box':
+        p.rect(2, 6, 12, 8, '#6a2a8a'); p.rect(2, 6, 12, 2, '#9a5ac0'); p.rect(2, 5, 12, 1, '#c08ae0'); p.rect(7, 8, 2, 3, '#f2c75c');
+        p.set(4, 2, '#9ad8f8'); p.set(10, 1, '#9ad8f8'); p.set(7, 3, '#ffffff'); break;
+      case 'fur': p.ball(8, 8, 6, 5.5, ['#4a3020', '#7a5a3a', '#a8885a']); p.ball(2, 3, 1.5, 1.5, ['#4a3020', '#7a5a3a']); p.ball(14, 3, 1.5, 1.5, ['#4a3020', '#7a5a3a']); p.ball(2, 13, 1.5, 1.5, ['#4a3020', '#7a5a3a']); p.ball(14, 13, 1.5, 1.5, ['#4a3020', '#7a5a3a']); break;
+      case 'tooth': p.ball(8, 6, 5, 3.5, ['#a07818', '#e0b840', '#f8e07a', '#ffffff']); p.rect(4, 8, 3, 5, '#e0b840'); p.rect(9, 8, 3, 5, '#b08a22'); break;
+      case 'bone': p.rect(4, 7, 8, 2, '#e8e0cc'); for (const [bx, by] of [[3, 6], [3, 10], [13, 6], [13, 10]]) p.ball(bx, by, 1.8, 1.8, ['#b0a890', '#e8e0cc', '#ffffff']); break;
+      case 'rune': p.ball(8, 8, 6, 6.5, ['#3c3a58', '#6a6a8a', '#9c9cb8']); p.line(8, 4, 8, 12, '#7fe0ff'); p.line(8, 6, 11, 4, '#7fe0ff'); p.line(8, 9, 5, 7, '#7fe0ff'); break;
+      case 'relic': p.rect(7, 1, 2, 5, '#f2c75c'); p.rect(5, 2, 6, 2, '#f2c75c'); p.ball(8, 9, 3.5, 3, ['#8a6010', '#d8a830', '#f8d870']); p.rect(4, 12, 8, 3, '#8a5a3a'); p.set(8, 9, '#7fe0ff'); break;
+      case 'armor': p.ball(8, 9, 6, 6, ARMOR); p.ball(3, 5, 2.5, 2, ARMOR); p.ball(13, 5, 2.5, 2, ARMOR); p.rect(6, 2, 4, 3, null); p.line(8, 6, 8, 13, '#e0e4f0'); break;
+      case 'banner': p.line(3, 1, 3, 15, '#5e3a22'); p.rect(4, 2, 9, 9, '#c83a4a'); p.rect(4, 2, 9, 1, '#f07a7a'); p.tri(8.5, 11, 3, 9, 1, '#c83a4a'); p.ball(8, 6, 2, 2, ['#8a6010', '#f2c75c', '#fff2a8']); break;
+      case 'crown':
+        p.rect(2, 7, 12, 6, '#d8a830'); p.rect(2, 7, 12, 1, '#f8d870'); p.rect(2, 12, 12, 1, '#8a6010');
+        for (const cx of [2, 7, 12]) { p.rect(cx, 3, 2, 4, '#d8a830'); p.set(cx, 3, '#f8d870'); }
+        p.set(5, 9, '#e03a4a'); p.set(10, 9, '#3a6ae0'); p.set(8, 2, '#ffffff'); break;
+      case 'gold': p.ball(6, 10, 4.5, 3.5, ['#8a6010', '#d8a830', '#f8d870', '#ffffff']); p.ball(10, 7, 4.5, 3.5, ['#8a6010', '#d8a830', '#f8d870', '#ffffff']); p.rect(8, 6, 4, 1, '#8a6010'); break;
+      case 'sword': p.line(4, 12, 12, 4, '#b8c8e0'); p.line(5, 12, 13, 4, '#e8f4ff'); p.set(13, 3, '#ffffff'); p.line(2, 10, 6, 14, '#f2c75c'); p.line(2, 14, 4, 12, '#6a4a30'); break;
+      case 'shield': p.ball(8, 7, 6, 6, ['#1d4c8c', '#4a8fe0', '#8cc4f8']); p.tri(8, 11, 4, 9, 1, '#4a8fe0'); p.rect(7, 2, 2, 12, '#f2c75c'); p.rect(3, 6, 10, 2, '#f2c75c'); break;
+      case 'scroll': p.rect(3, 3, 10, 10, '#f0e2c0'); p.rect(2, 2, 12, 2, '#c8a870'); p.rect(2, 12, 12, 2, '#c8a870'); p.line(5, 6, 11, 6, '#8a6a4a'); p.line(5, 8, 10, 8, '#8a6a4a'); p.line(5, 10, 9, 10, '#8a6a4a'); break;
+      case 'eye': p.ell(8, 8, 6, 3.5, '#f4f7fb'); p.ball(8, 8, 2.5, 2.5, ['#1f4f9a', '#2f6fd0', '#7fc0f8']); p.set(8, 8, OL); p.set(7, 7, '#ffffff'); break;
+      case 'coins': p.ball(8, 9, 5, 4, ['#8a6010', '#d8a830', '#f8d870', '#ffffff']); p.rect(5, 8, 6, 1, '#8a6010'); break;
+      default: p.ball(8, 8, 5, 5, ARMOR);
+    }
+    return p.outline().canvas();
+  });
 }
 
 const urlCache = new Map();
-export function toURL(key, make) {
-  if (!urlCache.has(key)) urlCache.set(key, make().toDataURL());
-  return urlCache.get(key);
-}
+function toURL(key, make) { if (!urlCache.has(key)) urlCache.set(key, make().toDataURL()); return urlCache.get(key); }
 export const iconURL = (name, tint) => toURL(`i:${name}:${tint || ''}`, () => icon(name, tint));
-export const mercURL = (cls) => toURL(`m:${cls}`, () => bust(mercLook(cls)));
-export const merchantURL = (id) => toURL(`h:${id}`, () => bust(merchantLook(id)));
+export const portraitURL = (id) => toURL(`p:${id}`, () => portrait(id));
+export const trooperURL = (owner) => toURL(`t:${owner}`, () => trooper(owner));
+
+// ── 전투 효과 (지도에 매 프레임) ─────────────────────────────────
+export function spark(ctx, x, y, s, col = '#fff2a8') {
+  ctx.fillStyle = col;
+  ctx.fillRect(x - s, y, s * 2 + 1, 1); ctx.fillRect(x, y - s, 1, s * 2 + 1);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1);
+}
+export function slash(ctx, x, y, len, dir, col = '#e8f4ff') {
+  ctx.fillStyle = col;
+  for (let i = 0; i < len; i++) ctx.fillRect(Math.round(x + i * dir), Math.round(y - i * 0.7 + (i * i) / (len * 2)), 1, 1);
+}
+export function puff(ctx, x, y, r, a) {
+  ctx.fillStyle = `rgba(230,230,240,${a})`;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+// ── 첫 화면 그림 ─────────────────────────────────────────────────
+export function titleScene() {
+  const W = 240, Hh = 120;
+  const c = document.createElement('canvas'); c.width = W; c.height = Hh;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  const sky = ['#1a1430', '#221a3e', '#2c2250', '#3a2c62', '#4c3a72', '#6a4a80'];
+  sky.forEach((s, i) => { x.fillStyle = s; x.fillRect(0, i * 11, W, 11); });
+  for (let i = 0; i < 70; i++) { x.fillStyle = i % 6 ? 'rgba(255,255,255,.5)' : '#fff'; x.fillRect(Math.floor(hash(i, 1, 3) * W), Math.floor(hash(i, 2, 3) * 60), 1, 1); }
+  const moon = new Pix(14, 14).ball(7, 7, 6, 6, ['#c8c0d8', '#ece6f4', '#ffffff']); moon.set(9, 8, '#c8c0d8'); moon.set(5, 9, '#d8d0e4');
+  x.drawImage(moon.canvas(), 196, 10);
+  for (let i = 0; i < W; i++) { x.fillStyle = '#2a2650'; x.fillRect(i, 58 + Math.round(Math.sin(i / 17) * 6 + Math.sin(i / 5) * 1.5), 1, 70); }
+  for (let i = 0; i < W; i++) { x.fillStyle = '#a9b9d8'; x.fillRect(i, 80 + Math.round(Math.sin(i / 11 + 2) * 3), 1, 50); }
+  for (let i = 0; i < W; i++) { x.fillStyle = '#e6eef7'; x.fillRect(i, 92 + Math.round(Math.sin(i / 23) * 2), 1, 40); }
+  for (let i = 0; i < 300; i++) { x.fillStyle = i % 2 ? '#cfdcec' : '#f7fafd'; x.fillRect(Math.floor(hash(i, 4, 1) * W), 92 + Math.floor(hash(i, 5, 1) * 28), 2, 1); }
+  for (let i = 0; i < 14; i++) x.drawImage(pineSprite(true), (i * 37) % W - 4, 70 + (i % 3) * 3);
+  x.drawImage(settlementSprite(5, 'P'), 100, 52);
+  for (let i = 0; i < 6; i++) x.drawImage(bushSprite('grass', i), [6, 24, 196, 214, 150, 70][i], [96, 102, 94, 104, 106, 104][i]);
+  return c;
+}
