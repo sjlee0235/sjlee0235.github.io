@@ -18,7 +18,7 @@
   var PC_PER = { ox: 20, mcq: 10 }; // 약제학: 선택한 파트마다 출제 수
   var PC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다' };
   var PL = null;       // 약물학 데이터 { parts, topics, ox, mcq }
-  var PL_PER = { ox: 30, mcq: 20 }; // 약물학: 선택한 파트마다 출제 수
+  var PL_PER = { ox: 30, mcq: 10 }; // 약물학: 선택한 파트마다 출제 수
   var PL_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다' };
   var AN = null;       // 분석학 데이터 { parts, topics, mcq }
   var AN_COUNT = 20;
