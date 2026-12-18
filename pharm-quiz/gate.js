@@ -8,12 +8,13 @@
 (function () {
   'use strict';
 
-  var VAULT_URL = 'data/vault.json?v=70';
-  var SYN_URL = 'data/vault-syn.json?v=70'; // 합성학 (구조식 이미지 포함, gzip 압축 후 암호화)
-  var HERB_URL = 'data/vault-herb.json?v=70'; // 생약학 (gzip 압축 후 암호화)
-  var BIO_URL = 'data/vault-bio.json?v=70'; // 생화학 (gzip 압축 후 암호화)
-  var PC_URL = 'data/vault-pc.json?v=70'; // 약제학 (gzip 압축 후 암호화)
-  var AN_URL = 'data/vault-an.json?v=70'; // 분석학 (gzip 압축 후 암호화)
+  var VAULT_URL = 'data/vault.json?v=71';
+  var SYN_URL = 'data/vault-syn.json?v=71'; // 합성학 (구조식 이미지 포함, gzip 압축 후 암호화)
+  var HERB_URL = 'data/vault-herb.json?v=71'; // 생약학 (gzip 압축 후 암호화)
+  var BIO_URL = 'data/vault-bio.json?v=71'; // 생화학 (gzip 압축 후 암호화)
+  var PC_URL = 'data/vault-pc.json?v=71'; // 약제학 (gzip 압축 후 암호화)
+  var AN_URL = 'data/vault-an.json?v=71'; // 분석학 (gzip 압축 후 암호화)
+  var PL_URL = 'data/vault-pl.json?v=71'; // 약물학 (gzip 압축 후 암호화)
   var currentCode = null;
   var CODE_KEY = 'pharmquiz-code';
   // 조회수: 페이지를 열 때마다 1씩 증가 (같은 사람이 3번 열면 +3)
@@ -82,6 +83,7 @@
   window.loadBiochem = function () { return loadExtra(BIO_URL); };
   window.loadPharmaceutics = function () { return loadExtra(PC_URL); };
   window.loadAnalysis = function () { return loadExtra(AN_URL); };
+  window.loadPharmacol = function () { return loadExtra(PL_URL); };
 
   function enter(data) {
     window.QUIZ_DATA = data;

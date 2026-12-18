@@ -26,6 +26,8 @@ const PC_SRC = path.join(SRC, 'pharmaceutics.json');
 const PC_OUT = path.join(ROOT, 'data', 'vault-pc.json');
 const AN_SRC = path.join(SRC, 'analysis.json');
 const AN_OUT = path.join(ROOT, 'data', 'vault-an.json');
+const PL_SRC = path.join(SRC, 'pharmacol.json');
+const PL_OUT = path.join(ROOT, 'data', 'vault-pl.json');
 const ITER = 250000;
 
 const cmd = process.argv[2];
@@ -119,6 +121,20 @@ if (cmd === 'encrypt') {
     await seal(new TextEncoder().encode(JSON.stringify(pc)), PC_OUT, true);
     console.log('→ data/vault-pc.json 저장 완료');
   }
+  if (fs.existsSync(PL_SRC)) {
+    const pl = JSON.parse(fs.readFileSync(PL_SRC, 'utf8'));
+    const tids = new Set(pl.topics.map((t) => t.id));
+    const pids = new Set(pl.parts.map((p) => p.id));
+    pl.mcq.forEach((q, i) => { if (q.c.length !== 5 || new Set(q.c).size !== 5 || !(q.a >= 0 && q.a < 5) || !q.why || q.why.length !== 5 || !tids.has(q.topic) || !pids.has(q.part)) throw new Error(`약물학 5지선다 #${i} 형식 오류`); });
+    pl.ox.forEach((q, i) => { if (typeof q.a !== 'boolean' || !q.exp || !tids.has(q.topic) || !pids.has(q.part)) throw new Error(`약물학 O,X #${i} 형식 오류`); });
+    for (const p of pl.parts) {
+      const nm = pl.mcq.filter((q) => q.part === p.id).length, no = pl.ox.filter((q) => q.part === p.id).length;
+      if (nm < 20 || no < 30) throw new Error(`약물학 ${p.id}: 문제 수 부족 (O,X ${no} / 5지선다 ${nm})`);
+      console.log(`약물학 ${p.id} ${p.name}: O,X ${no} / 5지선다 ${nm}`);
+    }
+    await seal(new TextEncoder().encode(JSON.stringify(pl)), PL_OUT, true);
+    console.log('→ data/vault-pl.json 저장 완료');
+  }
   if (fs.existsSync(AN_SRC)) {
     const an = JSON.parse(fs.readFileSync(AN_SRC, 'utf8'));
     const tids = new Set(an.topics.map((t) => t.id)), pids = new Set(an.parts.map((p) => p.id));
@@ -154,5 +170,9 @@ if (cmd === 'encrypt') {
   if (fs.existsSync(AN_OUT)) {
     fs.writeFileSync(AN_SRC, await open(AN_OUT));
     console.log('src-data/analysis.json (분석학)');
+  }
+  if (fs.existsSync(PL_OUT)) {
+    fs.writeFileSync(PL_SRC, await open(PL_OUT));
+    console.log('src-data/pharmacol.json (약물학)');
   }
 }
