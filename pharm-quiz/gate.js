@@ -15,7 +15,8 @@
   var PC_URL = 'data/vault-pc.json?v=71'; // 약제학 (gzip 압축 후 암호화)
   var AN_URL = 'data/vault-an.json?v=71'; // 분석학 (gzip 압축 후 암호화)
   var PL_URL = 'data/vault-pl.json?v=71'; // 약물학 (gzip 압축 후 암호화)
-  var IM_URL = 'data/vault-im.json?v=74'; // 면역학 (gzip 압축 후 암호화)
+  var IM_URL = 'data/vault-im.json?v=74'; // 면역학 (미생물학 파트로 통합, 데이터 보존용)
+  var MB_URL = 'data/vault-mb.json?v=75'; // 미생물학 (gzip 압축 후 암호화)
   var currentCode = null;
   var CODE_KEY = 'pharmquiz-code';
   // 조회수: 페이지를 열 때마다 1씩 증가 (같은 사람이 3번 열면 +3)
@@ -86,6 +87,7 @@
   window.loadAnalysis = function () { return loadExtra(AN_URL); };
   window.loadPharmacol = function () { return loadExtra(PL_URL); };
   window.loadImmuno = function () { return loadExtra(IM_URL); };
+  window.loadMicro = function () { return loadExtra(MB_URL); };
 
   function enter(data) {
     window.QUIZ_DATA = data;

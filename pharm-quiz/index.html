@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#6d5dfc">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💊</text></svg>">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="style.css?v=71">
+  <link rel="stylesheet" href="style.css?v=75">
 </head>
 <body>
   <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -109,9 +109,9 @@
           <span class="type-body"><strong>생약학</strong><small>파트별 O,X 퀴즈 · 5지선다</small></span>
           <span class="go" aria-hidden="true">›</span>
         </button>
-        <button class="type-card subject-card" data-subject="immuno">
-          <span class="type-icon">🛡️</span>
-          <span class="type-body"><strong>면역학</strong><small>O,X 퀴즈 · 5지선다</small></span>
+        <button class="type-card subject-card" data-subject="micro">
+          <span class="type-icon">🦠</span>
+          <span class="type-body"><strong>미생물학</strong><small>면역학 포함 6개 파트 · 5지선다</small></span>
           <span class="go" aria-hidden="true">›</span>
         </button>
         <button class="type-card subject-card" data-subject="biochem">
@@ -329,29 +329,19 @@
       </footer>
     </section>
 
-    <!-- 면역학 유형 선택 -->
-    <section class="screen" id="screen-imtype" hidden>
+    <!-- 미생물학 파트 선택 -->
+    <section class="screen" id="screen-mbparts" hidden>
       <header class="step-head">
-        <span class="step">면역학</span>
-        <h2>문제 유형을 골라주세요</h2>
-        <p class="muted" id="im-count"></p>
+        <span class="step">미생물학</span>
+        <h2>파트를 골라주세요</h2>
+        <p class="muted">여러 개 선택할 수 있어요 · 파트당 5지선다 10문제</p>
       </header>
-      <div class="type-list">
-        <button class="type-card im-card" data-im="ox">
-          <span class="type-icon">⭕❌</span>
-          <span class="type-body"><strong>O,X 퀴즈</strong><small>30문제 랜덤</small></span>
-          <span class="check" aria-hidden="true"></span>
-        </button>
-        <button class="type-card im-card" data-im="mcq">
-          <span class="type-icon">①②③</span>
-          <span class="type-body"><strong>5지선다</strong><small>20문제 랜덤 · 보기별 풀이</small></span>
-          <span class="check" aria-hidden="true"></span>
-        </button>
-      </div>
-      <p class="type-summary" id="im-summary"></p>
+      <button class="btn btn-ghost btn-block select-all" id="btn-mb-all">전체 선택</button>
+      <div class="part-grid hb-grid pc-grid" id="mb-grid"></div>
+      <p class="type-summary" id="mb-summary"></p>
       <footer class="nav">
         <button class="btn btn-ghost" data-go="subject">이전</button>
-        <button class="btn btn-primary" id="btn-imtype-next" disabled>다음</button>
+        <button class="btn btn-primary" id="btn-mb-next" disabled>시작</button>
       </footer>
     </section>
 
@@ -478,10 +468,10 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data/parts.js?v=71"></script>
-  <script src="gate.js?v=74"></script>
-  <script src="app.js?v=73"></script>
-  <script src="comments-config.js?v=71"></script>
-  <script type="module" src="comments.js?v=71"></script>
+  <script src="data/parts.js?v=75"></script>
+  <script src="gate.js?v=75"></script>
+  <script src="app.js?v=75"></script>
+  <script src="comments-config.js?v=75"></script>
+  <script type="module" src="comments.js?v=75"></script>
 </body>
 </html>
