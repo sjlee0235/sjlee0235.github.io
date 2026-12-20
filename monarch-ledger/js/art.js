@@ -1,6 +1,7 @@
 // 군주의 장부 — 도트 그림. 1픽셀 단위 버퍼(Pix)에 명암 타원·외곽선을 얹어 그린다.
 // 톤: 짙은 보라 외곽선, 차가운 그림자, 3~4단 명암 (눈 덮인 숲 + 꼬마 기사 느낌)
 import { TERRITORIES, KINGDOMS, LINKS } from './data.js';
+import { HERO, heroPix, miniPix, folkPix } from './hero.js';
 
 export const MAP_W = 288, MAP_H = 192;
 export const OL = '#24182e';
@@ -375,121 +376,17 @@ export function settlement(ctx, cx, cy, level, owner) {
 
 // ── 꼬마 병사 (지도 위 부대) ──────────────────────────────────────
 // 일반 병사 12×15: 무기만 종류에 따라 (창·활·칼)
-const WEAPON_OF = { militia: 'pitch', spear: 'spear', pike: 'spear', archer: 'bow', crossbow: 'bow', cavalry: 'spear' };
-export function trooper(owner, cls = 'sword') {
-  const w = WEAPON_OF[cls] || 'sword';
-  return cached(`tr${owner}${w}`, () => {
-    const R = roofT(owner);
-    const p = new Pix(12, 15);
-    const arm = ['#4a4a66', '#7a7a96', '#b0b0c8', '#e8ecf4'];
-    if (w === 'sword') { p.line(9, 7, 11, 4, '#8fe0ff'); p.set(10, 6, '#ffffff'); p.set(8, 8, '#f2c75c'); }
-    else if (w === 'spear' || w === 'pitch') { p.line(10, 14, 10, 1, '#8a6a3a'); p.rect(9, 0, 3, 2, '#d0d8e8'); p.set(10, 0, '#ffffff'); }
-    else { for (let y = 3; y < 13; y++) p.set(9 + Math.round(Math.sin(((y - 3) / 10) * Math.PI) * 2), y, '#8a5a2a'); p.line(9, 3, 9, 12, '#e8e0c8'); }
-    p.rect(3, 9, 5, 3, arm[1]); p.rect(3, 9, 1, 3, arm[2]); p.rect(7, 9, 1, 3, arm[0]);
-    p.rect(3, 8, 5, 1, R[1]);
-    p.rect(3, 12, 2, 2, arm[0]); p.rect(6, 12, 2, 2, arm[0]);
-    p.rect(1, 10, 2, 3, R[1]); p.set(1, 10, R[2]);
-    p.ball(5.5, 4.5, 4, 3.8, arm);
-    p.rect(3, 5, 5, 3, '#f4c7a8'); p.rect(3, 4, 5, 1, '#c0602e'); p.set(3, 5, '#c0602e');
-    p.set(4, 6, '#2f6fd0'); p.set(6, 6, '#2f6fd0');
-    p.set(5, 0, R[1]); p.set(6, 0, R[2]); p.set(7, 1, R[1]); p.set(8, 2, R[0]);
-    return p.outline().canvas();
-  });
-}
+// 지도·전투 병사는 hero.js의 작은 병사 그림을 쓴다 (나라 색 겉옷·망토)
+export function trooper(owner, cls = 'sword') { return unitSprite(owner, cls); }
 
-// 특수 용병 20×20: 종류마다 모습이 다르다 (발밑 가운데가 기준점)
-const SK = ['#b8705e', '#d99a82', '#f4c7a8', '#fde2cc'];
-const STEEL = ['#4a4a66', '#7a7a96', '#b0b0c8', '#e8ecf4'];
-const GOLD = ['#8a5a10', '#c8902a', '#f2c75c', '#fff2a8'];
-const SPECIAL_DRAW = {
-  dwarf(p, R) {
-    p.rect(5, 17, 3, 2, STEEL[0]); p.rect(11, 17, 3, 2, STEEL[0]);
-    p.ball(9.5, 13, 6, 4.5, STEEL); p.rect(5, 11, 10, 2, R[1]); p.rect(5, 11, 10, 1, R[2]);
-    p.line(16, 18, 16, 5, '#6a4a30'); p.ball(17, 7, 2.5, 3, ['#5c5672', '#9c9cb8', '#e0e4f0', '#ffffff']);
-    p.ball(9.5, 7, 4.5, 4, STEEL); p.rect(6, 8, 7, 3, SK[2]);
-    p.ell(9.5, 11, 4, 2.2, '#c86a2a'); p.ell(9, 10.5, 3, 1.4, '#f09a4a');
-    p.set(7, 8, '#2a1a10'); p.set(11, 8, '#2a1a10');
-    p.ball(4, 4, 1.5, 2.5, ['#b0a080', '#e8dcc0', '#fff8e8']); p.ball(15, 4, 1.5, 2.5, ['#b0a080', '#e8dcc0', '#fff8e8']);
-  },
-  elf(p, R) {
-    p.rect(7, 16, 2, 3, '#2f4a3a'); p.rect(11, 16, 2, 3, '#2f4a3a');
-    p.tri(10, 9, 8, 5, 9, '#1f6a4a'); p.rect(6, 12, 8, 1, R[1]);
-    p.tri(6, 9, 8, 2, 4, R[1]);
-    for (let y = 2; y < 17; y++) p.set(15 + Math.round(Math.sin(((y - 2) / 15) * Math.PI) * 3), y, '#8a5a2a');
-    p.line(15, 2, 15, 16, '#e8e0c8');
-    p.ball(10, 6, 4, 4, ['#14402f', '#1f6a4a', '#3a9a6a', '#8ad0a0']); p.tri(10, 0, 3, 1, 3, '#1f6a4a');
-    p.rect(8, 6, 5, 3, SK[2]); p.rect(8, 5, 5, 1, '#f2e08a'); p.set(8, 6, '#f2e08a');
-    p.set(9, 7, '#1f6a4a'); p.set(11, 7, '#1f6a4a'); p.set(6, 6, SK[2]); p.set(5, 5, SK[2]);
-  },
-  knight(p, R) {
-    p.rect(4, 16, 2, 3, '#8a8aa0'); p.rect(7, 16, 2, 3, '#8a8aa0'); p.rect(12, 16, 2, 3, '#8a8aa0'); p.rect(15, 16, 2, 3, '#8a8aa0');
-    p.ball(10, 14, 7, 3.5, ['#8a8aa0', '#c8c8d8', '#ecf0f8', '#ffffff']);
-    p.ball(17, 10, 2.3, 3, ['#8a8aa0', '#c8c8d8', '#ecf0f8']); p.set(19, 11, '#5a5a70'); p.rect(16, 7, 2, 2, '#c8c8d8');
-    p.rect(3, 14, 13, 3, R[1]); p.rect(3, 14, 13, 1, R[2]); p.rect(3, 16, 13, 1, R[0]);
-    p.ball(9, 9, 3, 3, STEEL); p.ball(9, 5, 3, 3, STEEL); p.rect(8, 5, 3, 1, '#2a2440');
-    p.ball(6, 2, 2, 1.5, R); p.ball(4, 3, 1.5, 1.5, R);
-    p.line(11, 9, 19, 1, '#d0d8e8'); p.set(19, 1, '#ffffff'); p.rect(10, 8, 2, 2, GOLD[2]);
-  },
-  mage(p, R) {
-    p.tri(9, 8, 11, 5, 12, '#4a3a9a'); p.tri(8, 9, 10, 2, 5, '#7a6ad0'); p.rect(4, 18, 12, 1, '#2a1f5a');
-    p.rect(6, 11, 7, 1, R[1]);
-    p.line(16, 19, 16, 4, '#7a5a3a'); p.ball(16, 3, 2.5, 2.5, ['#5a2a9a', '#a060f0', '#e0c0ff', '#ffffff']);
-    p.rect(7, 6, 5, 3, SK[2]); p.ell(9.5, 9.5, 3, 1.6, '#e8e8f4'); p.set(8, 7, '#2a1a40'); p.set(11, 7, '#2a1a40');
-    p.ell(9.5, 5.5, 6, 1.3, '#2a1f5a'); p.tri(9.5, 0, 5, 1, 7, '#4a3a9a'); p.set(8, 2, '#7a6ad0'); p.set(10, 1, '#f2c75c');
-  },
-  griffin(p, R) {
-    p.rect(4, 16, 2, 3, '#8a6a2a'); p.rect(13, 16, 2, 3, '#8a6a2a'); p.set(3, 18, '#f2a040'); p.set(15, 18, '#f2a040');
-    p.ball(9, 13, 6.5, 3.8, ['#8a6a2a', '#c8a04a', '#f2d88a', '#ffffff']);
-    p.ball(5, 7, 4, 5, ['#a08a5a', '#e8dcc0', '#fff8e8', '#ffffff']); p.ball(3, 3, 2.5, 3, ['#a08a5a', '#e8dcc0', '#fff8e8']);
-    p.ball(16, 10, 3, 3, ['#a0a0b8', '#e8e8f4', '#ffffff']); p.rect(18, 10, 2, 1, '#f2a040'); p.set(19, 11, '#c87020'); p.set(16, 9, '#2a1a10');
-    p.rect(7, 11, 6, 2, R[1]);
-    p.ball(10, 8, 2.3, 2.3, STEEL); p.ball(10, 5, 2.3, 2.3, STEEL); p.set(10, 2, R[1]); p.set(11, 2, R[2]);
-  },
-  ogre(p, R) {
-    p.rect(5, 16, 4, 3, '#3a5a30'); p.rect(11, 16, 4, 3, '#3a5a30');
-    p.ball(10, 11, 7, 6, ['#3a5a30', '#5a8040', '#7aa858', '#a8d080']);
-    p.rect(4, 14, 12, 3, '#7a5030'); p.rect(4, 14, 12, 1, '#a07048'); p.rect(8, 14, 4, 3, R[1]);
-    p.ball(17, 6, 2.5, 5, ['#4a3020', '#7a5030', '#a07048']); p.line(16, 15, 16, 9, '#4a3020');
-    p.ball(10, 4, 4, 3.5, ['#3a5a30', '#5a8040', '#7aa858', '#a8d080']);
-    p.set(8, 4, '#f0602a'); p.set(12, 4, '#f0602a'); p.set(8, 6, '#fff8e8'); p.set(12, 6, '#fff8e8'); p.rect(8, 1, 5, 1, '#3a2a20');
-  },
-  dragon(p, R) {
-    p.ball(4, 7, 4, 5.5, ['#5a1f2a', '#a02a3a', '#e05a4a', '#f8b090']); p.ball(2, 2, 2, 2.5, ['#5a1f2a', '#a02a3a', '#e05a4a']);
-    p.rect(5, 16, 2, 3, '#5a1f2a'); p.rect(13, 16, 2, 3, '#5a1f2a');
-    p.ball(10, 13, 7, 3.8, ['#5a1f2a', '#a02a3a', '#e05a4a', '#f8b090']);
-    p.ball(17, 10, 2.8, 2.3, ['#5a1f2a', '#a02a3a', '#e05a4a']); p.set(19, 9, '#f2c75c'); p.set(18, 8, '#fff2a8'); p.rect(19, 11, 1, 1, '#ffb070');
-    p.rect(7, 11, 7, 2, R[1]);
-    p.ball(10, 8, 2.5, 2.5, GOLD); p.ball(10, 5, 2.5, 2.5, GOLD); p.rect(9, 5, 3, 1, '#2a1a10');
-    p.ball(8, 2, 1.8, 1.3, ['#8a1f30', '#c83a4a', '#f07a7a']);
-    p.line(12, 8, 19, 3, GOLD[2]); p.set(19, 3, '#ffffff');
-  },
-  archmage(p, R) {
-    p.tri(9.5, 7, 12, 6, 14, '#1f5a8a'); p.tri(8, 8, 11, 2, 5, '#3a90c8'); p.rect(3, 18, 14, 1, '#0f2a4a');
-    p.rect(6, 10, 8, 1, R[1]);
-    p.line(17, 19, 17, 3, '#c8d0e0'); p.ball(17, 2.5, 2.8, 2.8, ['#1f6aa0', '#5ab0f0', '#bff0ff', '#ffffff']);
-    p.rect(7, 5, 5, 3, SK[2]); p.ell(9.5, 10, 3.2, 3, '#ffffff'); p.ell(9.5, 9.5, 2.5, 2.2, '#e8e8f4'); p.set(8, 6, '#1f4a7a'); p.set(11, 6, '#1f4a7a');
-    p.ell(9.5, 4.5, 6, 1.5, '#0f2a4a'); p.tri(9.5, 0, 4, 1, 6, '#1f5a8a'); p.set(9, 1, '#9ad8f8');
-    p.set(2, 4, '#bff0ff'); p.set(1, 12, '#9ad8f8'); p.set(19, 13, '#bff0ff');
-  },
-  titan(p, R) {
-    p.rect(4, 15, 4, 4, '#8a5a40'); p.rect(12, 15, 4, 4, '#8a5a40');
-    p.ball(10, 10, 7.5, 6.5, ['#8a5a40', '#b07a5a', '#d8a07a', '#f0c8a0']);
-    p.rect(3, 13, 14, 3, '#3a2a20'); p.rect(3, 13, 14, 1, '#6a4a30'); p.rect(8, 13, 4, 3, R[1]);
-    p.ball(18, 5, 2, 5, ['#4a3020', '#7a5030', '#a07048']);
-    p.ball(10, 3.5, 4, 3.5, ['#8a5a40', '#b07a5a', '#d8a07a', '#f0c8a0']); p.ell(10, 6.5, 2.6, 1.1, '#6a4030'); p.set(10, 5, '#8a5a40');
-    p.set(8, 3, '#d06a2a'); p.set(12, 3, '#d06a2a');
-    p.ball(5, 1, 1.4, 1.8, ['#b0a080', '#e8dcc0', '#fff8e8']); p.ball(15, 1, 1.4, 1.8, ['#b0a080', '#e8dcc0', '#fff8e8']);
-  },
-};
-export const hasSpecialSprite = (cls) => cls in SPECIAL_DRAW;
+const SPECIAL_IDS = new Set(['dwarf', 'elf', 'knight', 'mage', 'griffin', 'ogre', 'dragon', 'archmage', 'titan']);
+export const hasSpecialSprite = (cls) => SPECIAL_IDS.has(cls);
 export function unitSprite(owner, cls) {
-  if (!SPECIAL_DRAW[cls]) return trooper(owner, cls);
-  return cached(`sp${owner}${cls}`, () => {
-    const p = new Pix(21, 20);
-    SPECIAL_DRAW[cls](p, roofT(owner));
-    return p.outline().canvas();
-  });
+  return cached(`mu${owner}${cls}`, () => miniPix(cls, owner).canvas());
 }
+// 전신 36×40 (모집 카드·상인·제목 화면)
+export function hero(id) { return cached(`he${id}`, () => heroPix(id).canvas()); }
+export const heroURL = (id) => toURL(`h:${id}`, () => hero(id));
 // 발밑 가운데(cx, by)에 맞춰 그린다. flip이면 좌우를 뒤집는다
 export function drawUnit(ctx, owner, cls, cx, by, flip = false) {
   const c = unitSprite(owner, cls);
@@ -565,6 +462,12 @@ function shade(hex, amt) {
 }
 
 export function portrait(id) {
+  // 전신 그림이 있으면 머리·어깨만 잘라 32×32 흉상으로 쓴다
+  if (HERO[id]) return cached(`bu${id}`, () => {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+    const x = c.getContext('2d'); x.drawImage(hero(id), 2, HERO[id].build === 'short' ? 3 : 0, 32, 32, 0, 0, 32, 32);
+    return c;
+  });
   return cached(`pt${id}`, () => {
     const L = LOOKS[id] || LOOKS.militia;
     const p = new Pix(32, 32);
@@ -863,35 +766,9 @@ function settlementSpritePix(level, owner) {
   return p;
 }
 
-// 백성 7×11: 직업마다 옷이 다르다. frame 0 서기 · 1 걷기 · 2 팔 들기(춤·주먹), sick = 역병(초록빛)
-const VILLAGER = {
-  farmer: { hat: ['#a8862a', '#e8c86a', '#f8e8a0'], body: ['#5a3a22', '#8a5a3a', '#b07a4a'] },
-  spy: { hat: ['#1e1a2e', '#3a3450', '#5a5478'], body: ['#1e1a2e', '#3a3450', '#5a5478'], hood: true },
-  priest: { hat: null, body: ['#a8a2c0', '#e8e4f0', '#ffffff'], trim: '#f2c75c' },
-};
+// 백성 12×16 (hero.js): frame 0 서기 · 1 걷기 · 2 팔 들기(춤·주먹), sick = 역병(초록빛)
 export function villager(job, frame = 0, sick = false) {
-  return cached(`vil${job}${frame}${sick}`, () => {
-    const L = VILLAGER[job] || VILLAGER.farmer;
-    const p = new Pix(9, 12);
-    const skin = sick ? ['#6a8a5a', '#8ab070', '#b0d098'] : ['#b8705e', '#d99a82', '#f4c7a8'];
-    const B = L.body;
-    // 다리
-    if (frame === 1) { p.rect(2, 9, 2, 2, '#3a2a30'); p.rect(5, 9, 2, 2, '#3a2a30'); }
-    else { p.rect(3, 9, 1, 2, '#3a2a30'); p.rect(5, 9, 1, 2, '#3a2a30'); }
-    // 몸
-    p.rect(2, 5, 5, 5, B[1]); p.rect(2, 5, 1, 5, B[2]); p.rect(6, 5, 1, 5, B[0]);
-    if (job === 'priest') { p.rect(2, 9, 5, 2, B[1]); p.rect(4, 5, 1, 5, L.trim); }
-    // 팔
-    if (frame === 2) { p.rect(1, 2, 1, 4, skin[1]); p.rect(7, 2, 1, 4, skin[1]); p.set(1, 1, skin[2]); p.set(7, 1, skin[2]); }
-    else { p.rect(1, 6, 1, 3, B[0]); p.rect(7, 6, 1, 3, B[0]); p.set(1, 8, skin[1]); p.set(7, 8, skin[1]); }
-    // 머리
-    p.ball(4.5, 3, 2.6, 2.4, skin);
-    p.set(3, 3, OL); p.set(5, 3, OL);
-    if (L.hood) { p.rect(2, 0, 5, 2, B[1]); p.set(2, 2, B[1]); p.set(6, 2, B[0]); p.set(2, 3, B[0]); p.set(6, 3, B[0]); }
-    else if (L.hat) { p.rect(1, 1, 7, 1, L.hat[1]); p.rect(3, 0, 3, 1, L.hat[2]); p.set(1, 1, L.hat[0]); }
-    else { p.rect(3, 0, 3, 1, '#c8b8a0'); }
-    return p.outline().canvas();
-  });
+  return cached(`vil${job}${frame}${sick}`, () => folkPix(job, frame, sick).canvas());
 }
 export function graveSprite() {
   return cached('grave', () => {
