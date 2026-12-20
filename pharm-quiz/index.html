@@ -109,6 +109,11 @@
           <span class="type-body"><strong>생약학</strong><small>파트별 O,X 퀴즈 · 5지선다</small></span>
           <span class="go" aria-hidden="true">›</span>
         </button>
+        <button class="type-card subject-card" data-subject="immuno">
+          <span class="type-icon">🛡️</span>
+          <span class="type-body"><strong>면역학</strong><small>O,X 퀴즈 · 5지선다</small></span>
+          <span class="go" aria-hidden="true">›</span>
+        </button>
         <button class="type-card subject-card" data-subject="biochem">
           <span class="type-icon">🧬</span>
           <span class="type-body"><strong>생화학</strong><small>O,X 퀴즈 · 5지선다 · 빈칸채우기</small></span>
@@ -324,6 +329,32 @@
       </footer>
     </section>
 
+    <!-- 면역학 유형 선택 -->
+    <section class="screen" id="screen-imtype" hidden>
+      <header class="step-head">
+        <span class="step">면역학</span>
+        <h2>문제 유형을 골라주세요</h2>
+        <p class="muted" id="im-count"></p>
+      </header>
+      <div class="type-list">
+        <button class="type-card im-card" data-im="ox">
+          <span class="type-icon">⭕❌</span>
+          <span class="type-body"><strong>O,X 퀴즈</strong><small>30문제 랜덤</small></span>
+          <span class="check" aria-hidden="true"></span>
+        </button>
+        <button class="type-card im-card" data-im="mcq">
+          <span class="type-icon">①②③</span>
+          <span class="type-body"><strong>5지선다</strong><small>20문제 랜덤 · 보기별 풀이</small></span>
+          <span class="check" aria-hidden="true"></span>
+        </button>
+      </div>
+      <p class="type-summary" id="im-summary"></p>
+      <footer class="nav">
+        <button class="btn btn-ghost" data-go="subject">이전</button>
+        <button class="btn btn-primary" id="btn-imtype-next" disabled>다음</button>
+      </footer>
+    </section>
+
     <!-- 생화학 유형 선택 -->
     <section class="screen" id="screen-bctype" hidden>
       <header class="step-head">
@@ -448,8 +479,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="data/parts.js?v=71"></script>
-  <script src="gate.js?v=71"></script>
-  <script src="app.js?v=72"></script>
+  <script src="gate.js?v=73"></script>
+  <script src="app.js?v=73"></script>
   <script src="comments-config.js?v=71"></script>
   <script type="module" src="comments.js?v=71"></script>
 </body>

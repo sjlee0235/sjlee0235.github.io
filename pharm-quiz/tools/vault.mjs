@@ -28,6 +28,8 @@ const AN_SRC = path.join(SRC, 'analysis.json');
 const AN_OUT = path.join(ROOT, 'data', 'vault-an.json');
 const PL_SRC = path.join(SRC, 'pharmacol.json');
 const PL_OUT = path.join(ROOT, 'data', 'vault-pl.json');
+const IM_SRC = path.join(SRC, 'immuno.json');
+const IM_OUT = path.join(ROOT, 'data', 'vault-im.json');
 const ITER = 250000;
 
 const cmd = process.argv[2];
@@ -135,6 +137,16 @@ if (cmd === 'encrypt') {
     await seal(new TextEncoder().encode(JSON.stringify(pl)), PL_OUT, true);
     console.log('→ data/vault-pl.json 저장 완료');
   }
+  if (fs.existsSync(IM_SRC)) {
+    const im = JSON.parse(fs.readFileSync(IM_SRC, 'utf8'));
+    const tids = new Set(im.topics.map((t) => t.id));
+    im.mcq.forEach((q, i) => { if (q.c.length !== 5 || new Set(q.c).size !== 5 || !(q.a >= 0 && q.a < 5) || !q.why || q.why.length !== 5 || !q.exp || !tids.has(q.topic)) throw new Error(`면역학 5지선다 #${i} 형식 오류`); });
+    im.ox.forEach((q, i) => { if (typeof q.a !== 'boolean' || !q.exp || !tids.has(q.topic)) throw new Error(`면역학 O,X #${i} 형식 오류`); });
+    if (im.ox.length < 30 || im.mcq.length < 20) throw new Error(`면역학 문제 수 부족 (O,X ${im.ox.length} / 5지선다 ${im.mcq.length})`);
+    console.log(`면역학: O,X ${im.ox.length} / 5지선다 ${im.mcq.length} (주제 ${im.topics.length})`);
+    await seal(new TextEncoder().encode(JSON.stringify(im)), IM_OUT, true);
+    console.log('→ data/vault-im.json 저장 완료');
+  }
   if (fs.existsSync(AN_SRC)) {
     const an = JSON.parse(fs.readFileSync(AN_SRC, 'utf8'));
     const tids = new Set(an.topics.map((t) => t.id)), pids = new Set(an.parts.map((p) => p.id));
@@ -174,5 +186,9 @@ if (cmd === 'encrypt') {
   if (fs.existsSync(PL_OUT)) {
     fs.writeFileSync(PL_SRC, await open(PL_OUT));
     console.log('src-data/pharmacol.json (약물학)');
+  }
+  if (fs.existsSync(IM_OUT)) {
+    fs.writeFileSync(IM_SRC, await open(IM_OUT));
+    console.log('src-data/immuno.json (면역학)');
   }
 }
