@@ -426,7 +426,7 @@
     MB.parts.forEach(function (p) {
       var b = document.createElement('button');
       b.className = 'part' + (state.mbParts.indexOf(p.id) > -1 ? ' selected' : '');
-      b.innerHTML = '<span class="emoji">' + p.emoji + '</span><span class="pc-name"><span class="name">' + esc(p.name) + '</span><small>' + Math.min(p.per || MB_PER, mbCountOf(p.id)) + '문제 출제 · 보유 ' + mbCountOf(p.id) + '문제</small></span>';
+      b.innerHTML = '<span class="emoji">' + p.emoji + '</span><span class="pc-name"><span class="name">' + esc(p.name) + '</span><small>5지선다 ' + Math.min(p.per || MB_PER, mbCountOf(p.id)) + '문제</small></span>';
       b.addEventListener('click', function () {
         var i = state.mbParts.indexOf(p.id);
         if (i > -1) state.mbParts.splice(i, 1); else state.mbParts.push(p.id);
