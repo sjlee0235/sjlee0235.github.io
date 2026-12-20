@@ -23,7 +23,8 @@
   var AN = null;       // 분석학 데이터 { parts, topics, mcq }
   var AN_COUNT = 20;
   var MB = null;       // 미생물학 데이터 { parts, topics, mcq } (면역학 포함)
-  var MB_PER = 10;     // 미생물학: 파트당 1회 출제 수
+  var MB_PER = 10;     // 미생물학: 파트당 1회 출제 수 (파트 데이터의 per로 덮어쓸 수 있음)
+  function mbPer(pid) { var p = mbPart(pid); return p.per || MB_PER; }
   var BC = null;       // 생화학 데이터 { topics, ox, mcq } (입장 후 필요할 때 로드)
   var BC_COUNT = { ox: 30, mcq: 20, blank: 20, struct: 20 };
   var BC_LABEL = { ox: 'O,X 퀴즈', mcq: '5지선다', blank: '빈칸채우기', struct: '구조식 퀴즈' };
@@ -425,7 +426,7 @@
     MB.parts.forEach(function (p) {
       var b = document.createElement('button');
       b.className = 'part' + (state.mbParts.indexOf(p.id) > -1 ? ' selected' : '');
-      b.innerHTML = '<span class="emoji">' + p.emoji + '</span><span class="pc-name"><span class="name">' + esc(p.name) + '</span><small>5지선다 ' + mbCountOf(p.id) + '문제</small></span>';
+      b.innerHTML = '<span class="emoji">' + p.emoji + '</span><span class="pc-name"><span class="name">' + esc(p.name) + '</span><small>' + Math.min(p.per || MB_PER, mbCountOf(p.id)) + '문제 출제 · 보유 ' + mbCountOf(p.id) + '문제</small></span>';
       b.addEventListener('click', function () {
         var i = state.mbParts.indexOf(p.id);
         if (i > -1) state.mbParts.splice(i, 1); else state.mbParts.push(p.id);
@@ -439,7 +440,7 @@
     $('btn-mb-next').disabled = state.mbParts.length === 0;
   }
   function mbCount() {
-    return state.mbParts.reduce(function (s, id) { return s + Math.min(MB_PER, mbCountOf(id)); }, 0);
+    return state.mbParts.reduce(function (s, id) { return s + Math.min(mbPer(id), mbCountOf(id)); }, 0);
   }
   $('btn-mb-all').addEventListener('click', function () {
     state.mbParts = state.mbParts.length === MB.parts.length ? [] : MB.parts.map(function (x) { return x.id; });
@@ -727,7 +728,7 @@
         var pool = 'mb:' + pid;
         var ids = [];
         mqs.forEach(function (q, i) { if (q.part === pid) ids.push('mb:' + i); });
-        list = list.concat(pickMix(pool, ids, MB_PER, mprio, function (id) {
+        list = list.concat(pickMix(pool, ids, mbPer(pid), mprio, function (id) {
           return !!mqs[+id.split(':').pop()].adv;
         }).map(function (id) {
           return { part: pid, kind: 'mcq', q: mqs[+id.split(':').pop()], pool: pool, id: id };

@@ -159,8 +159,9 @@ if (cmd === 'encrypt') {
     });
     mb.parts.forEach((p) => {
       const n = mb.mcq.filter((q) => q.part === p.id).length;
-      if (n < 10) throw new Error(`미생물학 ${p.id}: 문제 수 부족 (5지선다 ${n})`);
-      console.log(`미생물학 ${p.id} ${p.name}: 5지선다 ${n}`);
+      const per = p.per || 10;
+      if (n < per) throw new Error(`미생물학 ${p.id}: 문제 수 부족 (5지선다 ${n} < 출제 ${per})`);
+      console.log(`미생물학 ${p.id} ${p.name}: 5지선다 ${n} (1회 ${per}문제)`);
     });
     await seal(new TextEncoder().encode(JSON.stringify(mb)), MB_OUT, true);
     console.log('→ data/vault-mb.json 저장 완료');
