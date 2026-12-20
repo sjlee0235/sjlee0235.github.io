@@ -2,7 +2,7 @@
 import * as E from './engine.js';
 import { LEVELS, RULES, DIFFICULTY, KINGDOMS, RIVALS, TERRITORIES, ITEMS, ITEM, GOODS, EVENT, MERC, MERCHANTS, skillOf,
   REPORT_TOPICS, RUMOR_GRADES, BUILDINGS, BUILDING, JOB, TALENT, MOOD_TAX, SPY_TABLE } from './data.js';
-import { MAP_W, MAP_H, OL, terrain, ownership, settlement, drawUnit, portrait, iconURL, portraitURL, titleScene, spark, slash, puff,
+import { MAP_W, MAP_H, OL, terrain, ownership, settlement, drawUnit, hero, heroURL, iconURL, portraitURL, titleScene, spark, slash, puff,
   CASTLE, castleScene, villager, graveSprite } from './art.js';
 
 const SAVE_KEY = 'monarch-ledger-save-v4';
@@ -23,8 +23,7 @@ const skillTag = (cls) => { const k = skillOf(cls); return k ? `<span class="sk"
 let st = null;
 const ui = { tab: 'news', item: 'wheat', lot: null, qty: 1, sel: null, picked: [], diff: 'normal', modal: null, anim: null, view: 'castle', dusk: 0 };
 const dayView = () => !!st && st.phase === 'trade' && ui.view === 'castle' && !ui.anim;
-const villagerURLs = new Map();
-const villagerURL = (job) => { if (!villagerURLs.has(job)) villagerURLs.set(job, villager(job, 0, false).toDataURL()); return villagerURLs.get(job); };
+const villagerURL = (job) => portraitURL(job); // 백성 흉상 (전신은 heroURL)
 const GRADE_WORD = { low: '소문', mid: '대략', high: '거의 확실', top: '확실' };
 const MOOD_FX_NAME = { drift: '제자리로', priest: '사제', starve: '굶주림', death: '죽음', plague: '역병', conquer: '출정 승리', lost: '영지를 잃음', defend: '수비 성공', capital: '적국 본성 함락' };
 const daysOfFood = () => { const net = E.foodNet(st); return net >= 0 ? Infinity : Math.floor(st.food / -net); };
@@ -347,9 +346,9 @@ function drawCastle(t) {
     if (!moving && a.mode === 'angry') frame = Math.floor(t / 260 + a.phase) % 2 ? 2 : 0;
     if (!moving && a.mode === 'work' && a.job === 'farmer') frame = Math.floor(t / 400 + a.phase) % 3 === 0 ? 2 : 0;
     const img = villager(a.job, frame, sick);
-    mctx.drawImage(img, x - 4, y - 11 + (!moving && a.mode === 'dance' && frame === 2 ? -1 : 0));
-    if (a.talent) spark(mctx, x, y - 14 + Math.round(Math.sin(t / 300 + a.phase)), 1, '#f2c75c');
-    if (sick && Math.floor(t / 500 + a.phase) % 5 === 0) puff(mctx, x + 3, y - 9, 1.5, 0.7);
+    mctx.drawImage(img, x - 6, y - 15 + (!moving && a.mode === 'dance' && frame === 2 ? -1 : 0));
+    if (a.talent) spark(mctx, x, y - 18 + Math.round(Math.sin(t / 300 + a.phase)), 1, '#f2c75c');
+    if (sick && Math.floor(t / 500 + a.phase) % 5 === 0) puff(mctx, x + 4, y - 12, 1.5, 0.7);
   }
   // 눈
   for (const f of town.flakes) {
@@ -366,7 +365,7 @@ function tapCastle(ev) {
   const r = mapc.getBoundingClientRect();
   const x = ((ev.clientX - r.left) / r.width) * MAP_W, y = ((ev.clientY - r.top) / r.height) * MAP_H;
   let best = null, bd = 9;
-  for (const a of town.actors) { const d = Math.hypot(a.x - x, a.y - 6 - y); if (d < bd) { bd = d; best = a; } }
+  for (const a of town.actors) { const d = Math.hypot(a.x - x, a.y - 8 - y); if (d < bd) { bd = d; best = a; } }
   if (!best) return;
   if (best.kind === 'm') { const c = MERC[best.cls]; toast(`${best.name} · ${c.name} · 전투력 ${st.mercs.find((m) => m.id === best.id)?.power ?? '?'}`); return; }
   const T = best.talent ? TALENT[best.talent] : null;
@@ -409,7 +408,7 @@ function panelTrade() {
   const tabs = [['news', '밀정 보고', st.reports.length, warn], ['home', '성안', st.builtToday ? '' : '', false], ['hire', '모집방', left || '', false], ['market', '시장', '', false], ['inv', '창고', held || '', false]];
   const body = ui.tab === 'news' ? tabNews() : ui.tab === 'home' ? tabHome() : ui.tab === 'hire' ? tabHire() : ui.tab === 'market' ? tabMarket() : tabInv();
   const head = ui.tab === 'market' || ui.tab === 'inv'
-    ? `<div class="merchant"><img src="${portraitURL(mer.art)}" alt="${esc(mer.name)}">
+    ? `<div class="merchant"><img src="${heroURL(mer.art)}" alt="${esc(mer.name)}">
       <div><span class="kick">${st.turn}일째 · 낮 · 성안 살림</span><h2>${esc(mer.name)}</h2><div class="say">${esc(mer.line)}</div></div></div>`
     : `<div class="phase-h"><span class="kick">${st.turn}일째 · 낮 · 성안 살림</span><h2>${ui.tab === 'news' ? '낮이 밝았다' : ui.tab === 'home' ? '성안 살림' : '성문 모집방'}</h2></div>`;
   return `${head}
@@ -482,7 +481,7 @@ function personCard(o, i) {
   const why = E.canHirePerson(st, o);
   return `<div class="card person ${o.sold ? 'sold' : ''} ${T ? 'special' : ''}">
     ${T ? '<span class="rib sp">특기</span>' : ''}
-    <img class="vil" src="${villagerURL(o.job)}" alt="">
+    <img class="vil" src="${heroURL(o.job)}" alt="">
     <div class="cn">${esc(J.name)}<small>${esc(o.name)}</small></div>
     ${T ? `<div class="skill"><b>★ ${esc(T.name)}</b>${esc(T.desc)}</div>` : `<div class="skill">${esc(J.what)}</div>`}
     ${o.why ? `<div class="why">${esc(o.why)}</div>` : ''}
@@ -593,7 +592,7 @@ function mercCard(o, i) {
   const kind = o.legend ? 'legend' : o.special ? 'special' : '';
   return `<div class="card ${o.sold ? 'sold' : ''} ${kind}">
     ${o.legend ? '<span class="rib lg">전설</span>' : o.special ? '<span class="rib sp">특수</span>' : ''}
-    <img src="${portraitURL(o.cls)}" alt="">
+    <img src="${heroURL(o.cls)}" alt="">
     <div class="cn">${esc(c.name)}<small>${esc(o.name)}</small></div>
     <div class="pw">전투력 <b>${o.power}</b></div>
     ${k ? `<div class="skill"><b>${esc(k.name)}</b>${esc(k.desc)}</div>` : '<div class="skill none">기술 없음</div>'}
@@ -1022,8 +1021,8 @@ function titleScreen() {
   const c = titleScene();
   const x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
-  x.drawImage(portrait('knight'), 0, 0, 32, 32, 18, 52, 64, 64);
-  x.drawImage(portrait('hamel'), 0, 0, 32, 32, 172, 70, 48, 48);
+  x.drawImage(hero('knight'), 10, 40, 72, 80);
+  x.drawImage(hero('hamel'), 160, 40, 72, 80);
   $('tscene').appendChild(c);
 }
 
