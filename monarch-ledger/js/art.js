@@ -742,3 +742,162 @@ export function titleScene() {
   for (let i = 0; i < 6; i++) x.drawImage(bushSprite('grass', i), [6, 24, 196, 214, 150, 70][i], [96, 102, 94, 104, 106, 104][i]);
   return c;
 }
+
+// ── 내 성 (낮 · 성안 살림) ─────────────────────────────────────────
+// 288×192. 바깥은 눈밭, 성벽 안 돌바닥에 건물 다섯(민가·병영·농지·밀정의 다락방·예배당)과 광장, 본성.
+// CASTLE: 건물 자리와 백성이 걸어 다닐 구역 (화면 좌표). 건물 레벨이 오르면 그림이 커진다.
+export const CASTLE = {
+  wall: { x0: 58, y0: 20, x1: 230, y1: 176 },
+  gate: { x: 144, y: 178 },
+  keep: { x: 144, y: 62, name: '본성' },
+  spots: {
+    house: { x: 200, y: 58, area: [180, 40, 222, 86] },
+    barracks: { x: 88, y: 58, area: [70, 64, 112, 90] },
+    farm: { x: 92, y: 132, area: [70, 112, 118, 160] },
+    attic: { x: 216, y: 128, area: [196, 108, 222, 140] },
+    chapel: { x: 196, y: 150, area: [174, 152, 216, 168] },
+  },
+  plaza: [122, 98, 166, 140],
+  well: { x: 144, y: 118 },
+  graves: [154, 150, 172, 168],
+};
+export function castleScene(build) {
+  const key = `castle${build.house}${build.barracks}${build.farm}${build.attic}${build.chapel}`;
+  return cached(key, () => {
+    const W = MAP_W, H = MAP_H;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    const img = x.createImageData(W, H);
+    const put = (px, py, hex) => { const i = (py * W + px) * 4, [r, g, b] = rgb(hex); img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255; };
+    const { x0, y0, x1, y1 } = CASTLE.wall;
+    const inside = (px, py) => px > x0 + 3 && px < x1 - 3 && py > y0 + 4 && py < y1 - 3;
+    const farm = CASTLE.spots.farm.area;
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      let col;
+      if (inside(px, py)) {
+        const tile = (Math.floor((px - x0) / 8) + Math.floor((py - y0) / 8)) % 2;
+        const n = hash(px, py, 9);
+        col = tile ? (n > 0.85 ? '#8a86a0' : '#7a7690') : (n > 0.85 ? '#9894ae' : '#86829c');
+        if ((px - x0) % 8 === 0 || (py - y0) % 8 === 0) col = '#6c6884';
+        // 광장 길 (성문 → 본성)
+        if (Math.abs(px - 144) < 4 && py > 70) col = (px + py) % 3 ? '#c8b088' : '#b89c74';
+        if (Math.abs(px - 144) === 4 && py > 70) col = '#8a7458';
+      } else {
+        const v = fbm(px, py, 4) + (hash(px, py, 6) - 0.5) * 0.1 + ((px + py) % 2 ? 0.02 : -0.02);
+        col = v < 0.4 ? '#c8d4e6' : v < 0.56 ? '#dce5f1' : v < 0.7 ? '#eef3f9' : '#f7fafd';
+        if (Math.abs(px - 144) < 4 && py >= y1) col = '#d8c8a8';
+      }
+      put(px, py, col);
+    }
+    // 농지: 레벨마다 밭 이랑이 늘어난다
+    const plots = [2, 3, 4][build.farm - 1];
+    for (let k = 0; k < plots; k++) {
+      const fx = farm[0] + (k % 2) * 25, fy = farm[1] + Math.floor(k / 2) * 25;
+      for (let py = fy; py < fy + 21; py++) for (let px = fx; px < fx + 22; px++) {
+        if (px >= W || py >= H) continue;
+        const edge = px === fx || py === fy || px === fx + 21 || py === fy + 20;
+        put(px, py, edge ? '#5a4030' : (py - fy) % 4 < 2 ? '#7a5a3a' : (hash(px, py, 3) > 0.5 ? '#62a555' : '#4f8f4c'));
+      }
+    }
+    x.putImageData(img, 0, 0);
+    // 바깥 숲
+    const pines = [[8, 10], [26, 30], [12, 62], [34, 88], [6, 120], [28, 146], [14, 172], [40, 8], [250, 12], [268, 40], [246, 70], [272, 98], [252, 128], [270, 158], [244, 176], [40, 168]];
+    for (const [px, py] of pines) x.drawImage(pineSprite(true), px, py);
+    // 성벽과 망루
+    const p = new Pix(W, H);
+    wall(p, x0, y0, x1 - x0, 7);
+    wall(p, x0, y1 - 6, 76, 7); wall(p, 152, y1 - 6, x1 - 152, 7);
+    for (let py = y0; py < y1; py++) { p.rect(x0, py, 5, 1, py % 3 ? STONE[1] : STONE[0]); p.rect(x1 - 5, py, 5, 1, py % 3 ? STONE[1] : STONE[0]); p.set(x0, py, STONE[2]); p.set(x1 - 1, py, STONE[0]); }
+    tower(p, x0 - 4, y0 - 2, 10, 14, 'P'); tower(p, x1 - 6, y0 - 2, 10, 14, 'P');
+    tower(p, x0 - 4, y1 - 10, 10, 14, 'P'); tower(p, x1 - 6, y1 - 10, 10, 14, 'P');
+    tower(p, 126, y1 - 12, 9, 15, 'P'); tower(p, 153, y1 - 12, 9, 15, 'P');
+    // 본성
+    p.stamp(settlementSpritePix(5, 'P'), CASTLE.keep.x - 20, CASTLE.keep.y - 32);
+    // 병영: 긴 막사 + 천막 (레벨마다 천막이 늘어난다) + 허수아비
+    const B = CASTLE.spots.barracks;
+    p.rect(B.x - 18, B.y - 10, 34, 10, '#8a6a4a'); p.rect(B.x - 18, B.y - 10, 34, 1, '#a88a62'); p.rect(B.x - 18, B.y - 1, 34, 1, '#5a4030');
+    for (let j = 0; j < 4; j++) p.rect(B.x - 19 + j, B.y - 11 - j, 36 - j * 2, 1, j === 0 ? '#23508f' : j === 3 ? '#8cc4f8' : '#4a8fe0');
+    p.rect(B.x - 2, B.y - 6, 4, 6, '#3a2a30');
+    for (let k = 0; k < build.barracks + 1; k++) {
+      const tx = B.x - 18 + k * 10, ty = B.y + 12;
+      p.tri(tx + 4, ty - 8, 8, 1, 10, '#23508f'); p.tri(tx + 3.5, ty - 7, 7, 1, 6, '#4a8fe0'); p.rect(tx + 3, ty - 3, 2, 3, OL);
+    }
+    for (let k = 0; k < 2; k++) { const dx = B.x + 26, dy = B.y + 10 + k * 12; p.rect(dx, dy - 8, 1, 9, '#8a6a3a'); p.rect(dx - 3, dy - 6, 7, 1, '#8a6a3a'); p.ball(dx, dy - 9, 2, 2, ['#a08050', '#d8b878', '#f0d8a0']); }
+    // 민가: 3 / 5 / 8채
+    const Hs = CASTLE.spots.house;
+    const hp = [[0, 0], [16, 4], [-14, 8], [6, 14], [-6, 22], [16, 22], [-18, 20], [26, 12]];
+    for (const [dx, dy] of hp.slice(0, [3, 5, 8][build.house - 1])) house(p, Hs.x + dx - 4, Hs.y + dy - 14, 9, 'P');
+    // 밀정의 다락방: 좁고 높은 탑, 레벨마다 한 층씩
+    const A = CASTLE.spots.attic;
+    const ah = 14 + build.attic * 5;
+    p.rect(A.x - 5, A.y - ah, 10, ah, '#5a5070'); p.rect(A.x - 5, A.y - ah, 1, ah, '#7a7090'); p.rect(A.x + 4, A.y - ah, 1, ah, '#3c3550');
+    for (let j = 6; j < ah; j += 7) { p.rect(A.x - 2, A.y - ah + j, 3, 3, OL); p.set(A.x - 1, A.y - ah + j + 1, '#f2c75c'); }
+    p.tri(A.x - 0.5, A.y - ah - 8, 8, 1, 13, '#2a2440'); p.tri(A.x - 1, A.y - ah - 7, 7, 1, 8, '#3c3460');
+    p.rect(A.x - 1, A.y - 3, 3, 3, '#2a2030');
+    flag(p, A.x, A.y - ah - 15, 'P');
+    // 예배당: 종탑 + 장미창, 레벨마다 넓어진다
+    const Cp = CASTLE.spots.chapel;
+    const cw = 16 + build.chapel * 4;
+    p.rect(Cp.x - cw / 2, Cp.y - 12, cw, 12, '#e8e4f0'); p.rect(Cp.x - cw / 2, Cp.y - 12, cw, 1, '#ffffff'); p.rect(Cp.x + cw / 2 - 2, Cp.y - 12, 2, 12, '#b8b4c8');
+    for (let j = 0; j < 5; j++) p.rect(Cp.x - cw / 2 - 1 + j, Cp.y - 13 - j, cw + 2 - j * 2, 1, j < 2 ? '#8a5a2a' : '#c8902a');
+    p.rect(Cp.x - 3, Cp.y - 26, 6, 13, '#d8d4e4'); p.tri(Cp.x - 0.5, Cp.y - 34, 8, 1, 8, '#c8902a');
+    p.rect(Cp.x - 1, Cp.y - 23, 2, 3, '#f2c75c'); p.rect(Cp.x, Cp.y - 38, 1, 4, '#f2c75c'); p.rect(Cp.x - 1, Cp.y - 37, 3, 1, '#f2c75c');
+    p.ball(Cp.x - 0.5, Cp.y - 8, 2.5, 2.5, ['#6a3a8a', '#c86ad0', '#f0b0f8']);
+    p.rect(Cp.x - 2, Cp.y - 4, 4, 4, '#5a3a3a');
+    // 광장 우물과 장터 좌판
+    const Wl = CASTLE.well;
+    p.ball(Wl.x, Wl.y, 5, 3, STONE); p.ell(Wl.x, Wl.y - 0.5, 3, 1.6, '#2f5fa8'); p.set(Wl.x - 1, Wl.y - 1, '#6aa8e0');
+    p.rect(Wl.x - 5, Wl.y - 9, 1, 8, '#6a4a3a'); p.rect(Wl.x + 4, Wl.y - 9, 1, 8, '#6a4a3a'); p.rect(Wl.x - 6, Wl.y - 10, 12, 2, '#9a4a4a');
+    const stall = (sx, sy, a, b) => { p.rect(sx, sy, 14, 4, '#8a6a4a'); for (let i = 0; i < 14; i += 2) { p.rect(sx + i, sy - 4, 2, 3, i % 4 ? a : b); } p.set(sx + 3, sy - 1, '#f2c75c'); p.set(sx + 8, sy - 1, '#d84a4a'); };
+    stall(122, 140, '#d84a4a', '#f7fafd'); stall(152, 140, '#4a8fe0', '#f7fafd');
+    x.drawImage(p.outline().canvas(), 0, 0);
+    return c;
+  });
+}
+function settlementSpritePix(level, owner) {
+  // settlementSprite와 같은 그림을 Pix로 (성 장면에 얹기 위해)
+  const c = settlementSprite(level, owner), cx = c.getContext('2d');
+  const d = cx.getImageData(0, 0, c.width, c.height).data;
+  const p = new Pix(c.width, c.height);
+  for (let i = 0; i < c.width * c.height; i++) if (d[i * 4 + 3]) p.d[i] = '#' + [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+  return p;
+}
+
+// 백성 7×11: 직업마다 옷이 다르다. frame 0 서기 · 1 걷기 · 2 팔 들기(춤·주먹), sick = 역병(초록빛)
+const VILLAGER = {
+  farmer: { hat: ['#a8862a', '#e8c86a', '#f8e8a0'], body: ['#5a3a22', '#8a5a3a', '#b07a4a'] },
+  spy: { hat: ['#1e1a2e', '#3a3450', '#5a5478'], body: ['#1e1a2e', '#3a3450', '#5a5478'], hood: true },
+  priest: { hat: null, body: ['#a8a2c0', '#e8e4f0', '#ffffff'], trim: '#f2c75c' },
+};
+export function villager(job, frame = 0, sick = false) {
+  return cached(`vil${job}${frame}${sick}`, () => {
+    const L = VILLAGER[job] || VILLAGER.farmer;
+    const p = new Pix(9, 12);
+    const skin = sick ? ['#6a8a5a', '#8ab070', '#b0d098'] : ['#b8705e', '#d99a82', '#f4c7a8'];
+    const B = L.body;
+    // 다리
+    if (frame === 1) { p.rect(2, 9, 2, 2, '#3a2a30'); p.rect(5, 9, 2, 2, '#3a2a30'); }
+    else { p.rect(3, 9, 1, 2, '#3a2a30'); p.rect(5, 9, 1, 2, '#3a2a30'); }
+    // 몸
+    p.rect(2, 5, 5, 5, B[1]); p.rect(2, 5, 1, 5, B[2]); p.rect(6, 5, 1, 5, B[0]);
+    if (job === 'priest') { p.rect(2, 9, 5, 2, B[1]); p.rect(4, 5, 1, 5, L.trim); }
+    // 팔
+    if (frame === 2) { p.rect(1, 2, 1, 4, skin[1]); p.rect(7, 2, 1, 4, skin[1]); p.set(1, 1, skin[2]); p.set(7, 1, skin[2]); }
+    else { p.rect(1, 6, 1, 3, B[0]); p.rect(7, 6, 1, 3, B[0]); p.set(1, 8, skin[1]); p.set(7, 8, skin[1]); }
+    // 머리
+    p.ball(4.5, 3, 2.6, 2.4, skin);
+    p.set(3, 3, OL); p.set(5, 3, OL);
+    if (L.hood) { p.rect(2, 0, 5, 2, B[1]); p.set(2, 2, B[1]); p.set(6, 2, B[0]); p.set(2, 3, B[0]); p.set(6, 3, B[0]); }
+    else if (L.hat) { p.rect(1, 1, 7, 1, L.hat[1]); p.rect(3, 0, 3, 1, L.hat[2]); p.set(1, 1, L.hat[0]); }
+    else { p.rect(3, 0, 3, 1, '#c8b8a0'); }
+    return p.outline().canvas();
+  });
+}
+export function graveSprite() {
+  return cached('grave', () => {
+    const p = new Pix(7, 8);
+    p.rect(1, 2, 5, 6, '#8a86a0'); p.rect(2, 1, 3, 1, '#8a86a0'); p.rect(1, 2, 1, 6, '#b8b6c8'); p.rect(3, 3, 1, 3, '#5c5672'); p.rect(2, 4, 3, 1, '#5c5672');
+    p.rect(0, 7, 7, 1, '#6a5a4a');
+    return p.outline().canvas();
+  });
+}

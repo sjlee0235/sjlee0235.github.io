@@ -2,10 +2,11 @@
 // 상태(st)는 순수 JSON이라 그대로 저장·불러오기 할 수 있다.
 import {
   LEVELS, RULES, DIFFICULTY, KINGDOMS, RIVALS, TERRITORIES, LINKS, ITEMS, ITEM, GOODS, SPECIALS,
-  EVENTS, EVENT, CALM_RUMORS, RUMOR_GRADES, RUMOR_TOPICS, ENEMY_FEEL, MERC_CLASSES, MERC, MERC_NAMES, MERCHANTS, SKILLS, skillOf,
+  EVENTS, EVENT, CALM_RUMORS, RUMOR_GRADES, ENEMY_FEEL, MERC_CLASSES, MERC, MERC_NAMES, MERCHANTS, SKILLS, skillOf,
+  MOOD_TAX, MOOD_FX, BUILDINGS, BUILDING, JOBS, JOB, JOB_RANDOM, TALENTS, TALENT, PEOPLE_NAMES, SPY_TABLE, REPORT_TOPICS,
 } from './data.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 // ── 난수 (mulberry32, 상태를 st.rng에 보관) ─────────────────────────
 export function rnd(st) {
@@ -72,7 +73,12 @@ export function newGame(seed = Date.now(), diff = 'normal') {
     mercs: [], ai: {}, prices: {}, prevPrices: {}, inv: {}, market: null, next: null,
     pending: [], lastEvents: [], lastMerchant: null, report: null, marketNews: null, notebook: [],
     intel: { turn: 0, g: {}, plans: [] }, history: [], nextId: 1,
-    stats: { conquered: 0, lostTerr: 0, tradePL: 0, mercsLost: 0, rumors: 0, rumorGold: 0, lootSold: 0, spentMercs: 0 },
+    // 성안 살림
+    food: RULES.startFood, mood: RULES.startMood, people: [],
+    build: Object.fromEntries(BUILDINGS.map((b) => [b.id, 1])), builtDay: 0,
+    plague: { P: 0, A: 0, B: 0, C: 0 }, famine: 0, omen: { plague: [], famine: false },
+    graves: [], reports: [], home: null,
+    stats: { conquered: 0, lostTerr: 0, tradePL: 0, mercsLost: 0, reports: 0, lootSold: 0, spentMercs: 0, spentPeople: 0, starved: 0, plagued: 0 },
   };
   st.hist = {};
   for (const it of ITEMS) { st.prices[it.id] = it.base * (0.9 + rnd(st) * 0.2); st.hist[it.id] = [st.prices[it.id]]; }
@@ -88,9 +94,14 @@ export function newGame(seed = Date.now(), diff = 'normal') {
   }
   st.mercs.push(makeMerc(st, 'militia', 6, PLAYER_CAPITAL));
   st.mercs.push(makeMerc(st, 'spear', 9, 1));
+  for (const job of ['farmer', 'farmer', 'farmer', 'spy']) st.people.push(makePerson(st, job, null));
   startTurn(st);
   st.history.push({ turn: 0, worth: netWorth(st), terr: ownedBy(st, 'P').length, power: armyPower(st) });
   return st;
+}
+
+function makePerson(st, job, talent, name) {
+  return { id: st.nextId++, job, talent, name: name || pick(st, PEOPLE_NAMES), day: st.turn };
 }
 
 function makeMerc(st, cls, power, at) {
@@ -100,7 +111,40 @@ function makeMerc(st, cls, power, at) {
 // ── 조회 ─────────────────────────────────────────────────────────
 export const ownedBy = (st, k) => st.terr.filter((t) => t.owner === k);
 export const armyPower = (st) => sum(st.mercs, (m) => m.power);
-export const income = (st, k = 'P') => sum(ownedBy(st, k), (t) => LEVELS[t.level].income);
+export const landIncome = (st, k = 'P') => sum(ownedBy(st, k), (t) => LEVELS[t.level].income);
+// 하루 세금 = (영지 세금 + 백성 수 × 2) × 민심 배율. 적국은 영지 세금만
+export const moodTier = (mood) => MOOD_TAX.find((r) => mood >= r.min);
+export const income = (st, k = 'P') => (k === 'P' ? Math.round((landIncome(st, 'P') + st.people.length * RULES.peopleTax) * moodTier(st.mood).mult) : landIncome(st, k));
+
+// ── 성안 살림 조회 ───────────────────────────────────────────────
+export const jobCount = (st, job) => st.people.filter((p) => p.job === job).length;
+export const hasTalent = (st, id) => st.people.some((p) => p.talent === id);
+export const capOf = (st, id) => BUILDING[id].cap[st.build[id] - 1];
+export const houseCap = (st) => capOf(st, 'house');
+export const barracksCap = (st) => capOf(st, 'barracks') + RULES.barracksPerLand * ownedBy(st, 'P').length;
+export const slotCap = (st, job) => capOf(st, JOB[job].building);
+export const spyCount = (st) => jobCount(st, 'spy');
+export const spyTier = (st) => SPY_TABLE.find((r) => spyCount(st) >= r.min);
+export const population = (st) => st.people.length + st.mercs.length;
+export function foodMade(st) {
+  const farmers = st.people.filter((p) => p.job === 'farmer');
+  const water = farmers.some((p) => p.talent === 'irrigate');
+  let n = 0;
+  for (const f of farmers) n += (f.talent === 'bounty' ? 8 : JOB.farmer.food) + (water && f.talent !== 'irrigate' ? 1 : 0);
+  return st.famine > 0 ? Math.floor(n / 2) : n;
+}
+export const foodEaten = (st) => population(st) * RULES.eat;
+export const foodNet = (st) => foodMade(st) - foodEaten(st);
+export function priestMood(st) {
+  return Math.min(RULES.priestMoodMax, sum(st.people.filter((p) => p.job === 'priest'), (p) => (p.talent === 'preacher' ? 3 : 1)));
+}
+export function plagueRisk(st) {
+  const r = Math.max(RULES.plagueMin, RULES.plagueDeath - RULES.priestCure * jobCount(st, 'priest'));
+  return hasTalent(st, 'healer') ? r / 2 : r;
+}
+// 식량 사고팔기: 밀 시세를 따른다 (밀 한 자루 = 식량 5)
+export const foodBuyPrice = (st) => buyPrice(st, 'wheat') / RULES.foodPerWheat;
+export const foodSellPrice = (st) => sellPrice(st, 'wheat') / RULES.foodPerWheat;
 export const buyPrice = (st, id) => Math.max(1, Math.round(st.prices[id] * (1 + RULES.spread)));
 export const sellPrice = (st, id) => Math.max(1, Math.floor(st.prices[id] * (1 - RULES.spread)));
 export const invValue = (st) => sum(Object.entries(st.inv), ([id, h]) => h.qty * sellPrice(st, id));
@@ -202,9 +246,29 @@ export function attackPreview(st, target) {
 export function startTurn(st) {
   st.turn += 1;
   st.phase = 'trade';
+  st.builtToday = false;
+  // 어제 밀정이 말한 조짐이 오늘 닥친다
+  for (const k of st.omen.plague) if (k === 'P' || st.ai[k]?.alive) st.plague[k] = RULES.plagueDays;
+  if (st.omen.famine) st.famine = RULES.famineDays;
+  st.omen = rollOmen(st, st.turn + 1);
   st.pending = drawEvents(st);
   for (const k of RIVALS) if (st.ai[k].alive) aiPrepare(st, k);
   st.market = makeMarket(st);
+  st.reports = makeReports(st);
+  st.market.people = makePeopleOffers(st); // 오늘 밀정 보고(역병 조짐 등)를 보고 찾아온다
+}
+
+// 내일의 역병·흉년을 하루 앞서 정해 둔다 (밀정 보고 '나라 조짐'이 미리 알려 줄 수 있도록)
+function rollOmen(st, day) {
+  const o = { plague: [], famine: false };
+  if (day < RULES.plagueFrom) return o;
+  for (const k of ['P', ...RIVALS]) {
+    if (k !== 'P' && !st.ai[k].alive) continue;
+    if (st.plague[k] > 1) continue; // 이미 앓는 중이면 새로 들지 않는다
+    if (rnd(st) < RULES.plagueChance) o.plague.push(k);
+  }
+  if (st.famine <= 1 && rnd(st) < RULES.famineChance) o.famine = true;
+  return o;
 }
 
 function drawEvents(st) {
@@ -222,7 +286,7 @@ function drawEvents(st) {
   return chosen;
 }
 
-// 다음 턴 상인과 용병은 미리 정해 둔다 (용병 소식 찌라시가 진짜 정보를 말할 수 있도록)
+// 다음 날 상인과 용병은 미리 정해 둔다 (특수 용병 소문 보고가 진짜 정보를 말할 수 있도록)
 function planNext(st, turn) {
   const mer = pick(st, MERCHANTS.filter((m) => m.id !== st.lastMerchant));
   const mercs = [];
@@ -249,11 +313,7 @@ function makeMarket(st) {
     if (lots.some((l) => l.id === it.id)) continue;
     lots.push({ id: it.id, qty: ri(st, 1, 3), price: Math.round(st.prices[it.id] * (0.86 + rnd(st) * 0.26)) });
   }
-  // 이번 턴 찌라시 등급
-  let r = rnd(st), grade = RUMOR_GRADES[0];
-  for (const g of RUMOR_GRADES) { r -= g.weight; if (r < 0) { grade = g; break; } }
-  const rumor = { grade: grade.id, price: Math.round(grade.base + grade.grow * (st.turn - 1)), bought: null, lines: null, truth: null };
-  return { merchant: mer.id, stock, lots, rumor, hired: 0, mercs: plan.mercs.map((o) => ({ ...o, sold: false })) };
+  return { merchant: mer.id, stock, lots, hired: 0, mercs: plan.mercs.map((o) => ({ ...o, sold: false })), people: [] };
 }
 
 function offerOf(st, cls, turn) {
@@ -279,6 +339,31 @@ function makeOffer(st, mer, turn) {
 }
 
 // ── 거래 단계 행동 ────────────────────────────────────────────────
+// ── 백성 지원자: 첫 자리는 성의 형편을 보고, 나머지는 무작위 ─────────
+export function neededJob(st) {
+  if (st.food < foodEaten(st) * 3 || foodNet(st) < 0) return { job: 'farmer', why: '식량이 모자라 찾아왔습니다' };
+  const plagueNews = st.plague.P > 0 || (st.reports || []).some((r) => r.topic === 'omen' && r.warn);
+  if (plagueNews || st.mood < 40) return { job: 'priest', why: plagueNews ? '역병 소식을 듣고 찾아왔습니다' : '민심이 흉흉해 찾아왔습니다' };
+  if (!spyCount(st)) return { job: 'spy', why: '밀정이 없다는 말을 듣고 찾아왔습니다' };
+  return null;
+}
+function randomJob(st) {
+  let r = rnd(st);
+  for (const [job, w] of JOB_RANDOM) { r -= w; if (r < 0) return job; }
+  return 'farmer';
+}
+function makePeopleOffers(st) {
+  const out = [];
+  const need = neededJob(st);
+  for (let i = 0; i < RULES.peopleOffers; i++) {
+    const job = i === 0 && need ? need.job : randomJob(st);
+    const talent = rnd(st) < RULES.talentChance ? pick(st, TALENTS.filter((t) => t.job === job)).id : null;
+    const price = Math.round(JOB[job].price * (talent ? RULES.talentPrice : 1));
+    out.push({ job, talent, name: pick(st, PEOPLE_NAMES), price, why: i === 0 && need ? need.why : null, sold: false });
+  }
+  return out;
+}
+
 const fail = (msg) => ({ ok: false, msg });
 function addInv(st, id, qty, cost) {
   const h = st.inv[id] || (st.inv[id] = { qty: 0, cost: 0 });
@@ -326,20 +411,149 @@ export function sell(st, id, qty) {
   return { ok: true, revenue, pl: revenue - basis };
 }
 
-// 찌라시: 한 턴에 하나. topic = market | enemy | merc
-export function buyRumor(st, topic) {
-  if (st.phase !== 'trade') return fail('거래 턴이 아닙니다');
-  const R = st.market.rumor;
-  if (R.bought) return fail('찌라시는 한 턴에 하나만 살 수 있습니다');
-  if (!RUMOR_TOPICS.some((t) => t.id === topic)) return fail('없는 찌라시입니다');
-  if (R.price > st.gold) return fail('금화가 모자랍니다');
-  st.gold -= R.price;
-  st.stats.rumors += 1; st.stats.rumorGold += R.price;
-  const g = gradeOf(R.grade);
-  const out = topic === 'market' ? rumorMarket(st, g) : topic === 'enemy' ? rumorEnemy(st, g) : rumorMerc(st, g);
-  R.bought = topic; R.lines = out.lines; R.truth = out.truth;
-  st.notebook.push({ turn: st.turn, grade: g.id, topic, lines: out.lines, result: topic === 'market' ? null : out.truth });
-  return { ok: true, lines: out.lines };
+// 백성 모집: 민가에 빈자리가 있고, 그 직업의 건물에 자리가 있어야 한다
+export function canHirePerson(st, o) {
+  if (!o || o.sold) return '이미 모집한 지원자입니다';
+  if (st.people.length >= houseCap(st)) return `민가가 꽉 찼습니다 (백성 ${houseCap(st)}명). 민가를 올리세요`;
+  if (jobCount(st, o.job) >= slotCap(st, o.job)) return `${BUILDING[JOB[o.job].building].name}에 빈자리가 없습니다. 건물을 올리세요`;
+  if (o.price > st.gold) return '금화가 모자랍니다';
+  return null;
+}
+export function hirePerson(st, idx) {
+  if (st.phase !== 'trade') return fail('낮이 아닙니다');
+  const o = st.market.people[idx];
+  const why = canHirePerson(st, o);
+  if (why) return fail(why);
+  st.gold -= o.price; o.sold = true; st.stats.spentPeople += o.price;
+  const p = makePerson(st, o.job, o.talent, o.name);
+  st.people.push(p);
+  return { ok: true, person: p };
+}
+
+// 건물 올리기: 하루에 하나만
+export function upgradeCost(st, id) { const lv = st.build[id]; return lv >= 3 ? null : BUILDING[id].cost[lv]; }
+export function upgrade(st, id) {
+  if (st.phase !== 'trade') return fail('낮이 아닙니다');
+  if (!BUILDING[id]) return fail('없는 건물입니다');
+  if (st.builtToday) return fail('건물은 하루에 하나만 올릴 수 있습니다');
+  const cost = upgradeCost(st, id);
+  if (cost == null) return fail('이미 가장 높은 레벨입니다');
+  if (cost > st.gold) return fail('금화가 모자랍니다');
+  st.gold -= cost; st.build[id] += 1; st.builtToday = true;
+  return { ok: true, level: st.build[id] };
+}
+
+// 식량 사고팔기
+export function buyFood(st, qty) {
+  if (st.phase !== 'trade') return fail('낮이 아닙니다');
+  qty = Math.min(qty, RULES.foodMax - st.food);
+  if (qty < 1) return fail('식량 창고가 가득 찼습니다');
+  const cost = Math.ceil(qty * foodBuyPrice(st));
+  if (cost > st.gold) return fail('금화가 모자랍니다');
+  st.gold -= cost; st.food += qty;
+  return { ok: true, cost, qty };
+}
+export function sellFood(st, qty) {
+  if (st.phase !== 'trade') return fail('낮이 아닙니다');
+  qty = Math.min(qty, st.food);
+  if (qty < 1) return fail('팔 식량이 없습니다');
+  const revenue = Math.floor(qty * foodSellPrice(st));
+  st.gold += revenue; st.food -= qty;
+  return { ok: true, revenue, qty };
+}
+
+// ── 밀정 보고: 낮이 밝을 때 밀정 수만큼 소식이 온다 ──────────────────
+function makeReports(st) {
+  const tier = spyTier(st);
+  const g = gradeOf(tier.grade);
+  const spies = spyCount(st);
+  const keen = hasTalent(st, 'keen'), shadow = hasTalent(st, 'shadow');
+  st.intel = { turn: st.turn, g: {}, plans: [] };
+  const threats = [];
+  for (const k of RIVALS) for (const p of st.ai[k].plan) if (st.terr[p.target].owner === 'P') threats.push({ k, target: p.target });
+  const topics = [];
+  if (spies >= 1 && threats.length) topics.push('enemy');
+  const rest = shuffle(st, REPORT_TOPICS.map((t) => t.id).filter((id) => !topics.includes(id) && (id !== 'omen' || st.turn + 1 >= RULES.plagueFrom)));
+  while (topics.length < tier.n && rest.length) topics.push(rest.shift());
+  const out = topics.map((topic, i) => {
+    const sure = keen && i === 0;
+    const gg = sure ? { ...g, trust: 1 } : g;
+    const r = topic === 'market' ? rumorMarket(st, gg) : topic === 'enemy' ? reportEnemy(st, gg, threats, shadow) : topic === 'merc' ? rumorMerc(st, gg) : reportOmen(st, gg);
+    return { topic, grade: g.id, sure, lines: r.lines, truth: r.truth, warn: !!r.warn, result: null };
+  });
+  st.stats.reports += out.length;
+  for (const r of out) st.notebook.push({ turn: st.turn, grade: r.grade, topic: r.topic, lines: r.lines, result: r.topic === 'market' || r.topic === 'omen' ? null : r.truth, truth: r.truth });
+  if (st.notebook.length > 40) st.notebook.splice(0, st.notebook.length - 40);
+  return out;
+}
+
+function reportOmen(st, g) {
+  const truth = rnd(st) < g.trust;
+  const mine = st.omen.plague.includes('P'), famine = st.omen.famine;
+  const rivals = st.omen.plague.filter((k) => k !== 'P');
+  let plague = mine, fam = famine;
+  if (!truth) { if (mine || famine) { plague = false; fam = false; } else if (rnd(st) < 0.5) plague = true; else fam = true; }
+  const lines = [];
+  if (plague) lines.push('성 밖 마을에 열병 앓는 이가 늘었다 합니다. 내일 역병이 성안까지 번질 듯합니다.');
+  if (fam) lines.push('들쥐 떼가 밭으로 몰려온다는 소식입니다. 내일부터 흉년이 들겠습니다.');
+  if (!plague && !fam) lines.push('나라 안은 조용합니다. 내일 역병이나 흉년 소식은 없습니다.');
+  if (g.id !== 'low' && truth && rivals.length) lines.push(`${rivals.map((k) => KINGDOMS[k].short).join(', ')} 쪽에 역병 기운이 돈다 합니다.`);
+  return { lines, truth, warn: plague || fam };
+}
+
+function reportEnemy(st, g, threats, shadow) {
+  const name = (id) => TERRITORIES[id].name;
+  const lines = [];
+  const truth = rnd(st) < g.trust;
+  const mine = ownedBy(st, 'P');
+  if (threats.length) {
+    const list = g.id === 'top' ? threats : g.id === 'high' ? threats.slice(0, 2) : threats.slice(0, 1);
+    for (const p of list) {
+      let target = p.target;
+      if (!truth && mine.length > 1) target = pick(st, mine.filter((t) => t.id !== p.target)).id; // 헛짚은 보고
+      const pw = sum(st.ai[p.k].units.filter((u) => u.atk === p.target), (u) => attackPowerOf(u, st.ai[p.k].units.filter((x) => x.atk === p.target)));
+      let tail = '';
+      if (g.id === 'high' || g.id === 'top' || shadow) {
+        const lo = Math.max(0, Math.floor((pw * 0.8) / 5) * 5), hi = Math.ceil((pw * 1.2 + 1) / 5) * 5;
+        tail = ` 출정대 전투력은 ${lo}~${hi}쯤입니다.`;
+        if (truth) p.lo = lo, p.hi = hi;
+      }
+      lines.push(`${josa(KINGDOMS[p.k].short, '이', '가')} 오늘 밤 ${josa(name(target), '을', '를')} 노립니다.${tail}`);
+      st.intel.plans.push({ k: p.k, target, lo: p.lo, hi: p.hi });
+    }
+    return { lines, truth, warn: true };
+  }
+  // 나를 노리는 적이 없을 때: 맞다면 '조용하다' + 국경 적 영지 정찰, 틀리면 헛경보
+  if (!truth && mine.length) {
+    const k = pick(st, RIVALS.filter((x) => st.ai[x].alive)) || 'A';
+    const target = pick(st, mine).id;
+    lines.push(`${josa(KINGDOMS[k].short, '이', '가')} 오늘 밤 ${josa(name(target), '을', '를')} 노린다는 말이 돕니다.`);
+    st.intel.plans.push({ k, target });
+    return { lines, truth, warn: true };
+  }
+  lines.push('오늘 밤 우리 영지를 노리는 움직임은 없습니다.');
+  const rivals = st.terr.filter((t) => RIVALS.includes(t.owner));
+  const front = shuffle(st, rivals.filter((t) => ADJ[t.id].some((n) => st.terr[n].owner === 'P')));
+  const t = front[0] || rivals[0];
+  if (t) {
+    const v = garrison(st, t.id);
+    if (g.id === 'low') {
+      const f = feelOf(v, LEVELS[t.level].def);
+      lines.push(pick(st, ENEMY_FEEL[f].lines).replace('{T}', name(t.id)));
+      st.intel.g[t.id] = { kind: 'feel', label: ENEMY_FEEL[f].label };
+    } else if (g.id === 'mid') {
+      const lo = Math.max(0, Math.floor((v * 0.75) / 5) * 5), hi = Math.ceil((v * 1.25 + 1) / 5) * 5;
+      lines.push(`${name(t.id)} 수비대는 대략 ${lo}~${hi}입니다.`);
+      st.intel.g[t.id] = { kind: 'range', lo, hi };
+    } else {
+      for (const x of (g.id === 'top' ? front : front.slice(0, 2))) {
+        const xv = garrison(st, x.id);
+        lines.push(`${name(x.id)}(${KINGDOMS[x.owner].short}) 수비대 ${xv}.`);
+        st.intel.g[x.id] = { kind: 'exact', lo: xv };
+      }
+    }
+  }
+  return { lines, truth, warn: false };
 }
 
 function rumorMarket(st, g) {
@@ -357,50 +571,6 @@ function rumorMarket(st, g) {
 }
 
 function feelOf(g, base) { return g < base * 0.4 ? 0 : g < base * 1.2 ? 1 : 2; }
-function rumorEnemy(st, g) {
-  const rivals = st.terr.filter((t) => RIVALS.includes(t.owner));
-  if (!rivals.length) return { lines: ['적국이 남아 있지 않다.'], truth: true };
-  const front = shuffle(st, rivals.filter((t) => ADJ[t.id].some((n) => st.terr[n].owner === 'P')));
-  const rest = shuffle(st, rivals.filter((t) => !front.includes(t)));
-  const order = [...front, ...rest];
-  const lines = [];
-  let truth = true;
-  if (st.intel.turn !== st.turn) st.intel = { turn: st.turn, g: {}, plans: [] };
-  const name = (id) => TERRITORIES[id].name;
-  const real = (id) => garrison(st, id);
-  if (g.id === 'low') {
-    const t = order[0];
-    const f = feelOf(real(t.id), LEVELS[t.level].def);
-    truth = rnd(st) < 0.7;
-    const shown = truth ? f : (f + 1 + ri(st, 0, 1)) % 3;
-    lines.push(pick(st, ENEMY_FEEL[shown].lines).replace('{T}', name(t.id)));
-    st.intel.g[t.id] = { kind: 'feel', label: ENEMY_FEEL[shown].label };
-  } else if (g.id === 'mid') {
-    for (const t of order.slice(0, 2)) {
-      const v = real(t.id);
-      const lo = Math.max(0, Math.floor((v * 0.75) / 5) * 5), hi = Math.ceil((v * 1.25 + 1) / 5) * 5;
-      lines.push(`${name(t.id)} 주둔 병력은 대략 ${lo}~${hi}라더군.`);
-      st.intel.g[t.id] = { kind: 'range', lo, hi };
-    }
-  } else {
-    const list = g.id === 'top' ? order : order.slice(0, 3);
-    for (const t of list) {
-      const v = real(t.id);
-      lines.push(`${name(t.id)}(${KINGDOMS[t.owner].short}): 주둔 병력 ${v}`);
-      st.intel.g[t.id] = { kind: 'exact', lo: v };
-    }
-    const plans = [];
-    for (const k of RIVALS) for (const p of st.ai[k].plan) plans.push({ k, target: p.target });
-    const shownPlans = g.id === 'top' ? plans : plans.filter((p) => st.terr[p.target].owner === 'P').slice(0, 1);
-    for (const p of shownPlans) {
-      lines.push(`${josa(KINGDOMS[p.k].short, '이', '가')} 이번 턴 ${josa(name(p.target), '을', '를')} 치려고 병력을 모은다.`);
-      st.intel.plans.push(p);
-    }
-    if (!shownPlans.length) lines.push(g.id === 'top' ? '이번 턴엔 어느 나라도 진군하지 않는다.' : '우리 땅을 노리는 움직임은 들리지 않는다.');
-  }
-  return { lines, truth };
-}
-
 function rumorMerc(st, g) {
   const offers = st.next.mercs;
   const specials = offers.filter((o) => o.special).sort((a, b) => b.power - a.power);
@@ -410,30 +580,31 @@ function rumorMerc(st, g) {
   if (g.id === 'low') {
     truth = rnd(st) < 0.65;
     const say = truth ? specials.length > 0 : specials.length === 0;
-    lines.push(say ? '다음 상인 수레에 범상치 않은 녀석이 탄다더군. 금화를 아껴 두라고.' : '다음 상인은 평범한 풋내기들만 데려온다나.');
+    lines.push(say ? '내일 모집방에 범상치 않은 용병이 온다 합니다. 금화를 아껴 두십시오.' : '내일 오는 용병들은 평범한 풋내기뿐이랍니다.');
   } else if (!specials.length) {
-    lines.push(g.id === 'top' ? '다음 상인이 데려올 용병 명단을 통째로 빼 왔지:' : '다음 턴엔 특수 용병이 하나도 없다더군. 평범한 녀석들뿐이래.');
+    lines.push(g.id === 'top' ? '내일 모집방에 올 용병 명단을 통째로 구해 왔습니다:' : '내일은 특수 용병이 하나도 없다 합니다. 평범한 이들뿐입니다.');
     if (g.id === 'top') for (const o of offers) lines.push(`${C(o)} ${o.name} — 전투력 ${o.power}, ${o.price}골드`);
   } else if (g.id === 'mid') {
     const legend = specials.some((o) => o.legend);
-    lines.push(`다음 턴엔 ${specials.map(C).join(', ')}${josa(C(specials[specials.length - 1]), '이', '가')} 온다더군.${legend ? ' 전설로만 듣던 그 사람 말이야!' : ''}`);
+    lines.push(`내일 모집방에 ${specials.map(C).join(', ')}${josa(C(specials[specials.length - 1]), '이', '가')} 온다 합니다.${legend ? ' 전설로만 듣던 그 사람입니다!' : ''}`);
   } else if (g.id === 'high') {
     for (const o of specials) {
       const approx = Math.round((o.price * (0.88 + rnd(st) * 0.24)) / 10) * 10;
-      lines.push(`${C(o)}, 전투력 ${o.power}. 몸값은 ${approx}골드쯤 부른다더군.`);
+      lines.push(`${C(o)}, 전투력 ${o.power}. 모집비는 ${approx}골드쯤 부른답니다.`);
     }
   } else {
-    lines.push('다음 상인이 데려올 용병 명단을 통째로 빼 왔지:');
+    lines.push('내일 모집방에 올 용병 명단을 통째로 구해 왔습니다:');
     for (const o of offers) lines.push(`${o.special ? '★ ' : ''}${C(o)} ${o.name} — 전투력 ${o.power}, ${o.price}골드`);
   }
   return { lines, truth };
 }
 
 export function buyMerc(st, idx) {
-  if (st.phase !== 'trade') return fail('거래 턴이 아닙니다');
+  if (st.phase !== 'trade') return fail('낮이 아닙니다');
   const o = st.market.mercs[idx];
-  if (!o || o.sold) return fail('이미 고용된 용병입니다');
-  if (st.market.hired >= RULES.mercLimit) return fail(`한 턴에 용병은 ${RULES.mercLimit}명까지만 고용할 수 있습니다`);
+  if (!o || o.sold) return fail('이미 모집한 용병입니다');
+  if (st.market.hired >= RULES.mercLimit) return fail(`용병은 하루에 ${RULES.mercLimit}명까지만 모집할 수 있습니다`);
+  if (st.mercs.length >= barracksCap(st)) return fail(`병영이 꽉 찼습니다 (용병 ${barracksCap(st)}명). 병영을 올리세요`);
   if (o.price > st.gold) return fail('금화가 모자랍니다');
   st.gold -= o.price; o.sold = true; st.stats.spentMercs += o.price; st.market.hired += 1;
   const m = makeMerc(st, o.cls, o.power, PLAYER_CAPITAL);
@@ -443,7 +614,7 @@ export function buyMerc(st, idx) {
 }
 
 export function endTrade(st) {
-  if (st.phase !== 'trade') return fail('거래 턴이 아닙니다');
+  if (st.phase !== 'trade') return fail('낮이 아닙니다');
   st.phase = 'deploy';
   return { ok: true };
 }
@@ -455,9 +626,9 @@ export function endTrade(st) {
 export const canReach = (st, m, tid) => ADJ[m.at].includes(tid) || (!!m.fresh && st.terr[tid].owner === 'P');
 export function order(st, mercId, tid) {
   const m = st.mercs.find((x) => x.id === mercId);
-  if (!m || st.phase !== 'deploy') return fail('배치 턴이 아닙니다');
+  if (!m || st.phase !== 'deploy') return fail('밤이 아닙니다');
   if (tid === m.at) { m.atk = null; m.dest = null; return { ok: true, kind: 'stay' }; }
-  if (!canReach(st, m, tid)) return fail(st.terr[tid].owner === 'P' ? '한 턴에 한 칸(맞닿은 군집)만 움직일 수 있습니다' : '맞닿은 군집만 정벌할 수 있습니다');
+  if (!canReach(st, m, tid)) return fail(st.terr[tid].owner === 'P' ? '하루에 한 칸(맞닿은 영지)만 움직일 수 있습니다' : '맞닿은 영지에만 출정할 수 있습니다');
   const path = [m.at, tid];
   if (st.terr[tid].owner === 'P') { m.dest = tid; m.atk = null; return { ok: true, kind: 'move', path }; }
   m.atk = tid; m.dest = null;
@@ -465,7 +636,7 @@ export function order(st, mercId, tid) {
 }
 export function cancelOrder(st, mercId) {
   const m = st.mercs.find((x) => x.id === mercId);
-  if (!m || st.phase !== 'deploy') return fail('배치 턴이 아닙니다');
+  if (!m || st.phase !== 'deploy') return fail('밤이 아닙니다');
   const had = m.atk != null || m.dest != null;
   m.atk = null; m.dest = null;
   return { ok: true, had };
@@ -481,8 +652,8 @@ export const orderAttack = (st, id, tid) => (tid == null ? order(st, id, st.merc
 
 // ── 턴 종료: 적국도 같은 규칙으로 움직인 뒤 전투 → 세금 → 시세 ─────────
 export function endDeploy(st) {
-  if (st.phase !== 'deploy') return fail('배치 턴이 아닙니다');
-  const rep = { turn: st.turn, battles: [], marches: [], income: 0, destroyed: [], lostMercs: 0, before: st.terr.map((t) => t.owner) };
+  if (st.phase !== 'deploy') return fail('밤이 아닙니다');
+  const rep = { turn: st.turn, battles: [], marches: [], income: 0, destroyed: [], lostMercs: 0, before: st.terr.map((t) => t.owner), moodFx: [] };
   const worthBefore = netWorth(st);
 
   // 0) 행군 기록 (화면 애니메이션용) + 이동 적용
@@ -535,22 +706,39 @@ export function endDeploy(st) {
     ai.plan = [];
     for (const u of ai.units) { u.atk = null; u.fresh = false; if (st.terr[u.at].owner !== k) u.at = KINGDOMS[k].capital; u.from = u.at; }
   }
-  // 4) 세금
+  // 4) 세금 (민심은 낮에 보이던 값으로 매긴다) → 성안 살림 (식량·역병·민심)
   if (!st.result) {
+    rep.landTax = landIncome(st, 'P');
+    rep.peopleTax = st.people.length * RULES.peopleTax;
+    rep.moodMult = moodTier(st.mood).mult;
     rep.income = income(st, 'P');
     st.gold += rep.income;
     const d = diffOf(st);
-    for (const k of RIVALS) if (st.ai[k].alive) st.ai[k].gold += Math.round(income(st, k) * d.aiIncome) + 10;
+    for (const k of RIVALS) {
+      const ai = st.ai[k];
+      if (!ai.alive) continue;
+      ai.gold += Math.round(income(st, k) * d.aiIncome) + 10;
+      ai.gold = Math.max(0, ai.gold - ai.units.length * RULES.aiUpkeep); // 적국은 용병을 금화로 먹인다
+      if (st.plague[k] > 0) { // 적국에도 역병이 돈다
+        const cap = Math.max(1, Math.floor(ai.units.length * RULES.deathCap));
+        let n = 0;
+        ai.units = ai.units.filter((u) => { if (n >= cap || rnd(st) >= RULES.plagueDeath * (MERC[u.cls]?.special ? RULES.precious : 1)) return true; n++; return false; });
+        rep.moodFx.push(['foePlague', 0, k, n]);
+      }
+    }
+    rep.home = homeDay(st, rep);
   }
+  for (const k of RIVALS) if (st.plague[k] > 0) st.plague[k] -= 1;
   // 5) 시세 변동
   const before = { ...st.prices };
   const holdBefore = invValue(st);
   updatePrices(st);
-  const R = st.market.rumor;
-  for (const n of st.notebook) if (n.turn === st.turn && n.topic === 'market' && n.result == null) n.result = R.truth;
+  for (const n of st.notebook) if (n.turn === st.turn && n.result == null && n.topic === 'market') n.result = n.truth;
+  for (const n of st.notebook) if (n.turn === st.turn && n.result == null && n.topic === 'omen') n.result = n.truth;
+  const mk = (st.reports || []).find((r) => r.topic === 'market');
   st.marketNews = {
     turn: st.turn, events: [...st.pending], before, after: { ...st.prices },
-    holdBefore, holdAfter: invValue(st), rumor: R.bought ? { ...R } : null,
+    holdBefore, holdAfter: invValue(st), rumor: mk ? { lines: mk.lines, truth: mk.truth } : null,
   };
   st.lastEvents = [...st.pending];
   // 6) 승패
@@ -558,9 +746,63 @@ export function endDeploy(st) {
   rep.worthBefore = worthBefore;
   rep.worthAfter = netWorth(st);
   st.report = rep;
-  st.history.push({ turn: st.turn, worth: netWorth(st), terr: ownedBy(st, 'P').length, power: armyPower(st) });
+  st.history.push({ turn: st.turn, worth: netWorth(st), terr: ownedBy(st, 'P').length, power: armyPower(st), people: st.people.length, food: st.food, mood: st.mood });
   st.phase = st.result ? 'over' : 'report';
   return { ok: true, report: rep };
+}
+
+// ── 성안 살림 하루치: 식량 → 역병 → 굶주림 → 민심 ─────────────────
+function homeDay(st, rep) {
+  const h = { foodBefore: st.food, made: foodMade(st), eaten: foodEaten(st), famine: st.famine > 0, plague: st.plague.P > 0,
+    deaths: [], moodBefore: st.mood, moodFx: [], starved: false };
+  const total0 = population(st);
+  const cap = Math.max(1, Math.floor(total0 * RULES.deathCap));
+  const kill = (cause) => {
+    if (h.deaths.length >= cap) return false;
+    const pool = [...st.people.map((p) => ({ kind: 'p', u: p, w: p.talent ? RULES.precious : 1 })), ...st.mercs.map((m) => ({ kind: 'm', u: m, w: MERC[m.cls]?.special ? RULES.precious : 1 }))];
+    if (!pool.length) return false;
+    let r = rnd(st) * sum(pool, (x) => x.w), v = pool[pool.length - 1];
+    for (const x of pool) { r -= x.w; if (r < 0) { v = x; break; } }
+    if (v.kind === 'p') st.people = st.people.filter((p) => p !== v.u);
+    else { st.mercs = st.mercs.filter((m) => m !== v.u); st.stats.mercsLost += 1; }
+    h.deaths.push({ name: v.u.name, kind: v.kind, job: v.kind === 'p' ? v.u.job : v.u.cls, talent: v.kind === 'p' ? v.u.talent : null, cause });
+    if (cause === 'plague') st.stats.plagued += 1; else st.stats.starved += 1;
+    return true;
+  };
+  // 식량
+  st.food += h.made - h.eaten;
+  if (st.food < 0) {
+    const n = Math.ceil(-st.food / 3);
+    h.starved = true; h.short = -st.food;
+    for (let i = 0; i < n; i++) if (!kill('starve')) break;
+    st.food = 0;
+  }
+  st.food = Math.min(RULES.foodMax, st.food);
+  // 역병: 한 사람마다 사망 확률
+  if (h.plague) {
+    const risk = plagueRisk(st);
+    h.risk = risk;
+    const n = sum([...st.people, ...st.mercs], () => (rnd(st) < risk ? 1 : 0));
+    for (let i = 0; i < n; i++) if (!kill('plague')) break;
+    st.plague.P -= 1;
+  }
+  if (st.famine > 0) st.famine -= 1;
+  // 민심
+  const fx = h.moodFx;
+  const toHome = Math.sign(RULES.moodHome - st.mood) * Math.min(RULES.moodDrift, Math.abs(RULES.moodHome - st.mood));
+  if (toHome) fx.push(['drift', toHome]);
+  const pm = priestMood(st);
+  if (pm) fx.push(['priest', pm]);
+  if (h.starved) fx.push(['starve', MOOD_FX.starve]);
+  if (h.deaths.length) fx.push(['death', MOOD_FX.death * h.deaths.length]);
+  if (h.plague) fx.push(['plague', MOOD_FX.plague]);
+  for (const [k, v] of rep.moodFx) if (v) fx.push([k, v]);
+  st.mood = Math.max(0, Math.min(100, Math.round(st.mood + sum(fx, (x) => x[1]))));
+  h.moodAfter = st.mood;
+  h.foodAfter = st.food;
+  // 무덤: 다음 날 하루 동안 성안에 남는다
+  st.graves = h.deaths.map((d, i) => ({ name: d.name, seed: (st.turn * 7 + i * 13) % 97 }));
+  return h;
 }
 
 export function nextTurn(st) {
@@ -596,8 +838,11 @@ function battle(st, att, T, units, rep, wave) {
       st.ai[def].units = st.ai[def].units.filter((u) => !dead.includes(u));
       for (const u of saved) u.at = KINGDOMS[def].capital;
     }
+    if (att === 'P') rep.moodFx.push(['conquer', MOOD_FX.conquer]);
+    if (def === 'P') rep.moodFx.push(['lost', MOOD_FX.lost]);
+    if (att === 'P' && RIVALS.includes(def) && KINGDOMS[def].capital === T) rep.moodFx.push(['capital', MOOD_FX.capital]);
     t.owner = att;
-    // 정벌대는 그 군집에 그대로 머문다 (다음 턴 그곳에서 시작)
+    // 출정대는 그 영지에 그대로 머문다 (다음 날 그곳에서 시작)
     for (const u of units) { u.at = T; u.atk = null; if (att !== 'P') u.from = T; if (att === 'P') u.wins = (u.wins || 0) + 1; }
     if (att === 'P') {
       st.stats.conquered += 1;
@@ -607,7 +852,8 @@ function battle(st, att, T, units, rep, wave) {
     if (RIVALS.includes(def) && KINGDOMS[def].capital === T) destroy(st, def, rep);
     if (def === 'P' && T === PLAYER_CAPITAL) st.result = 'lose';
   } else {
-    // 정벌 실패: 정벌대 전원 전사, 단 '살아남는' 기술이 있으면 출발한 곳으로 돌아온다
+    if (def === 'P') rep.moodFx.push(['defend', MOOD_FX.defend]);
+    // 출정 실패: 출정대 전원 전사, 단 '살아남는' 기술이 있으면 출발한 곳으로 돌아온다
     const saved = units.filter(survives), dead = units.filter((u) => !survives(u));
     for (const u of saved) u.atk = null;
     if (att === 'P') {
@@ -785,4 +1031,4 @@ function aiPrepare(st, k) {
 // ── 화면용 ───────────────────────────────────────────────────────
 export function aiPower(st, k) { return sum(st.ai[k].units, (u) => u.power); }
 export function kingdomAlive(st, k) { return k === 'P' ? st.result !== 'lose' : st.ai[k].alive; }
-export { ITEM, MERC, EVENT, RUMOR_GRADES, RUMOR_TOPICS };
+export { ITEM, MERC, EVENT, RUMOR_GRADES, REPORT_TOPICS };

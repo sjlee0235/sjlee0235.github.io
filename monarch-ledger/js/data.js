@@ -1,6 +1,6 @@
 // 군주의 장부 — 게임 데이터 (수치·이름·문구). 규칙은 engine.js, 값은 여기서 고친다.
 
-// 군집 레벨별 기본 방어력·공격력·턴당 세금·전리품 가치
+// 영지 레벨별 기본 방어력·공격력·하루 세금·전리품 가치
 export const LEVELS = {
   1: { def: 12, atk: 4, income: 12, loot: 40 },
   2: { def: 24, atk: 8, income: 24, loot: 80 },
@@ -13,25 +13,112 @@ export const RULES = {
   startGold: 260,
   spread: 0.04,            // 상인 매입·매도 차이 (사는 값 +4%, 파는 값 −4%)
   battleExp: 4,            // 승률 = 공^k / (공^k + 방^k)
-  neutralBase: 1.35,       // 자유 부족 수비대 = 기본 방어 × (1.35 + 0.03 × 턴)
+  neutralBase: 1.35,       // 자유 부족 수비대 = 기본 방어 × (1.35 + 0.015 × 날)
   neutralGrow: 0.015,
   mercPPP: 4.5,            // 용병 전투력 1당 평균 가격
-  mercGrow: 0.06,          // 턴마다 용병 전투력 +6% (고용이 한 턴 3명으로 묶여 있어 후반 성장을 여기서 낸다)
+  mercGrow: 0.06,          // 하루마다 용병 전투력 +6% (고용이 하루 3명으로 묶여 있어 후반 성장을 여기서 낸다)
   mercOffers: 5,
-  stockGrow: 0.1,          // 상인 재고 턴마다 +10%
+  stockGrow: 0.1,          // 상인 재고 하루마다 +10%
   lotChance: 0.42,         // 보석·공예품 매물이 들어올 확률
   revert: 0.12,            // 시세가 기준값으로 돌아가려는 힘
   eventPower: 1.25,        // 사건이 시세를 움직이는 세기 (EVENTS의 fx에 곱한다)
   specialChance: 0.2,      // 매물 한 명이 특수 용병일 확률
   specialPrice: 1.6,       // 특수 용병 값 배율 (전투력 1당)
-  legendChance: 0.15,      // 특수 용병 자리에 전설 용병이 대신 올 확률 (5턴부터)
-  mercLimit: 3,            // 한 턴에 고용할 수 있는 용병 수 (모든 나라 같음)
+  legendChance: 0.15,      // 특수 용병 자리에 전설 용병이 대신 올 확률 (5일째부터)
+  mercLimit: 3,            // 하루에 모집할 수 있는 용병 수 (모든 나라 같음)
+  // ── 성안 살림 (국가 운영) ──
+  startFood: 30,
+  startMood: 60,
+  foodMax: 100,            // 창고 건물 없이 식량은 여기까지 모인다
+  eat: 1,                  // 백성·용병 한 명이 하루에 먹는 식량
+  peopleTax: 2,            // 백성 한 명이 매일 내는 세금 (용병 제외)
+  peopleOffers: 3,         // 하루 백성 지원자 수 (용병 5 + 백성 3 = 8)
+  talentChance: 0.15,      // 백성 지원자가 특기를 갖고 올 확률
+  talentPrice: 1.8,        // 특기 백성 모집비 배율
+  moodHome: 60,            // 민심이 돌아가려는 값
+  moodDrift: 2,            // 하루에 moodHome 쪽으로 움직이는 양
+  priestMoodMax: 4,        // 사제로 오르는 민심 하루 최대치
+  plagueFrom: 6,           // 이날부터 역병·흉년이 올 수 있다
+  plagueChance: 0.04,      // 나라마다 하루에 역병이 들 확률
+  plagueDays: 2,
+  plagueDeath: 0.08,       // 역병 중 한 사람이 하루에 죽을 확률
+  priestCure: 0.02,        // 사제 한 명이 줄이는 역병 사망 확률 (최소 plagueMin)
+  plagueMin: 0.02,
+  famineChance: 0.04,      // 하루에 흉년이 들 확률 (내 나라만)
+  famineDays: 2,           // 흉년 동안 농부 생산이 절반
+  deathCap: 0.25,          // 하루에 죽는 사람은 전체의 25%까지
+  precious: 0.5,           // 특기 백성·특수 용병이 죽을 사람으로 뽑힐 확률 배율
+  barracksPerLand: 2,      // 병영 용병 상한: 영지 하나당 +2
+  foodPerWheat: 5,         // 식량 값: 밀 한 자루 = 식량 5
+  aiUpkeep: 1,             // 적국 용병 한 명이 하루에 먹는 식량을 금화로 (적국은 농부 대신 금화로 먹인다)
 };
 
+// 민심에 따른 세금 배율 (위에서부터 처음 맞는 줄)
+export const MOOD_TAX = [
+  { min: 80, mult: 1.15, label: '태평' },
+  { min: 50, mult: 1.0, label: '평온' },
+  { min: 30, mult: 0.8, label: '술렁임' },
+  { min: 10, mult: 0.6, label: '불만' },
+  { min: -Infinity, mult: 0.4, label: '분노' },
+];
+// 민심이 바뀌는 일
+export const MOOD_FX = { starve: -10, death: -2, defend: 5, conquer: 3, capital: 10, lost: -8, plague: -3 };
+
+// 성안 건물 (1차는 자리가 정해진 5개, 금화로 레벨만 올린다. 하루에 하나만)
+export const BUILDINGS = [
+  { id: 'house', name: '민가', what: '백성 상한 (용병 제외)', cap: [10, 16, 24], cost: [0, 120, 260], unit: '명' },
+  { id: 'barracks', name: '병영', what: '용병 상한 (영지 하나당 +2)', cap: [10, 20, 32], cost: [0, 150, 320], unit: '명' },
+  { id: 'farm', name: '농지', what: '농부 자리', cap: [4, 7, 11], cost: [0, 80, 180], unit: '명', job: 'farmer' },
+  { id: 'attic', name: '밀정의 다락방', what: '밀정 자리', cap: [2, 4, 7], cost: [0, 100, 240], unit: '명', job: 'spy' },
+  { id: 'chapel', name: '예배당', what: '사제 자리', cap: [1, 2, 4], cost: [0, 90, 200], unit: '명', job: 'priest' },
+];
+export const BUILDING = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
+
+// 백성 직업 (용병은 MERC_CLASSES)
+export const JOBS = [
+  { id: 'farmer', name: '농부', what: '식량 +4', price: 25, food: 4, building: 'farm' },
+  { id: 'spy', name: '밀정', what: '밀정 보고의 개수와 정확도를 올린다', price: 60, building: 'attic' },
+  { id: 'priest', name: '사제', what: '민심 +1/일, 역병 사망 확률 −2%p', price: 45, building: 'chapel' },
+];
+export const JOB = Object.fromEntries(JOBS.map((j) => [j.id, j]));
+export const JOB_RANDOM = [['farmer', 0.5], ['spy', 0.25], ['priest', 0.25]];
+
+// 특기 백성: 백성 지원자 한 명마다 15% 확률. 같은 특기는 겹치지 않는다
+export const TALENTS = [
+  { id: 'bounty', job: 'farmer', name: '풍년손', desc: '식량 +4 대신 +8' },
+  { id: 'irrigate', job: 'farmer', name: '물길꾼', desc: '농지의 다른 농부 모두 +1 (겹치지 않음)' },
+  { id: 'keen', job: 'spy', name: '귀밝은 자', desc: '밀정 보고 하나가 늘 정확하다' },
+  { id: 'shadow', job: 'spy', name: '그림자', desc: '적국 침범 보고에 노리는 병력까지 적는다' },
+  { id: 'healer', job: 'priest', name: '치유사', desc: '역병 사망 확률 절반' },
+  { id: 'preacher', job: 'priest', name: '설교자', desc: '민심 +1 대신 +3/일' },
+];
+export const TALENT = Object.fromEntries(TALENTS.map((t) => [t.id, t]));
+export const PEOPLE_NAMES = [
+  '한스', '모드', '엘린', '토마', '베르타', '오토', '리사', '카를', '안나', '프리다',
+  '요한', '마리', '게르트', '일제', '루돌프', '클라라', '페터', '소피', '야콥', '엘제',
+  '빌렘', '로테', '아르노', '헤드비히', '콘라트', '미나', '파울', '로자', '에밀', '도라',
+];
+
+// 밀정 보고: 밀정 수에 따른 보고 개수와 등급 (찌라시 네 등급을 그대로 쓴다)
+export const SPY_TABLE = [
+  { min: 7, n: 4, grade: 'top' },
+  { min: 5, n: 3, grade: 'high' },
+  { min: 3, n: 3, grade: 'mid' },
+  { min: 2, n: 2, grade: 'mid' },
+  { min: 1, n: 2, grade: 'low' },
+  { min: 0, n: 1, grade: 'low' },
+];
+export const REPORT_TOPICS = [
+  { id: 'market', name: '시세', icon: 'coins', what: '내일 시세를 움직일 사건의 단서' },
+  { id: 'enemy', name: '적국 침범', icon: 'eye', what: '어느 적국이 내 어느 영지를 노리는지' },
+  { id: 'merc', name: '특수 용병 소문', icon: 'sword', what: '내일 지원자 중 특수·전설 용병' },
+  { id: 'omen', name: '나라 조짐', icon: 'scroll', what: '역병이나 흉년이 다가오는지' },
+];
+
 export const DIFFICULTY = {
-  easy:   { name: '견습 군주', aiIncome: 0.5, aiThreshold: 0.86, grace: 5, aiAttacks: 1, aiStart: 0.8 },
-  normal: { name: '군주',     aiIncome: 0.65, aiThreshold: 0.76, grace: 4, aiAttacks: 1, aiStart: 1.0 },
-  hard:   { name: '폭군',     aiIncome: 0.85,  aiThreshold: 0.68, grace: 4, aiAttacks: 2, aiStart: 1.2 },
+  easy:   { name: '견습 군주', aiIncome: 0.48, aiThreshold: 0.86, grace: 5, aiAttacks: 1, aiStart: 0.8 },
+  normal: { name: '군주',     aiIncome: 0.63, aiThreshold: 0.76, grace: 4, aiAttacks: 1, aiStart: 1.0 },
+  hard:   { name: '폭군',     aiIncome: 0.77, aiThreshold: 0.68, grace: 4, aiAttacks: 2, aiStart: 1.2 },
 };
 
 export const KINGDOMS = {
@@ -76,7 +163,7 @@ export const LINKS = [
 
 // 투자 품목
 export const ITEMS = [
-  // 정기 품목 (상인이 매 턴 재고를 가지고 온다)
+  // 정기 품목 (상인이 매일 재고를 가지고 온다)
   { id: 'wheat', name: '밀', cat: '농산물', base: 12, vol: 0.06, stock: 56, icon: 'wheat' },
   { id: 'wine', name: '포도주', cat: '농산물', base: 30, vol: 0.07, stock: 28, icon: 'wine' },
   { id: 'wool', name: '양모', cat: '농산물', base: 20, vol: 0.06, stock: 50, icon: 'wool' },
@@ -90,7 +177,7 @@ export const ITEMS = [
   { id: 'cup', name: '드워프 세공 술잔', cat: '공예품', base: 110, vol: 0.08, special: true, icon: 'cup' },
   { id: 'cloak', name: '엘프 은실 망토', cat: '공예품', base: 140, vol: 0.08, special: true, icon: 'cloak' },
   { id: 'musicbox', name: '마법 오르골', cat: '공예품', base: 95, vol: 0.08, special: true, icon: 'box' },
-  // 전리품 (정벌로만 얻고, 팔기만 가능)
+  // 전리품 (출정로만 얻고, 팔기만 가능)
   { id: 'fur', name: '야만족 모피', cat: '전리품', base: 22, vol: 0.07, loot: true, icon: 'fur' },
   { id: 'tooth', name: '고블린 금니', cat: '전리품', base: 16, vol: 0.07, loot: true, icon: 'tooth' },
   { id: 'giantbone', name: '거인의 뼈', cat: '전리품', base: 60, vol: 0.07, loot: true, icon: 'bone' },
@@ -105,7 +192,7 @@ export const GOODS = ITEMS.filter((i) => !i.special && !i.loot);
 export const SPECIALS = ITEMS.filter((i) => i.special);
 
 // 시장 사건. fx: 품목 id 또는 'cat:분류' → 로그 변화량 (0.35 ≈ +42%, −0.30 ≈ −26%)
-// rumors: 찌라시 문구 (간접적인 단서). news: 다음 턴에 밝혀지는 실제 소식.
+// rumors: 밀정 보고(시세) 문구 (간접적인 단서). news: 다음 날에 밝혀지는 실제 소식.
 export const EVENTS = [
   { id: 'drought', news: '북부 평원에 가뭄이 들었다', fx: { wheat: 0.35, wine: 0.12 }, rumors: [
     '방앗간 집 아들이 요즘 물레방아가 멈춰 서서 할 일이 없다며 투덜대더군.',
@@ -190,20 +277,12 @@ export const CALM_RUMORS = [
   '이번 철엔 별일 없을 거라고 점쟁이가 하품을 하더라.',
 ];
 
-// 찌라시: 상인이 매 턴 한 등급을 들고 온다. 한 턴에 하나만 살 수 있고, 주제(시장·적국·용병)는 고른다.
+// 보고 등급: 밀정 수에 따라 정해진다 (SPY_TABLE). trust = 보고가 맞을 확률
 export const RUMOR_GRADES = [
   { id: 'low', name: '하급', weight: 0.36, base: 6, grow: 0.4, trust: 0.6 },
   { id: 'mid', name: '중급', weight: 0.32, base: 18, grow: 1.2, trust: 0.78 },
   { id: 'high', name: '상급', weight: 0.22, base: 38, grow: 2, trust: 0.92 },
   { id: 'top', name: '특급', weight: 0.1, base: 90, grow: 5, trust: 1 },
-];
-export const RUMOR_TOPICS = [
-  { id: 'market', name: '시장 소문', what: '다음 턴 시세를 움직일 사건', icon: 'coins',
-    help: { low: '단서 하나, 자주 틀린다', mid: '단서 하나, 대체로 맞다', high: '단서 최대 둘, 거의 맞다', top: '모든 사건의 단서, 반드시 맞다' } },
-  { id: 'enemy', name: '적국 동향', what: '적 군집에 숨은 용병 수', icon: 'eye',
-    help: { low: '국경 군집 하나의 분위기 (가끔 틀림)', mid: '군집 둘의 병력 범위', high: '군집 셋의 정확한 병력 + 나를 노리는 침공 계획', top: '모든 적 군집의 병력 + 모든 침공 계획' } },
-  { id: 'merc', name: '용병 소식', what: '다음 턴에 올 용병', icon: 'sword',
-    help: { low: '특수 용병이 오는지 아닌지 (가끔 틀림)', mid: '오는 특수 용병의 종류', high: '특수 용병의 종류·전투력·대략의 값', top: '다음 턴 용병 다섯 명 전부와 값' } },
 ];
 export const ENEMY_FEEL = [
   { label: '적음', lines: ['{T}엔 병사가 거의 없다더군. 성벽만 덩그러니래.', '{T} 수비대는 술판만 벌인다지. 셀 사람도 몇 없대.'] },
@@ -211,9 +290,9 @@ export const ENEMY_FEEL = [
   { label: '많음', lines: ['{T}는 창끝이 숲을 이룰 만큼 바글바글하다더군.', '{T} 병영 굴뚝이 밤낮으로 연기를 뿜는대. 병사가 넘친다나.'] },
 ];
 
-// 일반 용병: 기술 없음. 턴이 지날수록 센 종류가 열린다
+// 일반 용병: 기술 없음. 날이 지날수록 센 종류가 열린다
 // 특수 용병: 매물 한 명마다 20% 확률로 나온다 (한 번에 여러 명도 가능). 값이 비싸지만 기술이 있고 지도에서 모습이 다르다
-// 전설 용병: 특수 용병 자리에 5턴부터 가끔(15%) 대신 나온다
+// 전설 용병: 특수 용병 자리에 5일째부터 가끔(15%) 대신 나온다
 export const MERC_CLASSES = [
   { id: 'militia', name: '민병', min: 4, max: 7, unlock: 1 },
   { id: 'spear', name: '창병', min: 7, max: 11, unlock: 1 },
@@ -237,18 +316,18 @@ export const MERC_CLASSES = [
 export const MERC = Object.fromEntries(MERC_CLASSES.map((m) => [m.id, m]));
 
 // 특수 용병의 기술. 같은 종류의 효과는 겹치지 않고 가장 큰 것만 적용된다 (자기 자신에게만 붙는 효과는 각자 따로).
-// selfAtk/selfDef: 정벌·방어 때 자신 +x · squad [n, x]: n명 이상이 함께 정벌하면 자신 +x · lead: 함께 정벌하는 다른 용병 +x
-// wall: 정벌 때 적 군집 기본 방어 −x · fear: 정벌 때 적 주둔 병력 −x · aura: 방어 때 같은 군집 아군 모두 +x · survive: 져도 살아남는다
+// selfAtk/selfDef: 출정·방어 때 자신 +x · squad [n, x]: n명 이상이 함께 출정하면 자신 +x · lead: 함께 출정하는 다른 용병 +x
+// wall: 출정 때 적 영지 기본 방어 −x · fear: 출정 때 적 주둔 병력 −x · aura: 방어 때 같은 영지 아군 모두 +x · survive: 져도 살아남는다
 export const SKILLS = {
-  bulwark: { name: '철벽', icon: 'shield', desc: '방어할 때 자신의 전투력 +50%', fx: { selfDef: 0.5 } },
-  volley: { name: '일제 사격', icon: 'bow', desc: '3명 이상이 함께 정벌하면 자신의 전투력 +50%', fx: { squad: [3, 0.5] } },
-  command: { name: '지휘', icon: 'banner', desc: '함께 정벌하는 다른 용병 모두 전투력 +15%', fx: { lead: 0.15 } },
-  siege: { name: '성벽 파괴', icon: 'fire', desc: '정벌할 때 적 군집의 기본 방어력 −20%', fx: { wall: 0.2 } },
+  bulwark: { name: '철벽', icon: 'shield', desc: '수비할 때 자신의 전투력 +50%', fx: { selfDef: 0.5 } },
+  volley: { name: '일제 사격', icon: 'bow', desc: '3명 이상이 함께 출정하면 자신의 전투력 +50%', fx: { squad: [3, 0.5] } },
+  command: { name: '지휘', icon: 'banner', desc: '함께 출정하는 다른 용병 모두 전투력 +15%', fx: { lead: 0.15 } },
+  siege: { name: '성벽 파괴', icon: 'fire', desc: '출정할 때 적 영지의 기본 방어력 −20%', fx: { wall: 0.2 } },
   wings: { name: '비행 퇴각', icon: 'wing', desc: '싸움에 져도 죽지 않고 날아서 돌아온다', fx: { survive: true } },
-  rage: { name: '광폭', icon: 'fist', desc: '정벌할 때 자신의 전투력 +40%', fx: { selfAtk: 0.4 } },
-  dread: { name: '용의 공포', icon: 'fire', desc: '정벌할 때 적 주둔 병력 −30%, 자신 +20%', fx: { fear: 0.3, selfAtk: 0.2 } },
-  ward: { name: '수호 결계', icon: 'shield', desc: '방어할 때 같은 군집 아군 모두 +30%, 정벌할 때 성벽 −25%', fx: { aura: 0.3, wall: 0.25 } },
-  unbroken: { name: '불굴', icon: 'fist', desc: '방어할 때 자신 +30%, 싸움에 져도 살아남는다', fx: { selfDef: 0.3, survive: true } },
+  rage: { name: '광폭', icon: 'fist', desc: '출정할 때 자신의 전투력 +40%', fx: { selfAtk: 0.4 } },
+  dread: { name: '용의 공포', icon: 'fire', desc: '출정할 때 적 수비대 −30%, 자신 +20%', fx: { fear: 0.3, selfAtk: 0.2 } },
+  ward: { name: '수호 결계', icon: 'shield', desc: '수비할 때 같은 영지 아군 모두 +30%, 출정할 때 성벽 −25%', fx: { aura: 0.3, wall: 0.25 } },
+  unbroken: { name: '불굴', icon: 'fist', desc: '수비할 때 자신 +30%, 싸움에 져도 살아남는다', fx: { selfDef: 0.3, survive: true } },
 };
 export const skillOf = (cls) => (MERC[cls]?.skill ? SKILLS[MERC[cls].skill] : null);
 export const MERC_NAMES = [
