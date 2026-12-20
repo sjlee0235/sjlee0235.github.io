@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>군주의 장부</title>
-<meta name="claude:search" content="군주의 장부는 판타지 군주제 배경의 2D 픽셀 턴제 전략·투자 게임이다. 매 턴 찾아오는 상인에게 밀·철광석·보석 같은 물품을 사고팔고, 간접적인 찌라시로 시세를 추리하며, 용병을 고용해 지도 위 군집을 정벌하거나 방어한다. 세 적국의 수도를 모두 함락하면 승리한다. 적 주둔 병력은 보이지 않아 등급별 찌라시(하급~특급)로 정보를 사고, 배치 턴에 용병을 골라 군집을 누르면 예상 경로가 표시되며, 턴 종료 시 10초 동안 실시간 전투가 펼쳐진다. 눈 덮인 밤 숲 느낌의 치비 도트 그래픽 브라우저 게임.">
-<meta name="description" content="상인과 거래하고 찌라시로 시세를 읽어 투자하며, 용병을 배치해 군집을 정벌하는 2D 도트 턴제 판타지 전략 게임">
+<meta name="claude:search" content="군주의 장부는 판타지 군주제 배경의 2D 픽셀 턴제 국가 운영·전략·투자 게임이다. 한 턴은 하루로, 낮에는 백성이 실시간으로 돌아다니는 내 성에서 밀정 보고를 듣고 성문 모집방에서 농부·밀정·사제와 용병을 모집하며 건물을 올리고 상인과 거래한다. 자원은 금화·식량·민심 셋이고, 식량이 모자라거나 역병이 돌면 백성이 죽고 민심이 낮으면 세금이 준다. 밤에는 대륙 지도에서 용병을 맞닿은 영지로 출정시키거나 수비에 두고, 새벽에 10초 실시간 전투가 벌어진 뒤 아침 장부로 결과를 본다. 세 적국의 본성을 모두 함락하면 승리한다.">
+<meta name="description" content="낮에는 성안 살림(밀정 보고·백성 모집·식량·민심), 밤에는 작전 회의로 용병을 출정시키는 2D 도트 판타지 국가 운영 전략 게임">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="style.css">
@@ -17,8 +17,9 @@
   <main class="stage">
     <section class="mapbox" id="mapbox">
       <div class="map" id="map">
-        <canvas id="mapc" width="288" height="192" aria-label="왕국 지도"></canvas>
+        <canvas id="mapc" width="288" height="192" aria-label="내 성과 대륙 지도"></canvas>
         <div class="pins" id="pins"></div>
+        <button class="btn ghost small viewtoggle" id="viewtoggle" data-act="view" hidden>대륙 지도 보기</button>
         <div class="battlebar" id="battlebar" hidden><span id="btime">10초</span><div class="track"><i id="bfill"></i></div></div>
       </div>
       <div class="realms" id="realms"></div>

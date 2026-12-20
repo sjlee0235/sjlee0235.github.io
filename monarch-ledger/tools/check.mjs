@@ -1,7 +1,7 @@
 // 엔진 점검: node monarch-ledger/tools/check.mjs
 // 무작위 행동으로 수백 판을 돌려 규칙이 깨지지 않는지(금화 음수, 소유 불일치, 저장 후 재현 등) 확인한다.
 import * as E from '../js/engine.js';
-import { TERRITORIES, RIVALS, KINGDOMS, ITEM, GOODS, EVENTS, MERC_CLASSES, MERC } from '../js/data.js';
+import { TERRITORIES, RIVALS, KINGDOMS, ITEM, GOODS, EVENTS, MERC_CLASSES, MERC, RULES, BUILDINGS, JOB, TALENT, SPY_TABLE } from '../js/data.js';
 
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; if (fails < 20) console.log('실패:', msg); } };
@@ -24,12 +24,17 @@ function randomPlay(seed) {
   const st = E.newGame(seed, ['easy', 'normal', 'hard'][seed % 3]);
   const actions = [];
   for (let t = 0; t < 40 && !st.result; t++) {
+    const tier = SPY_TABLE.find((r) => E.spyCount(st) >= r.min);
+    ok(st.reports.length === tier.n || st.reports.length === Math.min(tier.n, st.turn + 1 >= RULES.plagueFrom ? 4 : 3), `밀정 보고 개수 (${st.reports.length} / ${tier.n})`);
+    ok(st.reports.every((r) => r.grade === tier.grade), '밀정 보고 등급');
+    const threat = RIVALS.some((k) => st.ai[k].plan.some((p) => st.terr[p.target].owner === 'P'));
+    if (threat && E.spyCount(st) >= 1) ok(st.reports[0].topic === 'enemy', '침범 계획이 있으면 첫 보고는 적국 침범');
     // 거래
     for (let i = 0; i < 6; i++) {
       const k = Math.floor(rand() * 5);
       if (k === 0) { const g = GOODS[Math.floor(rand() * GOODS.length)]; E.buyGood(st, g.id, 1 + Math.floor(rand() * 20)); }
       if (k === 1) { const ids = Object.keys(st.inv); if (ids.length) { const id = ids[Math.floor(rand() * ids.length)]; E.sell(st, id, 1 + Math.floor(rand() * st.inv[id].qty)); } }
-      if (k === 2) E.buyRumor(st, ['market', 'enemy', 'merc'][Math.floor(rand() * 3)]);
+      if (k === 2) { const r = rand(); if (r < 0.5) E.hirePerson(st, Math.floor(rand() * 3)); else if (r < 0.75) E.upgrade(st, BUILDINGS[Math.floor(rand() * 5)].id); else if (r < 0.9) E.buyFood(st, 1 + Math.floor(rand() * 30)); else E.sellFood(st, 1 + Math.floor(rand() * 10)); }
       if (k === 3) E.buyMerc(st, Math.floor(rand() * 5));
       if (k === 4 && st.market.lots.length) E.buyLot(st, 0, 1);
       ok(st.gold >= 0, `금화 음수 (턴 ${st.turn})`);
@@ -37,7 +42,14 @@ function randomPlay(seed) {
     ok(Object.values(st.market.stock).every((v) => v >= 0), '재고 음수');
     ok(st.market.mercs.every((o) => MERC[o.cls]), '용병 종류');
     ok(st.next && st.next.turn === st.turn + 1, '다음 턴 용병 예고');
-    ok(E.buyRumor(st, 'merc').ok === false || st.market.rumor.bought, '찌라시 한 턴 한 번');
+    // 성안 살림
+    ok(st.market.mercs.length === 5 && st.market.people.length === 3, '지원자 8명 (용병 5 · 백성 3)');
+    ok(st.market.people.every((o) => JOB[o.job] && (!o.talent || TALENT[o.talent].job === o.job)), '백성 지원자 직업·특기');
+    ok(st.people.length <= E.houseCap(st), '민가 상한');
+    for (const B of BUILDINGS) if (B.job) ok(E.jobCount(st, B.job) <= E.capOf(st, B.id), `${B.name} 자리`);
+    ok(st.food >= 0 && st.food <= RULES.foodMax && Number.isInteger(st.food), `식량 범위 ${st.food}`);
+    ok(st.mood >= 0 && st.mood <= 100, '민심 범위');
+    { const u1 = E.upgrade(st, 'house'), u2 = E.upgrade(st, 'farm'); ok(!(u1.ok && u2.ok), '건물은 하루 하나'); }
     for (let i = 0; i < 5; i++) E.buyMerc(st, i);
     ok(st.market.hired <= 3 && st.market.mercs.filter((o) => o.sold).length === st.market.hired, '한 턴 고용 3명까지');
     E.endTrade(st);
@@ -49,6 +61,7 @@ function randomPlay(seed) {
       const far = st.terr.find((x) => x.id !== m.at && !E.ADJ[m.at].includes(x.id));
       if (far && !m.fresh) ok(!E.order({ ...st, mercs: st.mercs.map((x) => ({ ...x })) }, m.id, far.id).ok, '두 칸 이상은 못 간다');
     }
+    const popBefore = E.population(st);
     const posBefore = new Map(st.mercs.map((m) => [m.id, m.at]));
     const freshIds = new Set(st.mercs.filter((m) => m.fresh).map((m) => m.id));
     const before = JSON.stringify(st);
@@ -59,6 +72,12 @@ function randomPlay(seed) {
     E.endDeploy(replay);
     ok(JSON.stringify(replay) === JSON.stringify(st), `재현 불일치 (턴 ${st.turn})`);
     // 불변 조건
+    if (st.report.home) {
+      const h = st.report.home;
+      ok(h.deaths.length <= Math.max(1, Math.floor(popBefore * RULES.deathCap)) || h.deaths.length === 0, `하루 사망 25% 이하 (${h.deaths.length}/${popBefore})`);
+      ok(h.foodAfter === st.food, '식량 기록');
+      ok(!h.starved || h.foodAfter === 0, '굶주리면 식량 0');
+    }
     for (const m of st.mercs) {
       ok(st.result === 'lose' || (st.terr[m.at].owner === 'P' && m.atk == null), `용병은 내 군집에 있어야 한다 (${st.result} ${m.cls} at ${m.at} owner ${st.terr[m.at].owner} atk ${m.atk})`);
       const b = posBefore.get(m.id);
