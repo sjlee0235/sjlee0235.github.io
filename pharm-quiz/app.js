@@ -104,9 +104,9 @@
 
   function partById(id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].id === id) return PARTS[i]; return null; }
   function isReady(id) { var d = DATA[id]; return !!(d && d.ox && d.ox.length && d.mcq && d.mcq.length); }
-  // 랜덤 모의고사: 전 파트가 들어가도 MOCK_OPEN을 true로 바꾸기 전까지는 잠가 둔다
-  var MOCK_OPEN = false;
-  function mockReady() { return MOCK_OPEN && PARTS.every(function (p) { return isReady(p.id); }); }
+  // 랜덤 모의고사(mock.js): 모든 파트에 실전형(x) 문항이 충분하면 열린다
+  var mock = null;
+  function mockReady() { return !!mock && mock.ready(); }
   function mockTotal() { return PARTS.reduce(function (s, p) { return s + p.mock; }, 0); }
 
   // 문제 데이터가 들어오면(입장 코드 확인 후) 사용할 수 없는 파트/유형 정리
@@ -117,10 +117,12 @@
   }
 
   // ───── 화면 전환 ─────
-  var screens = ['home', 'gate', 'subject', 'syn', 'hbparts', 'hbtype', 'bctype', 'bcparts', 'anparts', 'pcparts', 'pctype', 'plparts', 'pltype', 'mbparts', 'parts', 'type', 'quiz', 'result'];
+  var screens = ['home', 'gate', 'subject', 'syn', 'hbparts', 'hbtype', 'bctype', 'bcparts', 'anparts', 'pcparts', 'pctype', 'plparts', 'pltype', 'mbparts', 'parts', 'type', 'quiz', 'result', 'mockcover', 'mock', 'mockresult'];
   function show(name) {
     screens.forEach(function (s) { $('screen-' + s).hidden = s !== name; });
+    document.body.classList.toggle('exam-mode', name === 'mock');
     if (name === 'home') renderHome();
+    if (name === 'mockcover') mock.cover();
     if (name === 'parts') renderParts();
     if (name === 'type') renderType();
     if (name === 'syn') renderSyn();
@@ -563,7 +565,9 @@
       grid.appendChild(b);
     });
     $('btn-parts-next').disabled = state.parts.length === 0;
+    $('btn-mock').hidden = !mockReady();
   }
+  $('btn-mock').addEventListener('click', function () { show('mockcover'); });
   $('btn-parts-next').addEventListener('click', function () { if (state.parts.length) show('type'); });
 
   // ───── 3. 유형 선택 ─────
@@ -571,8 +575,8 @@
     $('type-parts-label').textContent = '선택한 파트: ' + partNames(state.parts);
     var mockOk = mockReady();
     $('mock-desc').textContent = mockOk
-      ? '전 파트 · 국시 비율대로 ' + mockTotal() + '문제 (선택한 파트와 무관)'
-      : '국시 비율대로 약 ' + mockTotal() + '문제 · 전 파트 오픈 후 이용 가능';
+      ? '전 파트 ' + mockTotal() + '문제 · 3교시 시험지 형식 (선택한 파트와 무관)'
+      : '3교시 시험지 형식 ' + mockTotal() + '문제 · 준비중';
     document.querySelectorAll('.type-card[data-type]').forEach(function (c) {
       var t = c.getAttribute('data-type');
       c.disabled = t === 'mock' && !mockOk;
@@ -582,7 +586,7 @@
       chk.textContent = c.disabled ? '🔒' : '';
     });
     var sum = '';
-    if (state.type === 'mock') sum = '총 ' + mockTotal() + '문제 · 국시와 같은 파트 순서';
+    if (state.type === 'mock') sum = '총 ' + mockTotal() + '문제 · 제출한 뒤 한 번에 채점';
     else if (state.type) sum = '총 ' + countFor(state.type) + '문제 · 순서 랜덤';
     $('type-summary').textContent = sum;
     $('btn-type-next').disabled = !state.type;
@@ -597,7 +601,9 @@
       save(); renderType();
     });
   });
-  $('btn-type-next').addEventListener('click', function () { if (state.type) startQuiz(); });
+  $('btn-type-next').addEventListener('click', function () {
+    if (state.type === 'mock') show('mockcover'); else if (state.type) startQuiz();
+  });
 
   // ───── 4. 퀴즈 ─────
   // 합성학 해설: "Ketamine(케타민) · 1장 전신마취약물" + 두 자료의 이야기
@@ -677,11 +683,19 @@
   }
   // 한 묶음(qs)에서 n문제 고르기 (다시 풀기 규칙 적용)
   function pickItems(pool, part, kind, qs, n) {
-    var ids = qs.map(function (_, i) { return part + ':' + kind + ':' + i; });
-    var prio = function (id) { return (qs[+id.split(':').pop()] || {}).past ? 1 : 0; };
-    var isAdv = function (id) { return !!(qs[+id.split(':').pop()] || {}).adv; };
-    return pickMix(pool, ids, n, prio, isAdv).map(function (id) {
-      return { part: part, kind: kind, q: qs[+id.split(':').pop()], pool: pool, id: id };
+    // 실전형 문항은 고유 키(k)로, 나머지는 순번으로 기억한다
+    var by = {};
+    var ids = qs.map(function (q, i) { var id = part + ':' + kind + ':' + (q.k || i); by[id] = q; return id; });
+    var prio = function (id) { return by[id].past ? 1 : 0; };
+    var isAdv = function (id) { return !!by[id].adv; };
+    // 실전형(x) 문항이 있으면 안 풀었거나 틀린 것부터 60%까지 먼저 채운다
+    var h = hist[pool] || { seen: [], wrong: [] };
+    var todo = ids.filter(function (id) { return by[id].x && (h.seen.indexOf(id) < 0 || h.wrong.indexOf(id) > -1); });
+    var nx = Math.round(n * 0.6), a = pick(pool, todo, nx), used = {};
+    a.forEach(function (id) { used[id] = true; });
+    var rest = ids.filter(function (id) { return !used[id] && !(a.length === nx && by[id].x); });
+    return a.concat(pickMix(pool, rest, n - a.length, prio, isAdv)).map(function (id) {
+      return { part: part, kind: kind, q: by[id], pool: pool, id: id };
     });
   }
   function buildQuestions() {
@@ -776,13 +790,6 @@
         }));
       });
       return shuffle(list);
-    }
-    if (state.type === 'mock') {
-      // 파트 순서대로, 각 파트에서 국시 비율만큼 5지선다 선정
-      PARTS.forEach(function (p) {
-        list = list.concat(shuffle(pickItems('pharm:' + p.id + ':mcq', p.id, 'mcq', DATA[p.id].mcq, p.mock)));
-      });
-      return list;
     }
     state.parts.forEach(function (id) {
       list = list.concat(pickItems('pharm:' + id + ':' + state.type, id, state.type, DATA[id][state.type], PER_PART[state.type]));
@@ -897,6 +904,7 @@
     } else {
       var p = partById(it.part);
       meta = '<span class="tag">' + p.emoji + ' ' + esc(p.name) + '</span>';
+      if (q.x) meta += '<span class="tag">📝 실전형</span>';
       if (q.tag === 'red') meta += '<span class="tag red">🆕 2026 개정</span>';
       if (q.tag === 'hl') meta += '<span class="tag hl">⭐ 중요</span>';
     }
@@ -1035,7 +1043,7 @@
       : isMb ? '미생물학 · ' + mbNames(state.mbParts)
       : isBc ? '생화학 · ' + BC_LABEL[state.bcType] + (state.bcType === 'blank' ? ' · ' + bcPartNames(state.bcParts) : '')
       : isHb ? '생약학 · ' + hbNames(state.hbParts) + ' · ' + HB_LABEL[state.hbType]
-      : state.type === 'mock' ? '랜덤 모의고사' : partNames(state.parts) + ' · ' + TYPE_LABEL[state.type];
+      : partNames(state.parts) + ' · ' + TYPE_LABEL[state.type];
     $('result-sub').textContent = label + ' · 정답률 ' + pct + '%';
 
     // 파트별 정답률
@@ -1101,6 +1109,13 @@
 
   $('btn-home').addEventListener('click', function () { show('home'); });
   $('btn-retry').addEventListener('click', startQuiz);
+
+  // ───── 랜덤 모의고사 (mock.js) ─────
+  mock = window.initMock({
+    $: $, esc: esc, PARTS: PARTS, part: partById, data: function () { return DATA; }, show: show, toast: toast, pick: pick,
+    seen: function (pool) { return (hist[pool] || { seen: [] }).seen; }, record: recordHist, whyHtml: whyHtml,
+    last: function (l) { state.last = l; save(); }
+  });
 
   // 시작
   show('home');
