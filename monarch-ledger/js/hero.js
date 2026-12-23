@@ -116,6 +116,12 @@ export const HERO = {
   dragon: { build: 'plate', head: 'dragon', armor: CRIMSON, trim: GOLD, weapon: 'lance', cape: BLACKP },
   archmage: { build: 'robe', head: 'wizard', hc: BLUE, cloth: BLUE, beard: WHITE, weapon: 'staff', orb: ORB_C, trim: GOLD },
   titan: { build: 'big', head: 'titan', skin: TAN, beard: BLACKH, armor: BRASS, cloth: LEATH, weapon: 'club' },
+  // 군주 (왕관 + 머리 모양)
+  lordLion: { build: 'plate', head: 'royal', hair: BLOND, beard: BLOND, armor: STEEL, trim: GOLD, weapon: 'sword', shield: 'kite', cape: BLUE },
+  lordCoin: { build: 'robe', head: 'royal', hair: BLACKH, mustache: true, cloth: PURPLE, trim: GOLD, weapon: 'purse', skin: TAN },
+  lordSaint: { build: 'robe', head: 'royal', hair: WHITE, long: true, cloth: WHITE, trim: GOLD, weapon: 'staff', orb: ORB_C },
+  lordShade: { build: 'light', head: 'royal', hair: BLACKH, long: true, armor: BLACKP, cloth: BLACKP, weapon: 'dagger', cape: PURPLE, dark: true },
+  lordDrake: { build: 'plate', head: 'royal', hair: CRIMSON, long: true, armor: CRIMSON, trim: GOLD, weapon: 'lance', cape: BLACKP, horns: true },
   // 백성
   farmer: { build: 'cloth', head: 'straw', hc: ['#8a6a20', '#c8a040', '#ecd078', '#fff4b8'], cloth: ['#3a4a22', '#5a7034', '#7e9a4a', '#a8c070'], pants: BROWN, hair: LEATH, weapon: 'hoe' },
   spy: { build: 'cloth', head: 'hood', hc: BLACKP, cloth: BLACKP, pants: BLACKP, weapon: 'dagger', scarf: null, mask: true },
@@ -393,6 +399,22 @@ function drawHead(p, D, F) {
       p.rect(x, y + 3, w, 1, BRASS[0]);
       const HN = ['#9c8a68', '#d8c8a0', '#f6ecd0'];
       p.rect(x - 2, y - 1, 2, 3, HN[2]); p.set(x - 3, y - 2, HN[1]); p.rect(x + w, y - 1, 2, 3, HN[1]); p.set(x + w + 2, y - 2, HN[0]);
+      break;
+    }
+    case 'royal': {
+      const Hh = D.hair;
+      if (D.long) { p.rect(x - 1, y + 3, 3, h + 3, Hh[2]); p.rect(x + w - 2, y + 3, 3, h + 3, Hh[1]); p.rect(x + w, y + 3, 1, h + 3, Hh[0]); }
+      face(p, x + 1, y + 3, w - 2, h - 3, S, { eyeY: 4, eye: D.dark ? '#7a3ac0' : EYE, blush: !D.dark });
+      block(p, x, y + 1, w, 4, Hh, { r: 1, rb: false, hiH: 1 });
+      p.rect(x, y + 4, 2, 4, Hh[2]); p.rect(x + w - 2, y + 4, 2, 4, Hh[0]); p.rect(x + 3, y + 4, 3, 1, Hh[1]);
+      if (D.beard) { beard(p, cx, y + 9, w - 2, 5, D.beard); p.rect(Math.floor(cx) - 2, y + 10, 4, 1, D.beard[0]); }
+      if (D.mustache) { p.rect(Math.floor(cx) - 3, y + 9, 3, 1, Hh[1]); p.rect(Math.floor(cx) + 1, y + 9, 3, 1, Hh[1]); }
+      // 왕관
+      const C = D.dark ? ['#3c3a58', '#7a789a', '#b8b6d0', '#ffffff'] : GOLD;
+      p.rect(x, y, w, 2, C[1]); p.rect(x, y, w, 1, C[2]); p.rect(x, y + 1, w, 1, C[0]);
+      for (const k of [0, 5, w - 2]) { p.rect(x + k, y - 2, 2, 2, C[2]); p.set(x + k, y - 2, C[3]); p.set(x + k + 1, y - 1, C[0]); }
+      p.set(x + 3, y, RED[3]); p.set(x + w - 4, y, RED[3]); p.rect(Math.floor(cx) - 1, y, 2, 1, D.dark ? ORB_V[2] : ORB_C[1]);
+      if (D.horns) { p.rect(x - 2, y - 1, 2, 2, '#e8dcc0'); p.rect(x - 3, y - 4, 2, 3, '#e8dcc0'); p.rect(x + w, y - 1, 2, 2, '#a89070'); p.rect(x + w + 1, y - 4, 2, 3, '#a89070'); }
       break;
     }
     case 'straw': {

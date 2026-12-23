@@ -3,6 +3,8 @@
 import * as E from '../js/engine.js';
 import { TERRITORIES, RIVALS, KINGDOMS, ITEM, GOODS, EVENTS, MERC_CLASSES, MERC, RULES, BUILDINGS, JOB, TALENT, SPY_TABLE } from '../js/data.js';
 
+import { LORDS, EDICTS, EDICT, VISITS, VISIT, QUESTS, TACTICS, FATES, FX_KEYS, RANKS, LEGACY, DEEDS } from '../js/content.js';
+
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; if (fails < 20) console.log('실패:', msg); } };
 
@@ -18,17 +20,50 @@ const seen = new Set([0]); const q = [0];
 while (q.length) for (const n of E.ADJ[q.shift()]) if (!seen.has(n)) { seen.add(n); q.push(n); }
 ok(seen.size === TERRITORIES.length, '모든 군집이 이어져 있어야 한다');
 
+// 칙령·군주·알현·과제 자료 점검
+for (const x of [...LORDS, ...EDICTS, ...FATES]) for (const k of Object.keys(x.fx)) ok(FX_KEYS.includes(k), `${x.id}: 모르는 효과 ${k}`);
+for (const l of LEGACY) l.cost.forEach((_, i) => { for (const k of Object.keys(l.fx?.(i + 1) || {})) ok(FX_KEYS.includes(k), `${l.id}: 모르는 효과 ${k}`); });
+for (const l of LORDS) if (l.unlock) ok(DEEDS.some((d) => d.id === l.unlock), `${l.id}: 여는 업적이 없다`);
+const OUT = ['p', 'say', 'gold', 'food', 'mood', 'fame', 'steam', 'merc', 'person', 'item', 'train', 'best', 'truce', 'reveal'];
+for (const v of VISITS) {
+  ok(v.o.length >= 2 && v.o.some((o) => !o.cost && !o.out.some((x) => x.person)), `${v.id}: 언제나 고를 수 있는 선택이 있어야 한다`);
+  for (const o of v.o) {
+    ok(Math.abs(o.out.reduce((a, x) => a + x.p, 0) - 1) < 1e-9, `${v.id}/${o.t}: 확률 합 1`);
+    for (const x of o.out) { ok(Object.keys(x).every((k) => OUT.includes(k)), `${v.id}/${o.t}: 모르는 결과`); if (x.item) ok(ITEM[x.item[0]], `${v.id}: 없는 품목 ${x.item[0]}`); }
+  }
+}
+
 function randomPlay(seed) {
   let r = seed;
   const rand = () => ((r = (r * 1103515245 + 12345) >>> 0) / 4294967296);
-  const st = E.newGame(seed, ['easy', 'normal', 'hard'][seed % 3]);
+  const st = E.newGame(seed, ['easy', 'normal', 'hard', 'blood'][seed % 4], { lord: LORDS[seed % 5].id, fate: seed % 7 === 0 ? FATES[seed % FATES.length].id : null, legacy: seed % 3 ? {} : { vault: 2, blade: 3, oracle: 1, charter: 1, heralds: 2, guard: 1 } });
   const actions = [];
   for (let t = 0; t < 40 && !st.result; t++) {
-    const tier = SPY_TABLE.find((r) => E.spyCount(st) >= r.min);
+    const tier = SPY_TABLE.find((r) => E.spyPower(st) >= r.min);
     ok(st.reports.length === tier.n || st.reports.length === Math.min(tier.n, st.turn + 1 >= RULES.plagueFrom ? 4 : 3), `밀정 보고 개수 (${st.reports.length} / ${tier.n})`);
     ok(st.reports.every((r) => r.grade === tier.grade), '밀정 보고 등급');
     const threat = RIVALS.some((k) => st.ai[k].plan.some((p) => st.terr[p.target].owner === 'P'));
     if (threat && E.spyCount(st) >= 1) ok(st.reports[0].topic === 'enemy', '침범 계획이 있으면 첫 보고는 적국 침범');
+    // 칙령 · 알현 · 과제
+    ok(st.quests.length <= 3 && new Set(st.quests.map((q) => q.id)).size === st.quests.length, '과제는 겹치지 않게 세 개까지');
+    if (st.turn === 1 && st.legacy.charter) ok(st.draft?.length === 3, '왕가의 칙서로 칙령을 고르고 시작');
+    let guard = 0;
+    while (st.draft && guard++ < 20) {
+      ok(new Set(st.draft).size === st.draft.length && st.draft.every((id) => st.edicts.filter((x) => x === id).length < EDICT[id].max), '칙령 후보');
+      if (rand() < 0.3) E.redrawEdicts(st);
+      const n = st.edicts.length; ok(E.pickEdict(st, Math.floor(rand() * st.draft.length)).ok && st.edicts.length === n + 1, '칙령 고르기');
+    }
+    ok(guard < 20 && !st.drafts, '칙령을 모두 골라야 한다');
+    if (st.visit) {
+      ok(VISIT[st.visit.id].o.some((_, i) => !E.visitBlock(st, i)), `${st.visit.id}: 고를 수 있는 선택이 있어야 한다`);
+      const n = VISIT[st.visit.id].o.length;
+      for (let i = Math.floor(rand() * n), k = 0; k < n; k++, i = (i + 1) % n) if (E.answerVisit(st, i).ok) break;
+      ok(st.visit.done && !E.answerVisit(st, 0).ok, '알현은 한 번만 답한다');
+      ok(st.gold >= 0 && st.food >= 0 && st.mood >= 0 && st.mood <= 100, `알현 뒤 자원 (${st.visit.id})`);
+    }
+    for (let i = st.quests.length - 1; i >= 0; i--) { const p = E.questProgress(st, st.quests[i]); ok(E.claimQuest(st, i).ok === p.done, '과제 상 받기'); }
+    if (rand() < 0.3) { const g = st.gold, c = E.callCost(st), r = E.callMercs(st); ok(r.ok ? st.gold === g - c : st.gold === g, '지원자 다시 부르기 값'); }
+    for (const m of st.mercs) ok(m.power === Math.round(m.base * RANKS[m.rank].mul) && m.wins >= RANKS[m.rank].wins, `계급 전투력 (${m.name})`);
     // 거래
     for (let i = 0; i < 6; i++) {
       const k = Math.floor(rand() * 5);
@@ -61,6 +96,8 @@ function randomPlay(seed) {
       const far = st.terr.find((x) => x.id !== m.at && !E.ADJ[m.at].includes(x.id));
       if (far && !m.fresh) ok(!E.order({ ...st, mercs: st.mercs.map((x) => ({ ...x })) }, m.id, far.id).ok, '두 칸 이상은 못 간다');
     }
+    for (const T of new Set(st.mercs.filter((m) => m.atk != null).map((m) => m.atk))) E.setTactic(st, T, TACTICS[Math.floor(rand() * 3)].id);
+    E.setDrum(st, Math.floor(rand() * 3));
     const popBefore = E.population(st);
     const posBefore = new Map(st.mercs.map((m) => [m.id, m.at]));
     const freshIds = new Set(st.mercs.filter((m) => m.fresh).map((m) => m.id));
@@ -72,6 +109,12 @@ function randomPlay(seed) {
     E.endDeploy(replay);
     ok(JSON.stringify(replay) === JSON.stringify(st), `재현 불일치 (턴 ${st.turn})`);
     // 불변 조건
+    for (const b of st.report.battles) if (b.att === 'P') {
+      if (b.win) ok(b.dead.length <= (b.tactic === 'charge' ? 1 : 0), '이기면 돌격 때만 한 명까지 전사');
+      else { ok(b.dead.length + b.saved.length === b.nAtt, '실패한 출정대의 생사'); if (b.tactic === 'careful') ok(b.dead.length <= Math.floor(b.nAtt / 2), '신중한 작전은 절반이 산다'); }
+    }
+    ok(st.streak >= 0 && st.streak <= 5, '기세 0~5');
+    if (st.report.battles.some((b) => b.att === 'P' && !b.win)) ok(st.streak === 0, '출정 실패면 기세 0');
     if (st.report.home) {
       const h = st.report.home;
       ok(h.deaths.length <= Math.max(1, Math.floor(popBefore * RULES.deathCap)) || h.deaths.length === 0, `하루 사망 25% 이하 (${h.deaths.length}/${popBefore})`);
@@ -118,5 +161,18 @@ for (let s = 1; s <= 300; s++) {
   if (st.result === 'lose') loses++;
 }
 ok(MERC_CLASSES.length >= 8, '용병 종류');
+for (let i = 1; i <= 40; i++) { const g = E.newGame(i, 'normal'); const n = [...g.mercs, ...g.market.mercs].map((m) => m.name); ok(new Set(n).size === n.length, '용병·지원자 이름 겹침 없음'); g.gold = 999; ok(E.callMercs(g).ok, '새 지원자'); const k = [...g.mercs, ...g.market.mercs].map((m) => m.name); ok(new Set(k).size === k.length, '새 지원자 이름 겹침 없음'); }
+// 예전 저장(v4) 옮기기
+{
+  const old = E.newGame(5, 'normal');
+  for (const k of ['m', 'level', 'fame', 'edicts', 'drafts', 'draft', 'redraws', 'streak', 'tactic', 'drum', 'visit', 'calls', 'quests', 'deeds', 'lord', 'legacy', 'fate', 'day']) delete old[k];
+  for (const m of old.mercs) { delete m.base; delete m.rank; }
+  old.v = 4;
+  const s = E.migrate(old);
+  ok(s && s.v === E.SAVE_VERSION && s.quests.length === 3, '예전 저장 옮기기');
+  E.endTrade(s); ok(E.endDeploy(s).ok && E.nextTurn(s).ok, '옮긴 저장으로 하루 진행');
+}
+const sc = E.score(E.newGame(1, 'normal')); ok(sc.crowns >= 0 && Number.isFinite(sc.total), '점수 계산');
+{ const g = E.newGame(3, 'normal'); g.turn = 5; ok(E.score(g).crowns >= 1, '닷새를 버티면 조각 하나는 받는다'); g.phase = 'trade'; g.gift = { gold: 10, at: 0 }; const was = g.gold; ok(E.takeGift(g).ok && g.gold === was + 10 && !E.takeGift(g).ok, '금화 주머니는 한 번만'); }
 console.log(`무작위 300판 (승 ${wins}, 패 ${loses}) — ${fails ? `실패 ${fails}건` : '모든 점검 통과'}`);
 process.exit(fails ? 1 : 0);

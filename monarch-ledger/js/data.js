@@ -116,9 +116,10 @@ export const REPORT_TOPICS = [
 ];
 
 export const DIFFICULTY = {
-  easy:   { name: '견습 군주', aiIncome: 0.48, aiThreshold: 0.86, grace: 5, aiAttacks: 1, aiStart: 0.8 },
-  normal: { name: '군주',     aiIncome: 0.63, aiThreshold: 0.76, grace: 4, aiAttacks: 1, aiStart: 1.0 },
-  hard:   { name: '폭군',     aiIncome: 0.77, aiThreshold: 0.68, grace: 4, aiAttacks: 2, aiStart: 1.2 },
+  easy:   { name: '견습 군주', aiIncome: 0.7, aiThreshold: 0.86, grace: 5, aiAttacks: 1, aiStart: 0.8, score: 0.7 },
+  normal: { name: '군주',     aiIncome: 1.1, aiThreshold: 0.76, grace: 4, aiAttacks: 1, aiStart: 1.0, score: 1 },
+  hard:   { name: '폭군',     aiIncome: 1.35, aiThreshold: 0.68, grace: 4, aiAttacks: 2, aiStart: 1.2, score: 1.4 },
+  blood:  { name: '피의 맹세', aiIncome: 1.85, aiThreshold: 0.64, grace: 3, aiAttacks: 2, aiStart: 1.35, score: 1.9 },
 };
 
 export const KINGDOMS = {
