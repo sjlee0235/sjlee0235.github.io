@@ -413,6 +413,17 @@ button { font: inherit; color: inherit; }
 .why-sum { margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13.5px; }
 .why-sum p { color: var(--muted); }
 .rv-why { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.lab-ref { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.lab-h { margin-bottom: 4px; font-size: 13.5px; font-weight: 800; }
+.lab-ref dl { margin: 0; }
+.lab-ref dl > div { display: grid; grid-template-columns: minmax(84px, 26%) 1fr; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--border); font-size: 13.5px; line-height: 1.5; }
+.lab-ref dl > div:first-child { border-top: 0; }
+.lab-ref dt { color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
+.lab-ref dd { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; }
+.lab-ref dd b { font-weight: 800; }
+.lab-ref dd b.off { color: var(--bad, #e11d48); }
+.lab-ref dd i { font-style: normal; }
+.lab-ref dd span { color: var(--muted); }
 .why-struct { margin-top: 8px; max-width: 260px; }
 .why.wrong-part { background: var(--bad-bg, rgba(225, 29, 72, 0.08)); border: 1px solid var(--bad-border, rgba(225, 29, 72, 0.3)); }
 .why.wrong-part .why-h { color: var(--bad, #e11d48); }
@@ -497,8 +508,6 @@ button { font: inherit; color: inherit; }
 .cv-notes b { display: block; width: max-content; margin: -32px auto 8px; padding: 3px 18px; background: #fff; border: 1px solid #6b6876; border-radius: 999px; font-size: 14px; }
 .cv-notes ol { margin: 0; padding-left: 20px; line-height: 1.75; }
 .cv-foot { margin: 22px 0 0; font-size: 12.5px; color: #66636f; }
-.cv-limit { margin-top: 18px; }
-.cv-limit > span { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--primary-soft); }
 .seg button { flex: 1; padding: 10px 4px; border: 0; border-radius: 11px; background: none; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
 .seg button.on { background: var(--surface-solid); color: var(--primary); box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.3); }

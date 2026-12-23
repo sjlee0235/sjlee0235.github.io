@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#6d5dfc">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💊</text></svg>">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="style.css?v=82">
+  <link rel="stylesheet" href="style.css?v=83">
 </head>
 <body>
   <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -390,7 +390,7 @@
       </header>
       <button class="mock-entry" id="btn-mock" hidden>
         <span class="me-no">3교시</span>
-        <span class="me-body"><strong>랜덤 모의고사</strong><small>전 범위 77문제 · 실제 시험지 형식 · OMR 답안지</small></span>
+        <span class="me-body"><strong>랜덤 모의고사</strong><small>전 범위 77문제 · 75분 · 실제 시험지 형식 · OMR 답안지</small></span>
         <span class="me-go" aria-hidden="true">→</span>
       </button>
       <div class="part-grid" id="part-grid"></div>
@@ -416,11 +416,6 @@
         <button class="type-card" data-type="mcq">
           <span class="type-icon">①②③</span>
           <span class="type-body"><strong>5지선다</strong><small>파트별 10문제 랜덤</small></span>
-          <span class="check" aria-hidden="true"></span>
-        </button>
-        <button class="type-card" data-type="mock">
-          <span class="type-icon">📝</span>
-          <span class="type-body"><strong>랜덤 모의고사</strong><small id="mock-desc">3교시 시험지 형식 77문제</small></span>
           <span class="check" aria-hidden="true"></span>
         </button>
       </div>
@@ -457,8 +452,8 @@
       <div class="xp-cover">
         <div class="cv-no">3교시</div>
         <p class="cv-sub">약사 국가시험 대비</p>
-        <h2>실전 모의고사 문제지</h2>
-        <p class="cv-subject">임상·실무약학1 <span>77문항</span></p>
+        <h2>모의고사 문제지</h2>
+        <p class="cv-subject">임상·실무약학1 <span>77문항 · 75분</span></p>
         <p class="cv-bar">각 문제에서 가장 적합한 답 하나만 선택하는 최선답형 시험입니다.</p>
         <div class="cv-notes">
           <b>유의사항</b>
@@ -470,11 +465,6 @@
           </ol>
         </div>
         <p class="cv-foot">학습용으로 새로 만든 문제이며 실제 국가시험 문제지가 아닙니다.</p>
-      </div>
-      <div class="cv-limit"><span>시험 시간</span>
-        <div class="seg" id="mk-limit">
-          <button type="button" data-min="60">60분</button><button type="button" data-min="75">75분</button><button type="button" data-min="90">90분</button><button type="button" data-min="0">제한 없음</button>
-        </div>
       </div>
       <div class="card mk-resume" id="mk-resume" hidden><span id="mk-resume-text"></span><button class="btn btn-primary btn-sm" id="mk-continue">이어서 풀기</button></div>
       <footer class="nav">
@@ -552,11 +542,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data/parts.js?v=82"></script>
-  <script src="gate.js?v=82"></script>
-  <script src="mock.js?v=82"></script>
-  <script src="app.js?v=82"></script>
-  <script src="comments-config.js?v=82"></script>
-  <script type="module" src="comments.js?v=82"></script>
+  <script src="data/parts.js?v=83"></script>
+  <script src="gate.js?v=83"></script>
+  <script src="mock.js?v=83"></script>
+  <script src="app.js?v=83"></script>
+  <script src="comments-config.js?v=83"></script>
+  <script type="module" src="comments.js?v=83"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* 랜덤 모의고사 (3교시 임상·실무약학1 형식)
  * - 표지 → 문제지(2단 편집, 쪽 단위) + OMR 답안지 + 남은 시간 → 제출 → 채점표·해설
- * - 문항은 실전형(x) 문항에서만 뽑고, 아직 안 나온 문항을 먼저 쓴다. 두 문제짜리 사례(set)는 묶어서 낸다.
+ * - 문항은 사례(x) 문항에서만 뽑고, 아직 안 나온 문항을 먼저 쓴다. 약 80%는 출제된 개념, 20%는 추가 개념(n)이다.
+ * - 시험 시간은 75분으로 고정한다. 두 문제짜리 사례(set)는 묶어서 낸다.
  * - 풀던 답안은 브라우저(localStorage pharmquiz-mock)에 저장되어 이어서 볼 수 있다.
  */
 window.initMock = function (dep) {
@@ -15,9 +16,9 @@ window.initMock = function (dep) {
   var iu = ORDER.indexOf('urology'), io = ORDER.indexOf('obgyn');
   if (iu > io && io > -1) { ORDER.splice(iu, 1); ORDER.splice(io, 0, 'urology'); }
 
-  var ex = null;      // { items, ans, flag, left, limit, page, pages, end }
+  var ex = null;      // { items, ans, flag, left, page, pages, end }
   var timer = null;
-  var limit = 75;     // 분 (0 = 제한 없음)
+  var LIMIT = 75;     // 분
 
   function xs(pid) {
     var d = dep.data()[pid];
@@ -31,7 +32,9 @@ window.initMock = function (dep) {
   }
 
   // ───── 출제 ─────
-  function pickPart(pid, n) {
+  var NEW = 0.2;      // 추가 개념 문항 비율
+  function plan(pid) {
+    var n = dep.part(pid).mock;
     var pool = 'mock:' + pid, singles = [], groups = {};
     xs(pid).forEach(function (q) {
       if (q.set) (groups[q.set] = groups[q.set] || []).push(q); else singles.push(q);
@@ -43,8 +46,21 @@ window.initMock = function (dep) {
     // 새 사례가 모자라고 새 단독 문항이 넉넉하면 단독 문항으로 채운다
     while (ns > gIds.filter(fresh).length && sIds.filter(fresh).length >= n - (ns - 1) * 2) ns--;
     while (sIds.length < n - ns * 2 && ns < gIds.length) ns++;
-    var gs = dep.pick(pool, gIds, ns), ss = dep.pick(pool, sIds, n - ns * 2);
-    var out = [];
+    var gs = dep.pick(pool, gIds, ns), nw = {};
+    singles.forEach(function (q) { if (q.n) nw[idOf(pid, q)] = true; });
+    var p = {
+      left: n - ns * 2, setNew: 0,
+      news: sIds.filter(function (id) { return nw[id]; }), base: sIds.filter(function (id) { return !nw[id]; })
+    };
+    gs.forEach(function (g) { groups[g].forEach(function (q) { if (q.n) p.setNew++; }); });
+    p.max = Math.min(p.left, p.news.length);
+    p.min = Math.max(0, p.left - p.base.length);
+    p.q = Math.max(p.min, Math.min(p.max, Math.max(0, Math.round(n * NEW) - p.setNew)));
+    p.done = function () { return finish(pid, pool, singles, groups, gIds, gs, p); };
+    return p;
+  }
+  function finish(pid, pool, singles, groups, gIds, gs, p) {
+    var ss = dep.pick(pool, p.news, p.q).concat(dep.pick(pool, p.base, p.left - p.q)), out = [];
     singles.forEach(function (q) { var id = idOf(pid, q); if (ss.indexOf(id) > -1) out.push(find(id)); });
     gIds.forEach(function (g) {
       if (gs.indexOf(g) > -1) groups[g].forEach(function (q) { out.push(find(idOf(pid, q))); });
@@ -52,9 +68,16 @@ window.initMock = function (dep) {
     return out;
   }
   function compose() {
-    var list = [];
-    ORDER.forEach(function (pid) { list = list.concat(pickPart(pid, dep.part(pid).mock)); });
-    return list;
+    var ps = ORDER.map(plan), total = PARTS.reduce(function (s, p) { return s + p.mock; }, 0);
+    // 파트별 반올림으로 생긴 차이를 메워 전체의 추가 개념 비율을 20%로 맞춘다
+    var gap = Math.round(total * NEW) - ps.reduce(function (s, p) { return s + p.setNew + p.q; }, 0);
+    while (gap) {
+      var d = gap > 0 ? 1 : -1;
+      var can = ps.filter(function (p) { return d > 0 ? p.q < p.max : p.q > p.min; });
+      if (!can.length) break;
+      can[Math.floor(Math.random() * can.length)].q += d; gap -= d;
+    }
+    return ps.reduce(function (list, p) { return list.concat(p.done()); }, []);
   }
 
   // ───── 저장 ─────
@@ -63,14 +86,17 @@ window.initMock = function (dep) {
       var s = JSON.parse(localStorage.getItem(KEY));
       if (!s || !s.ids || !s.ids.length) return null;
       var items = s.ids.map(find);
-      return items.every(Boolean) ? { items: items, ans: s.ans || {}, flag: s.flag || {}, left: s.left, limit: s.limit, page: s.page || 0 } : null;
+      if (!items.every(Boolean)) return null;
+      // 예전에 다른 시간으로 시작한 시험도 75분 기준으로 이어 본다
+      var left = s.limit ? Math.min(s.left, LIMIT * 60) : LIMIT * 60;
+      return { items: items, ans: s.ans || {}, flag: s.flag || {}, left: left, page: s.page || 0 };
     } catch (e) { return null; }
   }
   function store() {
     if (!ex) return;
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        ids: ex.items.map(function (i) { return i.id; }), ans: ex.ans, flag: ex.flag, left: left(), limit: ex.limit, page: ex.page
+        ids: ex.items.map(function (i) { return i.id; }), ans: ex.ans, flag: ex.flag, left: left(), limit: LIMIT, page: ex.page
       }));
     } catch (e) { /* 저장 불가 환경 무시 */ }
   }
@@ -82,20 +108,13 @@ window.initMock = function (dep) {
     $('mk-resume').hidden = !s;
     if (s) {
       $('mk-resume-text').textContent = '풀던 시험이 있어요 · ' + Object.keys(s.ans).length + ' / ' + s.items.length + '문항 표기' +
-        (s.limit ? ' · 남은 시간 ' + clock(s.left) : '');
+        ' · 남은 시간 ' + clock(s.left);
     }
     $('mk-start').textContent = s ? '새 시험 시작' : '시험 시작';
-    document.querySelectorAll('#mk-limit button').forEach(function (b) {
-      var on = +b.getAttribute('data-min') === limit;
-      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-    });
   }
-  document.querySelectorAll('#mk-limit button').forEach(function (b) {
-    b.addEventListener('click', function () { limit = +b.getAttribute('data-min'); renderCover(); });
-  });
   $('mk-start').addEventListener('click', function () {
     if (saved() && !confirm('풀던 시험은 지워지고 새 문제로 시작해요. 시작할까요?')) return;
-    begin({ items: compose(), ans: {}, flag: {}, left: limit * 60, limit: limit, page: 0 });
+    begin({ items: compose(), ans: {}, flag: {}, left: LIMIT * 60, page: 0 });
   });
   $('mk-continue').addEventListener('click', function () { var s = saved(); if (s) begin(s); });
 
@@ -147,7 +166,7 @@ window.initMock = function (dep) {
     var N = ex.pages.length;
     $('xp-pages').innerHTML = ex.pages.map(function (p, i) {
       p[0].ns.concat(p[1].ns).forEach(function (n) { ex.pageOf[n] = i; });
-      return '<article class="xp-page" data-p="' + i + '" hidden><h2 class="xp-title">약사 국가시험 대비 실전 모의고사 (3교시)</h2><div class="xp-cols"><div class="xp-col">' +
+      return '<article class="xp-page" data-p="' + i + '" hidden><h2 class="xp-title">약사 국가시험 대비 모의고사 (3교시)</h2><div class="xp-cols"><div class="xp-col">' +
         p[0].h + '</div><div class="xp-col">' + p[1].h + (i === N - 1 ? '<div class="xp-end">3교시 <span>|</span> 종료</div>' : '') +
         '</div></div><div class="xp-badge">' + (i + 1) + '/' + N + '</div></article>';
     }).join('');
@@ -233,11 +252,10 @@ window.initMock = function (dep) {
     var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
     return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
   }
-  function left() { return ex.limit ? Math.max(0, (ex.end - Date.now()) / 1000) : 0; }
+  function left() { return Math.max(0, (ex.end - Date.now()) / 1000); }
   function stop() { clearInterval(timer); timer = null; }
   function tick() {
     if (!ex) return stop();
-    if (!ex.limit) { $('ex-time').textContent = '제한 없음'; return; }
     var l = left();
     $('ex-time').textContent = clock(l);
     $('ex-time').classList.toggle('late', l <= 600);
@@ -250,7 +268,7 @@ window.initMock = function (dep) {
   }
   function begin(s) {
     ex = s;
-    ex.end = Date.now() + (ex.limit ? ex.left * 1000 : 0);
+    ex.end = Date.now() + ex.left * 1000;
     dep.show('mock');
     renderPaper(); sheet(false); go(ex.page);
     $('ex-time').classList.remove('late');
@@ -269,7 +287,7 @@ window.initMock = function (dep) {
   var done = null;
   function grade() {
     stop();
-    var used = ex.limit ? ex.limit * 60 - left() : 0, lim = ex.limit;
+    var used = LIMIT * 60 - left();
     var res = ex.items.map(function (it, n) {
       return { n: n, item: it, choice: ex.ans[n], correct: ex.ans[n] === it.q.a };
     });
@@ -285,7 +303,7 @@ window.initMock = function (dep) {
     dep.record(h);
     var score = res.filter(function (r) { return r.correct; }).length;
     dep.last({ label: '랜덤 모의고사', score: score, total: res.length });
-    done = { res: res, score: score, used: used, lim: lim };
+    done = { res: res, score: score, used: used };
     dep.show('mockresult');
     renderResult();
   }
@@ -295,7 +313,7 @@ window.initMock = function (dep) {
     $('mr-score').textContent = done.score;
     $('mr-total').textContent = '/ ' + N;
     $('mr-pct').textContent = '정답률 ' + pct + '%';
-    $('mr-facts').innerHTML = [['맞힘', done.score], ['틀림', N - done.score - blank], ['미표기', blank], ['걸린 시간', done.lim ? clock(done.used) : '-']].map(function (f) {
+    $('mr-facts').innerHTML = [['맞힘', done.score], ['틀림', N - done.score - blank], ['미표기', blank], ['걸린 시간', clock(done.used)]].map(function (f) {
       return '<div><span>' + f[0] + '</span><b>' + f[1] + '</b></div>';
     }).join('');
     $('mr-cut').textContent = done.score >= cut
@@ -319,7 +337,7 @@ window.initMock = function (dep) {
     var list = done.res.filter(function (r) { return mode === 'all' || !r.correct; });
     $('mr-list').innerHTML = list.map(function (r) {
       var q = r.item.q, p = dep.part(r.item.part);
-      return '<div class="card mr-item" id="mr-' + r.n + '"><div class="mr-h"><b>' + (r.n + 1) + '번</b><span class="tag">' + p.emoji + ' ' + esc(p.name) + '</span><span class="mr-v ' + (r.correct ? 'ok">맞힘' : r.choice === undefined ? 'bad">미표기' : 'bad">틀림') + '</span></div>' +
+      return '<div class="card mr-item" id="mr-' + r.n + '"><div class="mr-h"><b>' + (r.n + 1) + '번</b><span class="tag">' + p.emoji + ' ' + esc(p.name) + '</span>' + (q.n ? '<span class="adv-tag">🔺 심화</span>' : '') + '<span class="mr-v ' + (r.correct ? 'ok">맞힘' : r.choice === undefined ? 'bad">미표기' : 'bad">틀림') + '</span></div>' +
         '<p class="rv-q">' + esc(q.q) + '</p>' + (q.box ? '<pre class="q-box">' + esc(q.box) + '</pre>' : '') +
         '<p class="rv-a">내 답 <span class="' + (r.correct ? 'ok' : 'bad') + '">' + (r.choice === undefined ? '미표기' : esc(C[r.choice] + ' ' + q.c[r.choice])) + '</span> · 정답 <span class="ok">' + esc(C[q.a] + ' ' + q.c[q.a]) + '</span></p>' +
         '<div class="rv-why">' + dep.whyHtml(r.item, q.why) + '</div></div>';

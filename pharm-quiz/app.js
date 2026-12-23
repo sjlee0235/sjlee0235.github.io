@@ -5,7 +5,7 @@
   var PARTS = window.PARTS || [];
   var DATA = {};
   var PER_PART = { ox: 20, mcq: 10 };
-  var TYPE_LABEL = { ox: 'O,X', mcq: '5지선다', mock: '랜덤 모의고사' };
+  var TYPE_LABEL = { ox: 'O,X', mcq: '5지선다' };
   var SYN_LABEL = { name: '이름 맞추기', struct: '구조 맞추기', rxn: '반응 맞추기' };
   var RXN_CAT = { cc: '탄소골격 형성', rearr: '전위', ox: '산화', red: '환원', coupling: '커플링', hetero: '헤테로고리 합성', subst: '치환·작용기' };
   var SYN_COUNT = 30; // 합성학 1회 문항 수
@@ -104,16 +104,15 @@
 
   function partById(id) { for (var i = 0; i < PARTS.length; i++) if (PARTS[i].id === id) return PARTS[i]; return null; }
   function isReady(id) { var d = DATA[id]; return !!(d && d.ox && d.ox.length && d.mcq && d.mcq.length); }
-  // 랜덤 모의고사(mock.js): 모든 파트에 실전형(x) 문항이 충분하면 열린다
+  // 랜덤 모의고사(mock.js): 모든 파트에 사례(x) 문항이 충분하면 열린다
   var mock = null;
   function mockReady() { return !!mock && mock.ready(); }
-  function mockTotal() { return PARTS.reduce(function (s, p) { return s + p.mock; }, 0); }
 
   // 문제 데이터가 들어오면(입장 코드 확인 후) 사용할 수 없는 파트/유형 정리
   function setData(data) {
     DATA = data || {};
     state.parts = (state.parts || []).filter(isReady);
-    if (state.type === 'mock' && !mockReady()) state.type = null;
+    if (!TYPE_LABEL[state.type]) state.type = null; // 유형 화면에는 O,X와 5지선다만 있다
   }
 
   // ───── 화면 전환 ─────
@@ -573,22 +572,11 @@
   // ───── 3. 유형 선택 ─────
   function renderType() {
     $('type-parts-label').textContent = '선택한 파트: ' + partNames(state.parts);
-    var mockOk = mockReady();
-    $('mock-desc').textContent = mockOk
-      ? '전 파트 ' + mockTotal() + '문제 · 3교시 시험지 형식 (선택한 파트와 무관)'
-      : '3교시 시험지 형식 ' + mockTotal() + '문제 · 준비중';
     document.querySelectorAll('.type-card[data-type]').forEach(function (c) {
       var t = c.getAttribute('data-type');
-      c.disabled = t === 'mock' && !mockOk;
       c.classList.toggle('selected', state.type === t);
-      var chk = c.querySelector('.check, .lock');
-      chk.className = c.disabled ? 'lock' : 'check';
-      chk.textContent = c.disabled ? '🔒' : '';
     });
-    var sum = '';
-    if (state.type === 'mock') sum = '총 ' + mockTotal() + '문제 · 제출한 뒤 한 번에 채점';
-    else if (state.type) sum = '총 ' + countFor(state.type) + '문제 · 순서 랜덤';
-    $('type-summary').textContent = sum;
+    $('type-summary').textContent = state.type ? '총 ' + countFor(state.type) + '문제 · 순서 랜덤' : '';
     $('btn-type-next').disabled = !state.type;
   }
   function countFor(type) {
@@ -596,13 +584,12 @@
   }
   document.querySelectorAll('.type-card[data-type]').forEach(function (c) {
     c.addEventListener('click', function () {
-      if (c.disabled) return;
       state.type = c.getAttribute('data-type');
       save(); renderType();
     });
   });
   $('btn-type-next').addEventListener('click', function () {
-    if (state.type === 'mock') show('mockcover'); else if (state.type) startQuiz();
+    if (state.type) startQuiz();
   });
 
   // ───── 4. 퀴즈 ─────
@@ -682,22 +669,30 @@
     return a.concat(pick(pool, nonAdv, n - a.length, prio));
   }
   // 한 묶음(qs)에서 n문제 고르기 (다시 풀기 규칙 적용)
-  function pickItems(pool, part, kind, qs, n) {
-    // 실전형 문항은 고유 키(k)로, 나머지는 순번으로 기억한다
+  // isNew: 과거 출제 표시가 없는 추가 개념 문항. 한 묶음의 20%만 넣고 나머지 80%는 출제된 개념으로 채운다
+  function pickItems(pool, part, kind, qs, n, isNew) {
+    // 사례 문항은 고유 키(k)로, 나머지는 순번으로 기억한다
     var by = {};
     var ids = qs.map(function (q, i) { var id = part + ':' + kind + ':' + (q.k || i); by[id] = q; return id; });
     var prio = function (id) { return by[id].past ? 1 : 0; };
-    var isAdv = function (id) { return !!by[id].adv; };
-    // 실전형(x) 문항이 있으면 안 풀었거나 틀린 것부터 60%까지 먼저 채운다
     var h = hist[pool] || { seen: [], wrong: [] };
-    var todo = ids.filter(function (id) { return by[id].x && (h.seen.indexOf(id) < 0 || h.wrong.indexOf(id) > -1); });
-    var nx = Math.round(n * 0.6), a = pick(pool, todo, nx), used = {};
-    a.forEach(function (id) { used[id] = true; });
-    var rest = ids.filter(function (id) { return !used[id] && !(a.length === nx && by[id].x); });
-    return a.concat(pickMix(pool, rest, n - a.length, prio, isAdv)).map(function (id) {
+    // 사례(x) 문항이 있으면 안 풀었거나 틀린 것부터 60%까지 먼저 채운다
+    var take = function (from, cnt) {
+      var todo = from.filter(function (id) { return by[id].x && (h.seen.indexOf(id) < 0 || h.wrong.indexOf(id) > -1); });
+      var nx = Math.round(cnt * 0.6), a = pick(pool, todo, nx), used = {};
+      a.forEach(function (id) { used[id] = true; });
+      var rest = from.filter(function (id) { return !used[id] && !(a.length === nx && by[id].x); });
+      return a.concat(pick(pool, rest, cnt - a.length, prio));
+    };
+    var fresh = ids.filter(function (id) { return isNew(by[id]); });
+    var base = ids.filter(function (id) { return !isNew(by[id]); });
+    var nNew = Math.max(Math.min(fresh.length, Math.round(n * 0.2)), n - base.length);
+    return take(fresh, nNew).concat(take(base, n - nNew)).map(function (id) {
       return { part: part, kind: kind, q: by[id], pool: pool, id: id };
     });
   }
+  // 약물치료학: 과거 출제(past)·중요(hl)·개정(red) 표시가 없는 문항과 심화(adv), 추가 개념 사례(n)
+  function isNewConcept(q) { return !!(q.adv || q.n || (!q.x && !q.past && !q.tag)); }
   function buildQuestions() {
     if (state.subject === 'synth') return buildSynth();
     var list = [];
@@ -778,10 +773,10 @@
       state.hbParts.forEach(function (id) {
         var qs = HB.data[id][state.hbType];
         if (state.hbType !== 'blank') {
-          list = list.concat(pickItems('hb:' + id + ':' + state.hbType, id, state.hbType, qs, HB_PER_PART.ox));
+          list = list.concat(pickItems('hb:' + id + ':' + state.hbType, id, state.hbType, qs, HB_PER_PART.ox, function (q) { return !!q.adv; }));
           return;
         }
-        // 5지선다: 국시형(기출 유사) 문항만 출제 — 실전형 → 성분·확인시험 → 생약 식별 순으로 우선
+        // 5지선다: 국시형(기출 유사) 문항만 출제 — 설명형 → 성분·확인시험 → 생약 식별 순으로 우선
         var xs = [];
         qs.forEach(function (q, i) { if (q.x) xs.push(id + ':blank:' + i); });
         var pool = 'hb:' + id + ':blank:x';
@@ -792,7 +787,7 @@
       return shuffle(list);
     }
     state.parts.forEach(function (id) {
-      list = list.concat(pickItems('pharm:' + id + ':' + state.type, id, state.type, DATA[id][state.type], PER_PART[state.type]));
+      list = list.concat(pickItems('pharm:' + id + ':' + state.type, id, state.type, DATA[id][state.type], PER_PART[state.type], isNewConcept));
     });
     return shuffle(list);
   }
@@ -828,9 +823,17 @@
     if (it.kind === 'syn-struct') return CIRCLED[i];
     return CIRCLED[i] + ' ' + it.q.c[i];
   }
+  // 사례에 나온 비정상 검사값과 정상 범위: lab = [[검사, 값, '↑'|'↓'|'', 정상 범위], ...]
+  function labHtml(q) {
+    if (!q.lab || !q.lab.length) return '';
+    return '<div class="lab-ref"><div class="lab-h">📊 검사 수치와 정상 범위</div><dl>' + q.lab.map(function (r) {
+      return '<div><dt>' + esc(r[0]) + '</dt><dd><b class="' + (r[2] ? 'off' : '') + '">' + esc(r[1]) + (r[2] ? ' <i>' + r[2] + '</i>' : '') + '</b><span>' + esc(r[3]) + '</span></dd></div>';
+    }).join('') + '</dl></div>';
+  }
   function whyHtml(it, why) {
     var q = it.q, a = q.a;
     var h = '<div class="why ok"><div class="why-h">정답 ' + esc(optLabel(it, a)) + '</div><p>' + esc(why[a]) + '</p></div>';
+    h += labHtml(q);
     h += '<div class="why-sub">오답 풀이</div>';
     why.forEach(function (w, i) {
       if (i === a) return;
@@ -904,7 +907,6 @@
     } else {
       var p = partById(it.part);
       meta = '<span class="tag">' + p.emoji + ' ' + esc(p.name) + '</span>';
-      if (q.x) meta += '<span class="tag">📝 실전형</span>';
       if (q.tag === 'red') meta += '<span class="tag red">🆕 2026 개정</span>';
       if (q.tag === 'hl') meta += '<span class="tag hl">⭐ 중요</span>';
     }
@@ -981,7 +983,7 @@
     $('exp-why').innerHTML = why ? whyHtml(it, why) : (wrongTxt ? wrongHtml(wrongTxt) : '');
     $('exp-detail').hidden = !q.detail;
     $('exp-detail').textContent = q.detail || '';
-    $('exp-adv').hidden = !q.adv;
+    $('exp-adv').hidden = !(q.adv || q.n);
     $('btn-next').textContent = session.idx === session.items.length - 1 ? '결과 보기' : '다음 문제';
     $('feedback').hidden = false;
 
@@ -1094,7 +1096,7 @@
       var mine = isOx ? (r.choice ? 'O' : 'X') : CIRCLED[r.choice] + ' ' + q.c[r.choice];
       var right = isOx ? (q.a ? 'O' : 'X') : CIRCLED[q.a] + ' ' + q.c[q.a];
       var why = whyFor(r.item);
-      return '<div class="rv-item">' + (q.adv ? '<span class="adv-tag">🔺 심화</span>' : '') + '<p class="rv-q">' + esc(q.q) + (q.flow || q.rows ? '' : q.box ? '\n' + esc(q.box) : '') + '</p>' +
+      return '<div class="rv-item">' + (q.adv || q.n ? '<span class="adv-tag">🔺 심화</span>' : '') + '<p class="rv-q">' + esc(q.q) + (q.flow || q.rows ? '' : q.box ? '\n' + esc(q.box) : '') + '</p>' +
         (q.flow || q.rows ? '<div class="q-box q-flow rv-flow">' + flowHtml(q) + '</div>' : '') +
         '<p class="rv-a">내 답 <span class="bad">' + esc(mine) + '</span> · 정답 <span class="ok">' + esc(right) + '</span></p>' +
         (why ? '<div class="rv-why">' + whyHtml(r.item, why) + '</div>' : '<p class="rv-exp">' + esc(q.exp) + '</p>' +
