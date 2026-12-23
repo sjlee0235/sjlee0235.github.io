@@ -1,12 +1,15 @@
 // 밸런스 시뮬레이션: node monarch-ledger/tools/sim.mjs [판 수] [난이도]
 // 봇 전략 3가지(투자 안 함 / 무작위 투자 / 밀정 보고로 투자)로 승률·걸린 날·투자 손익·성안 살림을 잰다.
 import * as E from '../js/engine.js';
-import { LEVELS, KINGDOMS, RIVALS, EVENT, EVENTS, ITEM, GOODS } from '../js/data.js';
+import { DIFFICULTY, LEVELS, KINGDOMS, RIVALS, EVENT, EVENTS, ITEM, GOODS } from '../js/data.js';
+import { LORDS, VISIT, EDICT } from '../js/content.js';
 const evOfLine = (line) => EVENTS.find((e) => e.rumors.includes(line))?.id;
 
 const N = +(process.argv[2] || 200);
 const DIFFS = process.argv[3] ? [process.argv[3]] : ['easy', 'normal', 'hard'];
 const CAP = 70;
+// 난이도 값 시험: TUNE='{"aiIncome":0.8}'
+if (process.env.TUNE) for (const d of DIFFS) Object.assign(DIFFICULTY[d], JSON.parse(process.env.TUNE));
 const [KEEP, CAPKEEP, EST, THR, SPIES] = (process.env.BOT || '0.35,0.15,1,0.7,3').split(',').map(Number);
 
 // 성안 살림 봇: 식량이 모자라지 않게 농부를 두고, 밀정 2명·사제 1명을 갖추고, 꽉 찬 건물을 올린다
@@ -35,7 +38,20 @@ function feed(st) {
   if (after < 0) E.buyFood(st, -after + 2);
 }
 
+// 칙령·알현·과제: 칙령은 희귀한 것 먼저, 알현은 고를 수 있는 것 중 아무거나, 과제 상은 바로 받는다
+const LORD = process.env.LORD || null, NOVEL = process.env.NOVEL !== '0', LEG = process.env.LEGACY ? JSON.parse(process.env.LEGACY) : {};
+function court(st) {
+  while (st.draft) { const o = { l: 3, r: 2, c: 1 }; const i = st.draft.map((id, k) => [o[EDICT[id].tier] + Math.random(), k]).sort((a, b) => b[0] - a[0])[0][1]; E.pickEdict(st, i); }
+  if (st.visit && !st.visit.done) {
+    const ok = VISIT[st.visit.id].o.map((_, i) => i).filter((i) => !E.visitBlock(st, i));
+    E.answerVisit(st, ok[Math.floor(Math.random() * ok.length)]);
+  }
+  for (let i = st.quests.length - 1; i >= 0; i--) E.claimQuest(st, i);
+  if (st.draft) court(st);
+}
+
 function trade(st, mode) {
+  if (NOVEL) court(st);
   // 지난 턴 물건 정리 (전리품 포함 전부 판다)
   for (const id of Object.keys(st.inv)) E.sell(st, id, st.inv[id].qty);
   home(st);
@@ -141,11 +157,12 @@ function deploy(st) {
     const n = E.ADJ[m.at].find((x) => mine.has(x) && dist[x] < dist[m.at]);
     if (n != null) E.order(st, m.id, n);
   }
+  if (NOVEL && st.mercs.some((m) => m.atk != null)) E.setDrum(st, Math.random() < 0.2 ? 0 : Math.random() < 0.6 ? 1 : 2);
   E.endDeploy(st);
 }
 
 function play(seed, diff, mode) {
-  const st = E.newGame(seed, diff);
+  const st = E.newGame(seed, diff, { lord: LORD || LORDS[seed % LORDS.length].id, legacy: LEG });
   while (!st.result && st.turn < CAP) {
     trade(st, mode);
     deploy(st);
@@ -156,12 +173,13 @@ function play(seed, diff, mode) {
 
 for (const diff of DIFFS) {
   for (const mode of (process.env.MODES || 'none,random,report').split(',')) {
-    let loseTurns = [], win = 0, lose = 0, turns = 0, pl = 0, lostMercs = 0, aiDead = 0, t10 = 0, starved = 0, plagued = 0, ppl = 0, mood = 0;
+    let lv = 0, ed = 0, loseTurns = [], win = 0, lose = 0, turns = 0, pl = 0, lostMercs = 0, aiDead = 0, t10 = 0, starved = 0, plagued = 0, ppl = 0, mood = 0;
     const rows = [];
     for (let s = 1; s <= N; s++) {
       const st = play(s * 7919, diff, mode);
       if (st.result === 'win') { win++; turns += st.turn; }
       if (st.result === 'lose') { lose++; loseTurns.push(st.turn); }
+      lv += st.level; ed += st.stats.quests;
       pl += st.stats.tradePL - st.stats.lootSold;
       starved += st.stats.starved; plagued += st.stats.plagued;
       const h20 = st.history.find((h) => h.turn === 20) || st.history[st.history.length - 1];
@@ -176,6 +194,6 @@ for (const diff of DIFFS) {
     console.log(`${diff.padEnd(6)} ${mode.padEnd(6)} 승 ${(win / N * 100).toFixed(0)}% 패 ${(lose / N * 100).toFixed(0)}% ` +
       `평균승리일 ${(turns / Math.max(1, win)).toFixed(1)} 중앙일 ${rows[N >> 1]} 투자순익 ${(pl / N).toFixed(0)} ` +
       `용병사망 ${(lostMercs / N).toFixed(1)} 굶주림 ${(starved / N).toFixed(1)} 역병 ${(plagued / N).toFixed(1)} 20일백성 ${(ppl / N).toFixed(1)} 20일민심 ${(mood / N).toFixed(0)} ` +
-      `멸망적국 ${(aiDead / N).toFixed(2)} 10일영토 ${(t10 / N).toFixed(1)} 패배일중앙 ${loseTurns.sort((a,b)=>a-b)[loseTurns.length>>1]}`);
+      `군주레벨 ${(lv / N).toFixed(1)} 과제 ${(ed / N).toFixed(1)} 멸망적국 ${(aiDead / N).toFixed(2)} 10일영토 ${(t10 / N).toFixed(1)} 패배일중앙 ${loseTurns.sort((a,b)=>a-b)[loseTurns.length>>1]}`);
   }
 }
