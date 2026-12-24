@@ -3,22 +3,24 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const cv=(w,h=w)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
-const tex=(c,srgb)=>{const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
+const tex=(c,srgb)=>{const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=coarse?4:8;return t};
 export const coarse=typeof matchMedia!='undefined'&&matchMedia('(pointer:coarse)').matches;const RES=coarse?512:1024;
 // 가까이서 봐도 흐려지지 않도록 모든 금속에 겹치는 잔무늬: R 알갱이, G 긁힘, B 얼룩
 export const detail=(()=>{const N=512,[c,g]=cv(N),R=rng(77),img=g.createImageData(N,N),d=img.data,oct=(f)=>{const a=new Float32Array(f*f).map(()=>R());return(x,y)=>{const X=x/N*f,Y=y/N*f,i=X|0,j=Y|0,u=X-i,v=Y-j,s=u*u*(3-2*u),w=v*v*(3-2*v),p=(m,n)=>a[(n%f)*f+m%f];return(p(i,j)*(1-s)+p(i+1,j)*s)*(1-w)+(p(i,j+1)*(1-s)+p(i+1,j+1)*s)*w}},b=[4,8,16,32,64].map(oct),q=[128,256].map(oct);
  for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k+=4){let s=0,m=.5;for(const f of b){s+=f(x,y)*m;m*=.55}d[k]=255*(q[0](x,y)*.45+q[1](x,y)*.35+R()*.2);d[k+1]=0;d[k+2]=Math.max(0,Math.min(255,255*((s/1.05-.5)*1.9+.5)));d[k+3]=255}
  g.putImageData(img,0,0);g.globalCompositeOperation='lighter';for(let i=0;i<150;i++){const x=R()*N,y=R()*N,a=R()*6.3,l=14+R()*90;g.strokeStyle=`rgba(0,${90+R()*165|0},0,.8)`;g.lineWidth=.6+R()*.9;for(const ox of[-N,0,N])for(const oy of[-N,0,N]){g.beginPath();g.moveTo(x+ox,y+oy);g.lineTo(x+ox+Math.cos(a)*l,y+oy+Math.sin(a)*l);g.stroke()}}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t})();
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=coarse?4:8;return t})();
 // 모서리는 도장이 벗겨져 쇠가 드러나고, 표면에는 잔무늬와 때가 낀다
-const worn=m=>{m.onBeforeCompile=s=>{s.uniforms.dT={value:detail};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float edge;varying float vE;varying vec3 vO,vG;').replace('#include <begin_vertex>','#include <begin_vertex>\nvE=edge;vO=position;vG=normal;');
+// 직접 짠 셰이더가 이 기기에서 안 되면 plain()으로 모두 기본 재질로 바꾼다
+export const customs=[];let flat=false;export const plain=()=>{flat=true;for(const m of customs)strip(m)};const strip=m=>{m.onBeforeCompile=()=>{};m.customProgramCacheKey=()=>'plain';m.needsUpdate=true};
+const worn=m=>{customs.push(m);if(flat){strip(m);return m}m.onBeforeCompile=s=>{s.uniforms.dT={value:detail};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float edge;varying float vE;varying vec3 vO,vG;').replace('#include <begin_vertex>','#include <begin_vertex>\nvE=edge;vO=position;vG=normal;');
  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D dT;varying float vE;varying vec3 vO,vG;').replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
  vec3 ga=abs(vG);vec2 du=ga.x>ga.y&&ga.x>ga.z?vO.zy:ga.y>ga.z?vO.xz:vO.xy;vec3 d1=texture2D(dT,du*1.15).rgb,d2=texture2D(dT,du*.31+.37).rgb;
  float chipE=smoothstep(.42,.62,vE*.62+(d1.b-.5)*.55+(d1.r-.5)*.3)*step(.01,vE),scr=d1.g*.55;
  diffuseColor.rgb*=.78+.44*d1.r;diffuseColor.rgb*=mix(1.,.5,smoothstep(.52,.86,d2.b));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.5,.51)*(.7+.5*d1.r),max(chipE*.92,scr));
  roughnessFactor=clamp(roughnessFactor+(d1.r-.5)*.3+(d2.b-.5)*.22,.12,1.);roughnessFactor=mix(roughnessFactor,.3,max(chipE,scr));metalnessFactor=mix(metalnessFactor,1.,max(chipE,scr));`)
- .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ .replace('#include <opaque_fragment>','outgoingLight=clamp(outgoingLight,vec3(0.),vec3(40.));\n#include <opaque_fragment>').replace('#include <normal_fragment_maps>',coarse?'#include <normal_fragment_maps>':`#include <normal_fragment_maps>
  {float hh=(d1.r*.35+d2.b*.5-chipE*.6-scr*.5)*.02;normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hh),dFdy(hh)),faceDirection);}`)};m.customProgramCacheKey=()=>'worn';return m};
 const orm={};
 // 벗겨진 도장, 긁힘, 녹물이 있는 금속 재질
@@ -34,7 +36,7 @@ export function paint(color,{seed=1,wear=1,decal,rough=.5,metal=.15}={}){const k
  for(let i=0;i<50*wear;i++){const x=R()*N,y=R()*N,a=R()*6.28,l=20+R()*130;for(const[ct,s]of[[g,'rgba(205,205,205,.5)'],[h,'rgb(95,80,230)']]){ct.strokeStyle=s;ct.lineWidth=.8+R()*1.4;ct.beginPath();ct.moveTo(x,y);ct.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);ct.stroke()}}
  g.strokeStyle='rgba(0,0,0,.65)';g.lineWidth=4;g.strokeRect(34,34,N-68,N-68);g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=2;g.strokeRect(38,38,N-76,N-76);h.strokeStyle='rgb(20,190,40)';h.lineWidth=5;h.strokeRect(34,34,N-68,N-68);g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=2.5;for(const[a,b,e,f]of seed%2?[[34,300,300,300],[300,300,300,478]]:[[190,34,190,200],[190,200,478,200]]){for(const q of[g,h]){q.beginPath();q.moveTo(a,b);q.lineTo(e,f);q.stroke()}}
  for(const x of[58,N-58])for(const y of[58,N-58]){g.fillStyle='#111';g.beginPath();g.arc(x,y,12,0,7);g.fill();g.fillStyle='#8b8d90';g.beginPath();g.arc(x-1,y-2,8,0,7);g.fill();h.fillStyle='rgb(20,170,60)';h.beginPath();h.arc(x,y,12,0,7);h.fill();h.fillStyle='rgb(250,90,240)';h.beginPath();h.arc(x-1,y-1,8,0,7);h.fill()}
- const mt=orm[ok]||(orm[ok]=tex(m));return cache[k]=worn(new THREE.MeshStandardMaterial({map:tex(c,1),roughnessMap:mt,metalnessMap:mt,bumpMap:mt,bumpScale:2.2,roughness:1,metalness:1,envMapIntensity:1}))}
+ const mt=orm[ok]||(orm[ok]=tex(m));return cache[k]=worn(new THREE.MeshStandardMaterial({map:tex(c,1),roughnessMap:mt,metalnessMap:mt,...(coarse?{}:{bumpMap:mt,bumpScale:2.2}),roughness:1,metalness:1,envMapIntensity:1}))}
 export const steel=paint('#5d6165',{seed:3,rough:.38,metal:.9,wear:.6});export const dark=paint('#22252a',{seed:5,rough:.5,metal:.7,wear:.7});
 export const chrome=new THREE.MeshStandardMaterial({color:'#c9ced2',metalness:1,roughness:.16});export const rubber=new THREE.MeshStandardMaterial({color:'#0c0d0f',roughness:.7,metalness:.1});
 export const glow=(c,i=6)=>new THREE.MeshStandardMaterial({color:'#000',emissive:c,emissiveIntensity:i});
@@ -82,8 +84,10 @@ export function bot({color='#b9481a',no='7',eye='#ffc46b',bulk:W=1,parts}){
  if(hk=='dome')hd.add(M(new THREE.SphereGeometry(.38,22,14),hc,0,.2,0),M(B(.62,.12,.2,.04),dark,0,.2,.28),M(B(.13,.07,.08,.02),e,-.14,.2,.37),M(B(.13,.07,.08,.02),e,.14,.2,.37),M(B(.1,.42,.62,.04),steel,0,.46,-.02));
  else if(hk=='cage'){hd.add(M(B(.6,.52,.58,.08),hc,0,.24,0),M(C(.2,.22,.24,20),dark,.06,.26,.36,Math.PI/2),M(C(.13,.13,.05,20),e,.06,.26,.48,Math.PI/2),M(B(.12,.3,.5,.03),steel,-.36,.3,.05),M(C(.02,.02,.7,6),steel,-.36,.7,-.1));for(let i=0;i<3;i++)hd.add(M(B(.7,.04,.05,.01),steel,0,.06+i*.2,.33))}
  else hd.add(M(B(.62,.46,.66,.08),hc,0,.24,0),M(B(.68,.14,.7,.04),steel,0,.46,0),M(B(.52,.13,.1,.03),dark,0,.28,.32),M(B(.42,.055,.06,.015),e,0,.28,.365),M(B(.4,.14,.14,.04),steel,0,.07,.32),M(C(.02,.02,.6,6),steel,.27,.7,-.2));
- body.add(hd);
+ if(coarse)hd.add(halo(eye,1.5,0,.27,.5));body.add(hd);
  const A=(s,q)=>{const a=arm(s,P(q.color||color),{hand:q.id,lamp:s<0?e:0,w:W>1.1?1.12:1});a.sh.position.set(s*1.36*W,1.12,0);body.add(a.sh);a.s=s;return a};
  J.armR=A(-1,parts.armR);J.armL=A(1,parts.armL);root.add(body);weld(root);{const m=new THREE.Mesh(new THREE.PlaneGeometry(4.6*W,3.6),shade());m.rotation.x=-Math.PI/2;m.position.y=.02;m.renderOrder=-1;root.add(m);J.blob=m}
  Object.assign(J,{root,body,head:hd,chest,eye:e,W,spin:[]});root.traverse(o=>o.userData.spin&&J.spin.push(o));return J}
+// 휴대폰에서는 번지는 빛 후처리 대신 빛 번짐 그림을 붙인다
+let hz;export const halo=(c,s,x=0,y=0,z=0,o=.55)=>{if(!hz){const[k,g]=cv(64),q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,255,255,.9)');q.addColorStop(.25,'rgba(255,255,255,.35)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,64,64);hz=new THREE.CanvasTexture(k)}const h=new THREE.Sprite(new THREE.SpriteMaterial({map:hz,color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));h.position.set(x,y,z);h.scale.setScalar(s);return h};
 export const partNode=(J,s)=>s=='head'?J.head:s=='body'?J.chest:J[s].sh;

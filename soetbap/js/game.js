@@ -95,9 +95,10 @@ function beginFight() {
 const revengeOn = () => D.grudge && D.grudge.i == N.i;
 let tut = 9, tutHits = 0, warnEl = null, lastHp = 0;
 function hint() { const h = $('#help'); if (!h) return; h.innerHTML = tut == 1 ? `화면을 꾹 눌러 장전하고, 주황색 구간에서 놓으세요<small>${coarse ? '' : '마우스나 스페이스 바를 씁니다. '}빨간색까지 가면 과열됩니다</small>` : tut == 2 ? '상대가 때리려고 할 때 톡톡, 두 번 치면 막습니다<small>두 원이 겹치기 직전에 치면 받아칩니다</small>' : tut == 3 ? '누른 채로 밀면 노릴 부위를 고릅니다<small>왼쪽과 오른쪽은 팔, 위는 머리입니다. 부순 부품은 뜯어 갈 수 없습니다</small>' : ''; }
+const seenH = new WeakMap(), put = (e, h, k = 'innerHTML') => { if (e && seenH.get(e) !== h) { seenH.set(e, h); e[k] = h; } };
 function hud() {
-  if (!F || st != 'fight') return; $('#fb').innerHTML = bar(F.foeHp / F.foeMax, '#e5341f'); $('#mb').innerHTML = bar(F.hp / F.maxHp, F.hp / F.maxHp < .3 ? '#e5341f' : '#ff6b1f'); const rb = $('#rb'), rv = F.fever > 0 ? F.fever / 2.5 : F.rage; rb.className = F.fever > 0 ? 'on' : rv > .75 ? 'near' : ''; rb.firstChild.style.scale = rv + ' 1'; $('#hpn').textContent = `내구도 ${Math.ceil(F.hp)} / ${F.maxHp}`;
-  document.querySelectorAll('[data-c]').forEach(e => { const k = e.dataset.c, b = F.broken(k); e.className = b ? 'out' : F.held && F.heldT > .17 && F.aimAt == k ? 'aim' : ''; e.lastChild.textContent = k == 'body' ? '' : b ? '파손' : Math.round(F.sub[k] / F.subMax[k] * 100) + '%'; });
+  if (!F || st != 'fight') return; put($('#fb'), bar(F.foeHp / F.foeMax, '#e5341f')); put($('#mb'), bar(F.hp / F.maxHp, F.hp / F.maxHp < .3 ? '#e5341f' : '#ff6b1f')); const rb = $('#rb'), rv = F.fever > 0 ? F.fever / 2.5 : F.rage; rb.className = F.fever > 0 ? 'on' : rv > .75 ? 'near' : ''; rb.firstChild.style.scale = rv + ' 1'; put($('#hpn'), `내구도 ${Math.ceil(F.hp)} / ${F.maxHp}`);
+  document.querySelectorAll('[data-c]').forEach(e => { const k = e.dataset.c, b = F.broken(k); e.className = b ? 'out' : F.held && F.heldT > .17 && F.aimAt == k ? 'aim' : ''; put(e.lastChild, k == 'body' ? '' : b ? '파손' : Math.round(F.sub[k] / F.subMax[k] * 100) + '%', 'textContent'); });
 }
 const shakeK = calm ? .25 : 1;
 function onFight(e, d) {
@@ -199,7 +200,7 @@ addEventListener('keydown', e => { if (st != 'fight') return; if (e.code == 'Spa
 addEventListener('keyup', e => { if (e.code == 'Space' && key) { key = false; e.preventDefault(); release(); } });
 $('#mute').onclick = () => { D.muted = !D.muted; setMute(); wake(); save(); }; const setMute = () => { mute(D.muted); $('#mute').textContent = D.muted ? '소리 꺼짐' : '소리 켜짐'; $('#mute').setAttribute('aria-label', D.muted ? '소리 켜기' : '소리 끄기'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (F) { F.held = false; F.charge = 0; } key = false; dragging = null; endInput(); } else last = 0; });
-let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { G.resize(innerWidth, innerHeight); if (st == 'home' && !$('.ask')) drawHome(); const d = $('.dock'); G.setInset(d && !tall() ? 390 : 0, d && tall() ? Math.min(d.scrollHeight, innerHeight * .66) - 26 : 0); }, 120); });
+let rt, sw = innerWidth, sh = innerHeight; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth == sw && innerHeight == sh) return; sw = innerWidth; sh = innerHeight; G.resize(innerWidth, innerHeight); if (st == 'home' && !$('.ask')) drawHome(); const d = $('.dock'); G.setInset(d && !tall() ? 390 : 0, d && tall() ? Math.min(d.scrollHeight, innerHeight * .66) - 26 : 0); }, 120); });
 
 /* ---------- 매 프레임 ---------- */
 const arcP = (a, b) => { const f = t => { const r = (t * 300 - 240) * Math.PI / 180; return `${(62 * Math.cos(r)).toFixed(1)} ${(62 * Math.sin(r)).toFixed(1)}`; }; return `M${f(a)}A62 62 0 ${(b - a) * 300 > 180 ? 1 : 0} 1 ${f(b)}`; };
@@ -232,9 +233,10 @@ function step(dt, raw) {
   const say = (t, v) => { $('#bootmsg').textContent = t; $('#bootbar b').style.width = v + '%'; return new Promise(r => setTimeout(r, 30)); };
   try {
     setMute(); await say('불을 켜는 중', 15); await Promise.race([Promise.all([document.fonts.load("40px 'Black Han Sans'", '7X1234쇳밥지하투기장정비소폐차'), document.fonts.load("700 15px 'IBM Plex Sans KR'", '가')]), wait(2500)]).catch(() => { });
-    const jobs = G.init(gl), msg = ['지하 주차장을 치우는 중', '정비소 문을 여는 중', '술집에 술을 채우는 중']; for (let i = 0; i < jobs.length; i++) { await say(msg[i], 30 + i * 20); jobs[i](); }
-    await say('관중을 들이는 중', 90); G.resize(innerWidth, innerHeight); try { G.warm(); } catch { } home(earned > 5 && away > 1 ? `자리를 비운 사이 ${num(earned)} 벌었습니다` : ''); step(.016, .016); await wait(60); requestAnimationFrame(draw3); $('#wipe').className = 'off'; setTimeout(() => { $('#boot').remove(); $('#wipe').style.transition = 'none'; $('#wipe').className = ''; $('#wipe').offsetWidth; $('#wipe').style.transition = ''; }, 400);
+    const jobs = G.init(gl), msg = ['지하 주차장을 치우는 중', '정비소 문을 여는 중', '술집에 술을 채우는 중', '조명을 맞추는 중']; for (let i = 0; i < jobs.length; i++) { await say(msg[i], 30 + i * 14); jobs[i](); }
+    await say('관중을 들이는 중', 90); G.resize(innerWidth, innerHeight); G.setMe(D.me); G.setFoe(R.makeFoe(0, D.heat)); try { await G.warm(); } catch { } home(earned > 5 && away > 1 ? `자리를 비운 사이 ${num(earned)} 벌었습니다` : ''); step(.016, .016); await wait(60); requestAnimationFrame(draw3); $('#wipe').className = 'off'; setTimeout(() => { $('#boot').remove(); $('#wipe').style.transition = 'none'; $('#wipe').className = ''; $('#wipe').offsetWidth; $('#wipe').style.transition = ''; }, 400);
   } catch (e) { console.error(e); $('#bootmsg').textContent = '3D 화면을 열지 못했습니다. 브라우저를 새로 고치거나 다른 브라우저에서 열어 주세요.'; }
 })();
-// 점검용
+// 점검용: 주소 뒤에 #check를 붙이면 기기와 속도를 화면에 보여 준다
+if (location.hash == '#check') { const e = document.createElement('div'); e.className = 'check'; document.body.append(e); setInterval(() => { try { e.textContent = G.info(); } catch { } }, 1000); }
 window.__game = { get F() { return F; }, get N() { return N; }, get D() { return D; }, get st() { return st; }, G, R, step };
