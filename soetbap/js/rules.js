@@ -105,7 +105,7 @@ const ARMS = ['fist', 'hammer', 'claw', 'saw', 'piston', 'shock', 'drill', 'flam
 export const zoneOf = h => ZONES[h % 5], foeName = g => zoneOf(g.z || 0).foes[g.i].name;
 const pick = (r, w) => { let x = r() * w.reduce((a, b) => a + b); return w.findIndex(v => (x -= v) < 0); };
 const mix = (a, n, r) => { a = [...a]; const rest = Object.keys(TRAITS).filter(k => !a.includes(k) && k != 'drain' && k != 'second'); while (a.length < n) a.push(rest.splice(r() * rest.length | 0, 1)[0]); return a; };
-const build = (f, i, o, r) => { const parts = {}; for (const s of SLOTS) { parts[s] = part(f.parts[s], Math.max(0, pick(r, o.w)), o.lv, f.color); const L = f.look, k = L && (s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder); if (k) parts[s].look = k; if (s == 'body' && L?.legs) parts[s].legs = L.legs; } return { ...f, i, soft: o.soft, no: f.no || (i == 4 ? 'X' : String(i + 1)), parts, traits: o.traits, wind: o.wind, gap: o.gap * (o.traits.includes('hurry') ? .72 : 1), hp: Math.round(o.hp), dmg: o.dmg, power: Math.round(o.hp * 2.2 + o.dmg * 14) }; };
+const build = (f, i, o, r) => { const parts = {}; for (const s of SLOTS) { parts[s] = part(f.parts[s], Math.max(0, pick(r, o.w)), o.lv, f.color); const L = f.look, k = L && (s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder); if (k) parts[s].look = k; if (s == 'body' && L?.legs) parts[s].legs = L.legs; if (o.x) enchant(parts[s], r); } return { ...f, i, soft: o.soft, no: f.no || (i == 4 ? 'X' : String(i + 1)), parts, traits: o.traits, wind: o.wind, gap: o.gap * (o.traits.includes('hurry') ? .72 : 1), hp: Math.round(o.hp), dmg: o.dmg, power: Math.round(o.hp * 2.2 + o.dmg * 14) }; };
 export function makeFoe(i, heat = 0, r = Math.random) {
   const b = FOES[i], f = zoneOf(heat).foes[i], k = [1, 1, 1, 1.2, 1.32][heat % 5];
   return build(f, i, { w: [Math.max(5, 70 - i * 13 - heat * 14), 28 + i * 7, 3 + i * 5 + heat * 9, heat > 1 && i > 2 ? 2 + heat * 2 : 0], lv: 1 + Math.min(heat, 9), traits: mix(f.traits, f.traits.length + (heat > 4 ? 1 : 0), r), wind: b.wind, gap: b.gap, soft: heat < 1, hp: b.hp * (1 + heat * HARD.hp) * k, dmg: b.dmg * (1 + heat * HARD.dmg) * k }, r);
@@ -119,7 +119,7 @@ export function deepFoe(n, r = Math.random) {
   const B = BANDS[bandOf(n)], k = (n - 1) % 10, top = k == 9, mid = k == 4, boss = top || mid; let f = top ? B.foes[4] : mid ? B.foes[3] : k == 3 || k == 8 ? drifter(B.foes[k == 3 ? 0 : 1], r) : B.foes[k > 4 ? k - 5 : k];
   if (k > 4 && k < 8) f = { ...f, name: '검은 ' + f.name, color: DUSK, eye: '#ff2a1c', line: '검게 칠하고 다시 나타났다', look: { ...f.look, sub: f.color } }; if (k == 3 || k == 8) { const A = n > 60 ? NEW : n > 20 ? [...ARMS, ...NEW] : ARMS; f.parts.armR = any(A, r); f.parts.armL = any(A, r); }
   const w = deepGrades(n); if (top) { w[0] = 0; if (n > 30) w[1] = 0; if (n > 60) w[2] = 0; if (n == 100) w[3] = 0; }
-  return build(f, boss ? 4 : 0, { w, lv: 3 + Math.min(7, n / 13 | 0), traits: mix(f.traits, Math.min(4, f.traits.length + (k > 4 && !boss ? 1 : 0)), r), wind: Math.max(.6, .8 - n * .002), gap: Math.max(.78, 1.05 - n * .0027), hp: deepHp(n), dmg: deepDmg(n) }, r);
+  return build(f, boss ? 4 : 0, { w, x: 1, lv: 3 + Math.min(7, n / 13 | 0), traits: mix(f.traits, Math.min(4, f.traits.length + (k > 4 && !boss ? 1 : 0)), r), wind: Math.max(.6, .8 - n * .002), gap: Math.max(.78, 1.05 - n * .0027), hp: deepHp(n), dmg: deepDmg(n) }, r);
 }
 const curve = pts => n => { let i = 1; while (i < pts.length - 1 && n > pts[i][0]) i++; const [a, x] = pts[i - 1], [b, y] = pts[i]; return x * Math.pow(y / x, (n - a) / (b - a)); };
 // 다섯 층이 한 묶음이다. 묶음 안에서 점점 세지다 보스가 가장 세고, 다음 묶음 첫 층은 앞 묶음 첫 층보다 세지만 앞 보스보다는 약하다
@@ -186,17 +186,25 @@ export const JOBS = {
 };
 export const newJob = (have = [], r = Math.random) => { const a = Object.keys(JOBS).filter(k => !have.includes(k)); return { id: a[r() * a.length | 0], n: 0 }; };
 export const jobPay = (id, heat, done) => Math.round(JOBS[id].pay * (1 + heat * .5) * (1 + Math.min(done, 20) * .06) / 10) * 10;
+// 특수 능력: 영웅 등급부터 부품에 하나씩 붙는다. army는 군단전, m은 지하에서 주인공에게 듣는 효과
+export const EXTRA = {
+  light: { name: '경량', tip: '출격 비용 -1', m: { fast: .05 } }, quick: { name: '급속', tip: '공격 속도 +12%', m: { fast: .08 } }, sharp: { name: '예리', tip: '12% 확률로 두 배 피해', m: { crit: .08 } }, vamp: { name: '흡혈', tip: '준 피해의 12% 회복', m: { vamp: 3 } }, thick: { name: '두꺼움', tip: '내구도 +14%', m: { def: -.06 } },
+  burst: { name: '자폭', tip: '쓰러질 때 폭발', m: { exec: .2 } }, over: { name: '과충전', tip: '필살기 +25% 빨리', m: { rage: .15 } }, hunter: { name: '사냥꾼', tip: '약점 피해 +40%', m: { atk: .05 } }, rush: { name: '돌격', tip: '이동 +25%, 첫 타 두 배', m: { edge: .2 } }, siege: { name: '공성', tip: '핵에 주는 피해 +60%', m: { part: .15 } },
+};
+export const enchant = (p, r = Math.random) => { if (p.g > 1 && !p.x) p.x = Object.keys(EXTRA)[r() * 10 | 0]; return p; };
+export const rerollOf = p => 250 * p.g * p.g;
+export const extras = b => SLOTS.map(s => EXTRA[b.parts[s].x]?.m).filter(Boolean);
 // 창고: 뜯은 부품을 모으고, 같은 부품 셋을 합쳐 등급을 올리고, 로봇을 조립한다
 export const STORE = 60, CREW = 12, BASIC = { armR: 'fist', armL: 'fist', head: 'visor', body: 'plate' }, BASE_COST = 60;
 export const slotOf = p => PARTS[p.id].slot, sameAs = p => p.id + p.g, sellOf = p => Math.round(25 * Math.pow(2.2, p.g) * (1 + (p.lv - 1) * .5) / 5) * 5;
 export const triples = store => { const m = {}; for (const p of store) if (p.g < 4 && p.id != 'visor' && p.id != 'plate') (m[sameAs(p)] ||= []).push(p); return Object.values(m).filter(a => a.length >= 3); };
-export function merge(store, group) { const a = group.slice().sort((x, y) => y.lv - x.lv).slice(0, 3), n = { ...a[0], g: a[0].g + 1 }; for (const p of a) store.splice(store.indexOf(p), 1); store.push(n); return n; }
+export function merge(store, group) { const a = group.slice().sort((x, y) => y.lv - x.lv).slice(0, 3), n = { ...a[0], g: a[0].g + 1, x: a.find(p => p.x)?.x }; enchant(n); for (const p of a) store.splice(store.indexOf(p), 1); store.push(n); return n; }
 // 새 로봇과 부품 상자
 const WHO2 = ['녹슨', '덜컹', '무쇠', '고철', '번개', '불도장', '깡다구', '외눈', '막가파', '삐걱', '쇳물', '한밤'], WHAT2 = ['망치', '깡통', '곰', '황소', '두꺼비', '반장', '이빨', '턱', '주먹', '들개'];
 export const nick = (r = Math.random) => `${any(WHO2, r)} ${any(WHAT2, r)}`;
 export const junk = p => !p.g && p.lv < 2 && !p.look && !p.legs && ['fist', 'visor', 'plate'].includes(p.id);
 // 구역 상대의 부품 하나를 꺼낸다. up이 클수록 좋은 등급이 잘 나온다
-export function crate(z, up, lv = 1, r = Math.random) { const f = ZONES[z].foes[r() * 5 | 0], s = any(SLOTS, r), L = f.look, g = pick(r, [Math.max(8, 70 - up * 3), 26 + up, 4 + up * 1.4, up > 9 ? up * .35 : 0]), p = part(f.parts[s], g, lv, f.color), k = s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder; if (k) p.look = k; if (s == 'body' && L.legs) p.legs = L.legs; return p; }
+export function crate(z, up, lv = 1, r = Math.random) { const f = ZONES[z].foes[r() * 5 | 0], s = any(SLOTS, r), L = f.look, g = pick(r, [Math.max(8, 70 - up * 3), 26 + up, 4 + up * 1.4, up > 9 ? up * .35 : 0]), p = part(f.parts[s], g, lv, f.color), k = s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder; if (k) p.look = k; if (s == 'body' && L.legs) p.legs = L.legs; return enchant(p, r); }
 export const rate = p => slotOf(p) == 'arm' ? atkOf(p) / (PARTS[p.id].time + .3) * 10 : (p.id == 'visor' || p.id == 'plate' ? 10 : 20) * mult(p);
 // 도감: 부품 12종 x 등급 3개. 한 칸마다 공격 +1%
 export const BOOK = Object.keys(PARTS).length * GRADES.length;
