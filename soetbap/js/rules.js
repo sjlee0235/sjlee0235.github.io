@@ -64,11 +64,28 @@ export const ZONES = [
     Z('처형자', '#1f2226', '#ff2a1c', 1.26, 'hammer', 'saw', 'dome', 'armor', ['heavy', 'rage'], '여기까지 온 놈은 없었다'),
     Z('백야', '#e6e2d8', '#7fe9ff', 1.36, 'drill', 'flame', 'dome', 'armor', ['heavy', 'shell', 'feint'], '도시에서 가장 비싼 로봇')] },
 ];
+// 생김새: 다리, 몸통, 얼굴, 어깨, 등, 보조색. 뜯은 부품에도 그대로 남는다
+const LOOKS = [
+  [['biped', 'barrel', 'lamp', '', '', '#c8b98a'], ['quad', '', 'shark', 'dome', '', '#c9ced2'], ['boots', 'wedge', 'hawk', 'fin', 'saw', '#a32a1a'], ['tread', 'plow', 'horn', 'dome', '', '#2a2d31'], ['boots', 'barrel', 'skull', 'stack', 'tanks', '#d9862a']],
+  [['wheel', 'wedge', 'gas', '', 'tanks', '#a8431a'], ['tread', '', 'lamp', 'tire', 'crane', '#2f3a40'], ['boots', 'barrel', 'hawk', 'spike', 'saw', '#d8d2c4'], ['tread', 'plow', 'horn', 'stack', '', '#23262a'], ['quad', 'plow', 'tv', 'pod', 'crane', '#c8901a']],
+  [['wheel', 'barrel', 'lamp', 'stack', '', '#ffd24a'], ['boots', 'plow', 'samurai', 'dome', '', '#a8431a'], ['tread', 'barrel', 'gas', 'stack', 'tanks', '#a8431a'], ['biped', 'wedge', 'skull', 'spike', 'tanks', '#2a1a14'], ['quad', 'barrel', 'horn', 'stack', 'tanks', '#c8901a']],
+  [['biped', 'wedge', 'shark', 'fin', 'crane', '#c8901a'], ['quad', 'barrel', 'gas', 'dome', '', '#c0b48c'], ['wheel', 'wedge', 'tv', 'fin', 'tanks', '#d8d23a'], ['boots', 'plow', 'skull', 'tire', '', '#8a3a18'], ['tread', '', 'lamp', 'pod', 'crane', '#e6e2d8']],
+  [['quad', 'wedge', 'shark', 'spike', '', '#7a1712'], ['boots', 'barrel', 'samurai', 'dome', 'flag', '#7a1712'], ['wheel', 'wedge', 'horn', 'fin', 'wings', '#d8d23a'], ['boots', 'plow', 'skull', 'spike', 'saw', '#7a1712'], ['biped', 'wedge', 'samurai', 'pod', 'wings', '#c79a2e']],
+].map(z => z.map(([legs, torso, face, shoulder, back, sub]) => ({ legs, torso, face, shoulder, back, sub })));
+// 몸집: [전체 크기, 팔 크기, 머리 크기]
+const SIZE = [[[.94, .92, 1.25], [.96, 1.12, 1.1], [1, 1, 1.05], [1.02, 1.12, 1], [1.08, 1.1, 1.15]], [[.8, .85, 1.45], [1.04, 1.1, 1], [.98, 1.08, 1.05], [1.04, 1.18, .95], [1.1, 1.05, 1.2]], [[.82, .92, 1.35], [1, 1.32, .92], [1.05, .95, 1.1], [1.03, 1.05, 1.2], [1.12, 1.12, 1.1]], [[.96, 1.05, 1.3], [.98, .92, 1.05], [.92, 1.05, 1.35], [1.08, 1.2, 1.1], [1.12, 1.15, .95]], [[.86, .95, 1.45], [1.02, 1.08, 1.1], [.98, 1, 1.1], [1.1, 1.22, 1.05], [1.14, 1.05, 1.1]]];
+ZONES.forEach((z, i) => z.foes.forEach((f, j) => { f.look = { ...LOOKS[i][j], size: SIZE[i][j] }; }));
+const any = (a, r) => a[r() * a.length | 0];
+// 끝없는 지하의 떠돌이 로봇: 이름과 생김새를 그때그때 조합한다
+const WHO = ['녹슨', '굶주린', '달궈진', '도망친', '눈먼', '겁 없는', '한밤의', '벼락 맞은', '두들겨 맞은', '잠 못 드는', '버려진', '성난', '기름 먹은', '이 빠진'], WHAT = ['들개', '압력솥', '자판기', '승강기', '경운기', '세탁기', '굴착기', '지게차', '보일러', '변압기', '환풍기', '오토바이', '정수기', '냉장고', '쇄빙선', '제설차'];
+const HUES = ['#7a1712', '#3f6076', '#b98a1e', '#56786a', '#28406a', '#a8431a', '#3a3634', '#d8d2c4', '#54606a', '#2f5f73'];
+const drifter = (f, r) => { const color = any(HUES, r); return { ...f, name: `${any(WHO, r)} ${any(WHAT, r)}`, color, line: '어디서 왔는지 아무도 모른다', parts: { armR: any(ARMS, r), armL: any(ARMS, r), head: f.parts.head, body: f.parts.body }, look: { legs: any(['biped', 'boots', 'tread', 'quad', 'wheel'], r), torso: any(['', 'barrel', 'wedge', 'plow'], r), face: any(['skull', 'tv', 'horn', 'samurai', 'lamp', 'shark', 'gas', 'hawk'], r), shoulder: any(['', 'spike', 'dome', 'pod', 'tire', 'fin', 'stack'], r), size: [.84 + r() * .28, .88 + r() * .4, .95 + r() * .45], back: any(['', '', 'wings', 'saw', 'crane', 'tanks', 'flag'], r), sub: any(HUES.filter(c => c != color), r) } }; };
+const ARMS = Object.keys(PARTS).filter(k => PARTS[k].slot == 'arm');
 // 다섯 구역을 다 돌면 위험도가 오르며 같은 구역이 더 사납게 다시 열린다
 export const zoneOf = h => ZONES[h % 5], foeName = g => zoneOf(g.z || 0).foes[g.i].name;
 const pick = (r, w) => { let x = r() * w.reduce((a, b) => a + b); return w.findIndex(v => (x -= v) < 0); };
 const mix = (a, n, r) => { a = [...a]; const rest = Object.keys(TRAITS).filter(k => !a.includes(k)); while (a.length < n) a.push(rest.splice(r() * rest.length | 0, 1)[0]); return a; };
-const build = (f, i, o, r) => { const parts = {}; for (const s of SLOTS) parts[s] = part(f.parts[s], Math.max(0, pick(r, o.w)), o.lv, f.color); return { ...f, i, no: f.no || (i == 4 ? 'X' : String(i + 1)), parts, traits: o.traits, wind: o.wind, gap: o.gap * (o.traits.includes('hurry') ? .72 : 1), hp: Math.round(o.hp), dmg: o.dmg, power: Math.round(o.hp * 2.2 + o.dmg * 14) }; };
+const build = (f, i, o, r) => { const parts = {}; for (const s of SLOTS) { parts[s] = part(f.parts[s], Math.max(0, pick(r, o.w)), o.lv, f.color); const L = f.look, k = L && (s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder); if (k) parts[s].look = k; } return { ...f, i, no: f.no || (i == 4 ? 'X' : String(i + 1)), parts, traits: o.traits, wind: o.wind, gap: o.gap * (o.traits.includes('hurry') ? .72 : 1), hp: Math.round(o.hp), dmg: o.dmg, power: Math.round(o.hp * 2.2 + o.dmg * 14) }; };
 export function makeFoe(i, heat = 0, r = Math.random) {
   const b = FOES[i], f = zoneOf(heat).foes[i], k = [1, 1, 1, 1.2, 1.32][heat % 5];
   return build(f, i, { w: [Math.max(5, 70 - i * 13 - heat * 14), 28 + i * 7, 3 + i * 5 + heat * 9, heat > 1 && i > 2 ? 2 + heat * 2 : 0], lv: 1 + Math.min(heat, 9), traits: mix(f.traits, f.traits.length + (heat > 4 ? 1 : 0), r), wind: b.wind, gap: b.gap, hp: b.hp * (1 + heat * HARD.hp) * k, dmg: b.dmg * (1 + heat * HARD.dmg) * k }, r);
@@ -76,7 +93,7 @@ export function makeFoe(i, heat = 0, r = Math.random) {
 export const HARD = { hp: .44, dmg: .3 };
 // 끝없는 지하: 층마다 조금씩 세지고 다섯 층마다 우두머리가 나온다
 export function deepFoe(n, r = Math.random) {
-  const boss = n % 5 == 0, i = boss ? 4 : r() * 4 | 0, f = ZONES[r() * 5 | 0].foes[i];
+  const boss = n % 5 == 0, i = boss ? 4 : r() * 4 | 0, w = ZONES[r() * 5 | 0].foes[i], f = boss ? w : drifter(w, r);
   return build(f, i, { w: [Math.max(5, 75 - n * 5), 30, 4 + n * 2, n > 9 ? n * .5 : 0], lv: 1 + Math.min(9, n / 4 | 0), traits: mix(f.traits.slice(0, n < 4 ? 0 : 1), n < 4 ? 0 : n < 12 ? 1 : n < 22 ? 2 : 3, r), wind: Math.max(.56, .92 - n * .018), gap: Math.max(.74, 1.35 - n * .035), hp: 165 * Math.pow(1.16, n - 1) * (boss ? 1.25 : 1), dmg: 14 * Math.pow(1.1, n - 1) * (boss ? 1.12 : 1) }, r);
 }
 export const deepPay = n => Math.round(70 * Math.pow(n, 1.25) / 10) * 10;
@@ -154,7 +171,7 @@ export const prize = (wins, seats, heat) => wins ? Math.round(BASE_PRIZE * POT[w
 
 const TAP = .19; // 이보다 짧게 눌렀다 떼면 톡 친 것으로 본다
 /* 한 판. 입력은 press/release/aim, 결과는 on(이벤트)로 알린다.
-   누르면 장전, 강타 구간에서 놓으면 강타, 짧게 두 번 치면 막기. 예고 중인 상대를 때리면 끊긴다. */
+   끌면 장전, 강타 구간에서 놓으면 강타, 제자리에서 두 번 치면 막기. 예고 중인 상대를 때리면 끊긴다. */
 export class Fight {
   constructor(me, foe, hp, garage, on, m, rnd = Math.random) {
     this.m = m || mods(); this.rage = this.m.rage0; this.fever = 0; this.feverLen = 2.5 + this.m.long; this.moved = false; this.dbl = false; this.winds = 0; this.heavy = false; this.feint = 0; this.mad = false; this.hitAt = 0; this.zaps = 0; this.short = false; this.tapAt = -9;
@@ -170,20 +187,20 @@ export class Fight {
   broken(s) { return s !== 'body' && this.sub[s] <= 0; }
   has(k) { return !!this.foe.traits?.includes(k); }
   // now는 실제 시각(초). 화면이 느린 기기에서도 손가락 속도 그대로 판정하려고 받는다
-  press(now = this.t) {
+  press(now = this.t, auto = false) {
     if (this.over) return; if (this.fever > 0) return this.flurry(); if (this.stun > 0) return;
-    this.dbl = now - this.tapAt < .34; this.tapAt = -9; this.held = true; this.moved = false; this.heldT = 0; this.charge = 0; this.aimAt = 'body';
+    this.dbl = now - this.tapAt < .34; this.tapAt = -9; this.held = true; this.moved = false; this.auto = auto; this.heldT = 0; this.charge = 0; this.aimAt = 'body';
   }
-  // 손가락이 움직이면 무조건 공격이다
+  // 끌어야만 장전된다. 제자리에서 누르고만 있으면 때리지 않는다 (auto는 스페이스 바용: 꾹 누르면 끈 것으로 친다)
   drag() { if (this.held) { this.moved = true; this.dbl = false; } }
   // 두 번째 톡을 누르고 있는 짧은 순간. 막을지 때릴지는 손을 뗄 때 정해지지만, 그 사이에 맞으면 막은 것으로 친다
   get maybe() { return this.held && this.dbl && this.heldT < TAP; }
   block(age = 0) { if (this.over || this.stun > 0 || this.fever > 0) return; this.tapAt = -9; this.held = this.dbl = false; this.charge = 0; this.guard = .55 - age; this.guardAge = age; this.on('guard'); }
-  aim(s) { if (this.held && !this.broken(s)) this.aimAt = s; }
+  aim(s) { if (this.held) this.aimAt = this.broken(s) ? 'body' : s; }
   release(now = this.t, real = 0) {
     if (!this.held) return; const h = Math.max(this.heldT, real), dbl = this.dbl; if (h < TAP && !this.moved && dbl) return this.block(Math.min(h, this.heldT));
     this.held = this.dbl = false; if (this.over || this.stun > 0) return;
-    if (h < TAP && !this.moved) { this.charge = 0; this.tapAt = now; return; }
+    if (!this.moved) { this.charge = 0; if (h < TAP) this.tapAt = now; return; }
     if (this.lock > 0) { this.charge = 0; return; }
     this.strike();
   }
@@ -214,7 +231,7 @@ export class Fight {
   step(dt) {
     if (this.over) return; this.t += dt; this.guardAge += dt;
     for (const k of ['lock', 'guard', 'stun', 'foeStun']) this[k] = Math.max(0, this[k] - dt);
-    if (this.held) { this.heldT += dt; if (this.lock <= 0) this.charge += dt / PARTS[this.arm.id].time * (1 + this.m.fast);
+    if (this.held) { this.heldT += dt; if (!this.moved && this.heldT >= TAP) { if (this.auto) this.drag(); else if (this.dbl) this.block(TAP); } if (this.lock <= 0 && this.moved) this.charge += dt / PARTS[this.arm.id].time * (1 + this.m.fast);
       if (this.charge > this.hot) { this.held = false; this.charge = 0; this.stun = 1.25; this.combo = 0; this.on('overheat'); } }
     if (this.bleed > 0) { const b = Math.min(this.bleed, dt * 4.5); this.bleed -= b; this.foeHp -= b; if (this.foeHp <= 0) return this.end('win'); }
     if (this.fever > 0) { this.fever -= dt; this.feverAge += dt; if (this.fever <= 0) { this.foeT = this.foe.gap * .8; this.on('cool', { n: this.taps }); } return; }
