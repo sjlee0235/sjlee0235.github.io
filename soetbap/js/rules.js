@@ -1,3 +1,5 @@
+import { BANDS, bandOf, DUSK } from './deep.js';
+export { BANDS, bandOf };
 // 게임 규칙과 수치. 화면과 무관해서 모의 대전(test/sim.mjs)에서도 그대로 쓴다.
 export const PARTS = {
   // 기본 팔 6종: atk 피해, time 최대 장전 시간(초)
@@ -11,16 +13,34 @@ export const PARTS = {
   drill:  { slot: 'arm', name: '드릴',     atk: 13,   time: .84, tip: '팔과 머리를 잘 부순다 (피해 +45%)', drill: .45 },
   flame:  { slot: 'arm', name: '화염포',   atk: 8.5,  time: .78, tip: '맞은 상대가 크게 불탄다', bleed: 8 },
   hook:   { slot: 'arm', name: '작살',     atk: 15,   time: 1.0, tip: '공격하려는 상대를 때리면 크게 아프다', cnt: .55 },
+  // 끝없는 지하에서만 나오는 팔 6종
+  gatling:{ slot: 'arm', name: '기관포',   atk: 9.5,  time: .44, tip: '쉴 새 없이 쏜다. 폭주 게이지가 두 배로 찬다', fever: 1 },
+  crusher:{ slot: 'arm', name: '분쇄기',   atk: 25,   time: 1.12, tip: '팔과 머리를 으스러뜨린다 (피해 +80%)', drill: .8 },
+  blade:  { slot: 'arm', name: '불꽃칼',   atk: 17,   time: .80, tip: '강타를 넣으면 깊게 벤다 (강타 +30%)', sharp: .3, bleed: 5 },
+  leech:  { slot: 'arm', name: '흡혈침',   atk: 13,   time: .74, tip: '준 피해의 일부만큼 내구도를 되찾는다', leech: 1 },
+  magnet: { slot: 'arm', name: '자력포',   atk: 18,   time: .92, tip: '상대를 붙잡아 다음 공격을 크게 늦춘다', delay: .9 },
+  rail:   { slot: 'arm', name: '레일건',   atk: 33,   time: 1.3, tip: '느리지만 장갑도 껍질도 상성도 뚫는다', pierce: 1 },
   // 머리 3종
   visor:  { slot: 'head', name: '감시창',  tip: '기본 머리' },
   dome:   { slot: 'head', name: '감지기',  tip: '상대 공격을 더 일찍 알아챈다', warn: .22 },
   cage:   { slot: 'head', name: '조준경',  tip: '강타 구간이 넓어진다', zone: .09 },
+  tri:    { slot: 'head', name: '세눈',     tip: '공격을 일찍 알아채고 강타 구간도 넓다', warn: .17, zone: .065 },
+  mask:   { slot: 'head', name: '철가면',   tip: '특수 공격을 덜 아프게 맞는다', guard: .3 },
+  core:   { slot: 'head', name: '과충전 뇌', tip: '폭주 게이지가 빨리 찬다', fever: .4 },
   // 몸통 3종
   plate:  { slot: 'body', name: '철판',    hp: 0,  tip: '기본 몸통' },
   armor:  { slot: 'body', name: '장갑판',  hp: 34, tip: '내구도가 크게 오른다' },
   cooler: { slot: 'body', name: '냉각통',  hp: 10, tip: '과열될 때까지 더 버틴다', cool: .34 },
+  spike:  { slot: 'body', name: '가시 갑옷', hp: 26, tip: '맞을 때마다 상대도 다친다', thorn: .5 },
+  nano:   { slot: 'body', name: '재생 장갑', hp: 22, tip: '싸우는 동안 조금씩 저절로 고쳐진다', regen: .006 },
+  titan:  { slot: 'body', name: '거신 장갑', hp: 58, tip: '가장 두껍고 무거운 몸통' },
 };
-export const GRADES = [{ n: '일반', m: 1, c: '#c9ced2' }, { n: '희귀', m: 1.28, c: '#ff8a3c' }, { n: '영웅', m: 1.62, c: '#ffd24a' }, { n: '전설', m: 2.1, c: '#7fe9ff' }];
+// 무기 종류와 몸통 상성: [약한 종류, 강한 종류]. 피스톤 하나로 다 통하지 않게 한다
+export const TYPE = { fist: 'hit', hammer: 'hit', piston: 'hit', claw: 'cut', saw: 'cut', drill: 'cut', hook: 'cut', shock: 'heat', flame: 'heat', gatling: 'hit', crusher: 'hit', blade: 'cut', leech: 'cut', magnet: 'heat', rail: 'heat' };
+export const TYPE_NAME = { hit: '타격', cut: '절단', heat: '열·전기' };
+const WEAK = { '': ['heat', 'cut'], barrel: ['hit', 'heat'], wedge: ['cut', 'hit'], plow: ['heat', 'hit'], ribs: ['hit', 'cut'], orb: ['cut', 'heat'] }, WEAR = { '': '상자형', barrel: '보일러형', wedge: '날렵형', plow: '불도저형', ribs: '갈비뼈형', orb: '핵융합형' };
+export const weakOf = b => WEAK[b.parts.body.look || ''], frameOf = p => WEAR[p.look || ''];
+export const GRADES = [{ n: '일반', m: 1, c: '#c9ced2' }, { n: '희귀', m: 1.28, c: '#ff8a3c' }, { n: '영웅', m: 1.62, c: '#ffd24a' }, { n: '전설', m: 2.1, c: '#7fe9ff' }, { n: '신화', m: 2.7, c: '#ff7ad8' }];
 export const SLOTS = ['armR', 'armL', 'head', 'body'];
 export const SLOT_NAME = { armR: '오른팔', armL: '왼팔', head: '머리', body: '몸통' };
 export const part = (id, g = 0, lv = 1, color) => ({ id, g, lv, color });
@@ -80,23 +100,33 @@ const any = (a, r) => a[r() * a.length | 0];
 const WHO = ['녹슨', '굶주린', '달궈진', '도망친', '눈먼', '겁 없는', '한밤의', '벼락 맞은', '두들겨 맞은', '잠 못 드는', '버려진', '성난', '기름 먹은', '이 빠진'], WHAT = ['들개', '압력솥', '자판기', '승강기', '경운기', '세탁기', '굴착기', '지게차', '보일러', '변압기', '환풍기', '오토바이', '정수기', '냉장고', '쇄빙선', '제설차'];
 const HUES = ['#7a1712', '#3f6076', '#b98a1e', '#56786a', '#28406a', '#a8431a', '#3a3634', '#d8d2c4', '#54606a', '#2f5f73'];
 const drifter = (f, r) => { const color = any(HUES, r); return { ...f, name: `${any(WHO, r)} ${any(WHAT, r)}`, color, line: '어디서 왔는지 아무도 모른다', parts: { armR: any(ARMS, r), armL: any(ARMS, r), head: f.parts.head, body: f.parts.body }, look: { legs: any(['biped', 'boots', 'tread', 'quad', 'wheel'], r), torso: any(['', 'barrel', 'wedge', 'plow'], r), face: any(['skull', 'tv', 'horn', 'samurai', 'lamp', 'shark', 'gas', 'hawk'], r), shoulder: any(['', 'spike', 'dome', 'pod', 'tire', 'fin', 'stack'], r), size: [.84 + r() * .28, .88 + r() * .4, .95 + r() * .45], back: any(['', '', 'wings', 'saw', 'crane', 'tanks', 'flag'], r), sub: any(HUES.filter(c => c != color), r) } }; };
-const ARMS = Object.keys(PARTS).filter(k => PARTS[k].slot == 'arm');
+const ARMS = ['fist', 'hammer', 'claw', 'saw', 'piston', 'shock', 'drill', 'flame', 'hook'], NEW = ['gatling', 'crusher', 'blade', 'leech', 'magnet', 'rail'];
 // 다섯 구역을 다 돌면 위험도가 오르며 같은 구역이 더 사납게 다시 열린다
 export const zoneOf = h => ZONES[h % 5], foeName = g => zoneOf(g.z || 0).foes[g.i].name;
 const pick = (r, w) => { let x = r() * w.reduce((a, b) => a + b); return w.findIndex(v => (x -= v) < 0); };
-const mix = (a, n, r) => { a = [...a]; const rest = Object.keys(TRAITS).filter(k => !a.includes(k)); while (a.length < n) a.push(rest.splice(r() * rest.length | 0, 1)[0]); return a; };
-const build = (f, i, o, r) => { const parts = {}; for (const s of SLOTS) { parts[s] = part(f.parts[s], Math.max(0, pick(r, o.w)), o.lv, f.color); const L = f.look, k = L && (s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder); if (k) parts[s].look = k; } return { ...f, i, no: f.no || (i == 4 ? 'X' : String(i + 1)), parts, traits: o.traits, wind: o.wind, gap: o.gap * (o.traits.includes('hurry') ? .72 : 1), hp: Math.round(o.hp), dmg: o.dmg, power: Math.round(o.hp * 2.2 + o.dmg * 14) }; };
+const mix = (a, n, r) => { a = [...a]; const rest = Object.keys(TRAITS).filter(k => !a.includes(k) && k != 'drain' && k != 'second'); while (a.length < n) a.push(rest.splice(r() * rest.length | 0, 1)[0]); return a; };
+const build = (f, i, o, r) => { const parts = {}; for (const s of SLOTS) { parts[s] = part(f.parts[s], Math.max(0, pick(r, o.w)), o.lv, f.color); const L = f.look, k = L && (s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder); if (k) parts[s].look = k; if (s == 'body' && L?.legs) parts[s].legs = L.legs; } return { ...f, i, soft: o.soft, no: f.no || (i == 4 ? 'X' : String(i + 1)), parts, traits: o.traits, wind: o.wind, gap: o.gap * (o.traits.includes('hurry') ? .72 : 1), hp: Math.round(o.hp), dmg: o.dmg, power: Math.round(o.hp * 2.2 + o.dmg * 14) }; };
 export function makeFoe(i, heat = 0, r = Math.random) {
   const b = FOES[i], f = zoneOf(heat).foes[i], k = [1, 1, 1, 1.2, 1.32][heat % 5];
-  return build(f, i, { w: [Math.max(5, 70 - i * 13 - heat * 14), 28 + i * 7, 3 + i * 5 + heat * 9, heat > 1 && i > 2 ? 2 + heat * 2 : 0], lv: 1 + Math.min(heat, 9), traits: mix(f.traits, f.traits.length + (heat > 4 ? 1 : 0), r), wind: b.wind, gap: b.gap, hp: b.hp * (1 + heat * HARD.hp) * k, dmg: b.dmg * (1 + heat * HARD.dmg) * k }, r);
+  return build(f, i, { w: [Math.max(5, 70 - i * 13 - heat * 14), 28 + i * 7, 3 + i * 5 + heat * 9, heat > 1 && i > 2 ? 2 + heat * 2 : 0], lv: 1 + Math.min(heat, 9), traits: mix(f.traits, f.traits.length + (heat > 4 ? 1 : 0), r), wind: b.wind, gap: b.gap, soft: heat < 1, hp: b.hp * (1 + heat * HARD.hp) * k, dmg: b.dmg * (1 + heat * HARD.dmg) * k }, r);
 }
 export const HARD = { hp: .44, dmg: .3 };
-// 끝없는 지하: 층마다 조금씩 세지고 다섯 층마다 우두머리가 나온다
+// 끝없는 지하: 열 층마다 구간이 바뀐다. 5층은 문지기, 10층은 주인. 6~8층에는 1~3층 로봇이 검게 칠하고 더 세져서 돌아온다
+export const bossFloor = n => n % 5 == 0, deepName = n => { const k = (n - 1) % 10, b = BANDS[bandOf(n)]; return k == 4 ? b.foes[3].name : k == 9 ? b.foes[4].name : ''; };
+// 층에 어울리는 등급 확률: 일반, 희귀, 영웅, 전설, 신화
+export const deepGrades = n => [Math.max(0, 70 - n * 2.4), Math.max(0, 28 + n * .5 - Math.max(0, n - 40) * 1.4), 4 + n * .7, Math.max(0, n - 18) * .8, Math.max(0, n - 60) * .5];
 export function deepFoe(n, r = Math.random) {
-  const boss = n % 5 == 0, i = boss ? 4 : r() * 4 | 0, w = ZONES[r() * 5 | 0].foes[i], f = boss ? w : drifter(w, r);
-  return build(f, i, { w: [Math.max(5, 75 - n * 5), 30, 4 + n * 2, n > 9 ? n * .5 : 0], lv: 1 + Math.min(9, n / 4 | 0), traits: mix(f.traits.slice(0, n < 4 ? 0 : 1), n < 4 ? 0 : n < 12 ? 1 : n < 22 ? 2 : 3, r), wind: Math.max(.56, .92 - n * .018), gap: Math.max(.74, 1.35 - n * .035), hp: 165 * Math.pow(1.16, n - 1) * (boss ? 1.25 : 1), dmg: 14 * Math.pow(1.1, n - 1) * (boss ? 1.12 : 1) }, r);
+  const B = BANDS[bandOf(n)], k = (n - 1) % 10, top = k == 9, mid = k == 4, boss = top || mid; let f = top ? B.foes[4] : mid ? B.foes[3] : k == 3 || k == 8 ? drifter(B.foes[k == 3 ? 0 : 1], r) : B.foes[k > 4 ? k - 5 : k];
+  if (k > 4 && k < 8) f = { ...f, name: '검은 ' + f.name, color: DUSK, eye: '#ff2a1c', line: '검게 칠하고 다시 나타났다', look: { ...f.look, sub: f.color } }; if (k == 3 || k == 8) { const A = n > 60 ? NEW : n > 20 ? [...ARMS, ...NEW] : ARMS; f.parts.armR = any(A, r); f.parts.armL = any(A, r); }
+  const w = deepGrades(n); if (top) { w[0] = 0; if (n > 30) w[1] = 0; if (n > 60) w[2] = 0; if (n == 100) w[3] = 0; }
+  return build(f, boss ? 4 : 0, { w, lv: 1 + Math.min(9, n / 9 | 0), traits: mix(f.traits, Math.min(4, f.traits.length + (k > 4 && !boss ? 1 : 0)), r), wind: Math.max(.6, .92 - n * .0045), gap: Math.max(.78, 1.3 - n * .007), soft: n < 6, hp: deepHp(n), dmg: deepDmg(n) }, r);
 }
-export const deepPay = n => Math.round(70 * Math.pow(n, 1.25) / 10) * 10;
+const curve = pts => n => { let i = 1; while (i < pts.length - 1 && n > pts[i][0]) i++; const [a, x] = pts[i - 1], [b, y] = pts[i]; return x * Math.pow(y / x, (n - a) / (b - a)); };
+// 다섯 층이 한 묶음이다. 묶음 안에서 점점 세지다 보스가 가장 세고, 다음 묶음 첫 층은 앞 묶음 첫 층보다 세지만 앞 보스보다는 약하다
+const STEP = { hp: [.8, .88, .96, 1.04, 1.5], dmg: [.84, .9, .96, 1.02, 1.3] }, tier = (n, c, k) => c(((n - 1) / 5 | 0) * 5 + 3) * STEP[k][(n - 1) % 5], HP = curve([[3, 230], [13, 620], [28, 1350], [48, 2750], [73, 5000], [98, 9200]]), DMG = curve([[3, 26], [13, 72], [28, 122], [48, 200], [73, 280], [98, 370]]);
+export const deepHp = n => tier(n, HP, 'hp'), deepDmg = n => tier(n, DMG, 'dmg');
+export const deepCards = f => 1 + Math.floor(f / 8);
+export const deepPay = n => Math.round(70 * Math.pow(n, 1.12) / 10) * 10;
 // 오늘의 특별 경기: 날짜가 같으면 모두 같은 상대와 규칙을 만난다
 export const RULES = {
   glass: { name: '유리 몸', tip: '서로 주는 피해가 두 배다', m: { atk: 1, def: 1 } },
@@ -147,14 +177,27 @@ export const mods = (cards = [], atk = 0, ...more) => { const o = { atk, def: 0,
 export const deal = (n = 3, r = Math.random) => { const a = Object.keys(CARDS), o = []; while (o.length < n) o.push(a.splice(r() * a.length | 0, 1)[0]); return o; };
 // 위험도가 오르면 상대에게 붙는 특성
 export const TRAITS = { hurry: { name: '성급함', tip: '쉬지 않고 때린다' }, plate: { name: '두꺼운 장갑', tip: '몸통이 단단하다. 팔이나 머리를 노려라' }, twice: { name: '연속 공격', tip: '한 번 막아도 끝이 아니다' },
-  heavy: { name: '막을 수 없는 한 방', tip: '빨간 원이 뜨면 때려서 끊어라' }, shell: { name: '달아오른 껍질', tip: '강타가 아니면 절반만 들어간다' }, feint: { name: '속임수', tip: '때리다 말고 한 번 멈춘다' }, repair: { name: '자가 수리', tip: '쉬지 말고 때려라. 가만두면 고친다' }, rage: { name: '광분', tip: '내구도 40% 아래에서 두 배로 날뛴다' } };
+  heavy: { name: '막을 수 없는 한 방', tip: '빨간 원이 뜨면 때려서 끊어라' }, shell: { name: '달아오른 껍질', tip: '강타가 아니면 절반만 들어간다' }, feint: { name: '속임수', tip: '때리다 말고 한 번 멈춘다' }, repair: { name: '자가 수리', tip: '쉬지 말고 때려라. 가만두면 고친다' }, rage: { name: '광분', tip: '내구도 40% 아래에서 두 배로 날뛴다' }, drain: { name: '흡수', tip: '맞으면 상대가 회복한다. 막아라' }, second: { name: '다시 일어남', tip: '한 번 쓰러뜨려도 끝이 아니다' } };
 // 의뢰
 export const JOBS = {
   perfect: { t: '강타 넣기', n: 12, pay: 160 }, counter: { t: '카운터 넣기', n: 4, pay: 180 }, parry: { t: '받아치기', n: 4, pay: 200 }, break: { t: '팔이나 머리 부수기', n: 2, pay: 170 },
-  win: { t: '경기에서 이기기', n: 3, pay: 180 }, fever: { t: '폭주하기', n: 3, pay: 190 }, bank: { t: '3연승 넘기고 상금 챙기기', n: 1, pay: 320 }, rip: { t: '부품 뜯어 달기', n: 3, pay: 160 },
+  win: { t: '경기에서 이기기', n: 3, pay: 180 }, fever: { t: '폭주하기', n: 3, pay: 190 }, bank: { t: '3연승 넘기고 상금 챙기기', n: 1, pay: 320 }, rip: { t: '부품 뜯기', n: 3, pay: 160 },
+  merge: { t: '부품 합치기', n: 2, pay: 200 }, war: { t: '군단전에서 이기기', n: 2, pay: 300 },
 };
 export const newJob = (have = [], r = Math.random) => { const a = Object.keys(JOBS).filter(k => !have.includes(k)); return { id: a[r() * a.length | 0], n: 0 }; };
 export const jobPay = (id, heat, done) => Math.round(JOBS[id].pay * (1 + heat * .5) * (1 + Math.min(done, 20) * .06) / 10) * 10;
+// 창고: 뜯은 부품을 모으고, 같은 부품 셋을 합쳐 등급을 올리고, 로봇을 조립한다
+export const STORE = 60, CREW = 12, BASIC = { armR: 'fist', armL: 'fist', head: 'visor', body: 'plate' }, BASE_COST = 60;
+export const slotOf = p => PARTS[p.id].slot, sameAs = p => p.id + p.g, sellOf = p => Math.round(25 * Math.pow(2.2, p.g) * (1 + (p.lv - 1) * .5) / 5) * 5;
+export const triples = store => { const m = {}; for (const p of store) if (p.g < 4 && p.id != 'visor' && p.id != 'plate') (m[sameAs(p)] ||= []).push(p); return Object.values(m).filter(a => a.length >= 3); };
+export function merge(store, group) { const a = group.slice().sort((x, y) => y.lv - x.lv).slice(0, 3), n = { ...a[0], g: a[0].g + 1 }; for (const p of a) store.splice(store.indexOf(p), 1); store.push(n); return n; }
+// 새 로봇과 부품 상자
+const WHO2 = ['녹슨', '덜컹', '무쇠', '고철', '번개', '불도장', '깡다구', '외눈', '막가파', '삐걱', '쇳물', '한밤'], WHAT2 = ['망치', '깡통', '곰', '황소', '두꺼비', '반장', '이빨', '턱', '주먹', '들개'];
+export const nick = (r = Math.random) => `${any(WHO2, r)} ${any(WHAT2, r)}`;
+export const junk = p => !p.g && p.lv < 2 && !p.look && !p.legs && ['fist', 'visor', 'plate'].includes(p.id);
+// 구역 상대의 부품 하나를 꺼낸다. up이 클수록 좋은 등급이 잘 나온다
+export function crate(z, up, lv = 1, r = Math.random) { const f = ZONES[z].foes[r() * 5 | 0], s = any(SLOTS, r), L = f.look, g = pick(r, [Math.max(8, 70 - up * 3), 26 + up, 4 + up * 1.4, up > 9 ? up * .35 : 0]), p = part(f.parts[s], g, lv, f.color), k = s == 'head' ? L.face : s == 'body' ? L.torso : L.shoulder; if (k) p.look = k; if (s == 'body' && L.legs) p.legs = L.legs; return p; }
+export const rate = p => slotOf(p) == 'arm' ? atkOf(p) / (PARTS[p.id].time + .3) * 10 : (p.id == 'visor' || p.id == 'plate' ? 10 : 20) * mult(p);
 // 도감: 부품 12종 x 등급 3개. 한 칸마다 공격 +1%
 export const BOOK = Object.keys(PARTS).length * GRADES.length;
 export const revenge = (i, heat) => Math.round(200 * (i + 1) * (1 + heat * .6) / 10) * 10;
@@ -171,19 +214,20 @@ export const prize = (wins, seats, heat) => wins ? Math.round(BASE_PRIZE * POT[w
 
 // 특수 공격: 기를 모으는 동안 때려도 끊기지 않는다. 막거나 받아쳐야 한다
 export const SPECIALS = { laser: { name: '눈 레이저' }, missile: { name: '미사일' }, flame: { name: '화염 방사' }, stomp: { name: '지면 강타' } };
-export const specialsOf = f => { const L = f.look || {}, o = ['laser']; if (L.shoulder == 'pod' || L.shoulder == 'stack') o.push('missile'); if (L.back == 'tanks' || f.parts?.armR.id == 'flame' || f.parts?.armL.id == 'flame') o.push('flame'); if (['boots', 'tread', 'quad'].includes(L.legs)) o.push('stomp'); return o; };
+export const specialsOf = f => { const L = f.look || {}, o = ['laser']; if (L.shoulder == 'pod' || L.shoulder == 'stack' || L.back == 'cannon') o.push('missile'); if (L.back == 'tanks' || f.parts?.armR.id == 'flame' || f.parts?.armL.id == 'flame') o.push('flame'); if (['boots', 'tread', 'quad', 'spider'].includes(L.legs)) o.push('stomp'); return o; };
 const TAP = .19; // 이보다 짧게 눌렀다 떼면 톡 친 것으로 본다
 /* 한 판. 입력은 press/release/aim, 결과는 on(이벤트)로 알린다.
    끌면 장전, 강타 구간에서 놓으면 강타, 제자리에서 두 번 치면 막기. 예고 중인 상대를 때리면 끊긴다. */
 export class Fight {
   constructor(me, foe, hp, garage, on, m, rnd = Math.random) {
-    this.m = m || mods(); this.rage = this.m.rage0; this.fever = 0; this.feverLen = 2.5 + this.m.long; this.moved = false; this.dbl = false; this.winds = 0; this.heavy = false; this.feint = 0; this.mad = false; this.hitAt = 0; this.special = null; this.spIn = 3; this.kinds = specialsOf(foe); this.fired = false; this.zaps = 0; this.short = false; this.tapAt = -9;
+    this.m = m || mods(); this.rage = this.m.rage0; this.fever = 0; this.feverLen = 2.5 + this.m.long; this.moved = false; this.dbl = false; this.winds = 0; this.heavy = false; this.feint = 0; this.mad = false; this.hitAt = 0; this.special = null; this.spIn = 3; this.kinds = specialsOf(foe); this.weak = foe.plain ? [] : foe.soft ? [weakOf(foe)[0]] : weakOf(foe); this.fired = false; this.zaps = 0; this.short = false; this.tapAt = -9;
     this.me = me; this.foe = foe; this.on = on || (() => {}); this.rnd = rnd;
     this.maxHp = maxHp(me, garage); this.hp = hp; this.foeMax = foe.hp; this.foeHp = foe.hp;
     const h = foe.hp; this.sub = { armR: h * .34, armL: h * .34, head: h * .26 }; this.subMax = { ...this.sub };
     this.side = 'armR'; this.aimAt = 'body'; this.held = false; this.t = 0; this.charge = 0; this.lock = 0; this.guard = 0; this.guardAge = 9; this.stun = 0;
     this.foeT = 1.6; this.foeState = 'wait'; this.foeSide = 'armR'; this.foeStun = 0; this.bleed = 0; this.over = null; this.combo = 0;
-    const H = PARTS[me.parts.head.id]; this.zone0 = .74 - (H.zone || 0) * mult(me.parts.head); this.warn = (H.warn || 0) * mult(me.parts.head);
+    const H = PARTS[me.parts.head.id]; const Bd = PARTS[me.parts.body.id]; this.regen = Bd.regen || 0; this.thorn = Bd.thorn || 0; this.tough = Math.min(.7, (H.guard || 0) * mult(me.parts.head)); this.m.rage += (H.fever || 0) * mult(me.parts.head); this.lives = foe.traits?.includes('second') ? 1 : 0;
+    this.zone0 = .74 - (H.zone || 0) * mult(me.parts.head); this.warn = (H.warn || 0) * mult(me.parts.head);
     this.hot = 1.22 + (PARTS[me.parts.body.id].cool || 0) * mult(me.parts.body);
   }
   get arm() { return this.me.parts[this.side]; }
@@ -210,33 +254,35 @@ export class Fight {
   // 폭주: 게이지가 차면 잠깐 동안 누르는 대로 때린다. 상대는 그동안 움직이지 못한다
   heat(v) { if (this.fever > 0 || this.over) return; this.rage = Math.min(1, this.rage + v * (1 + this.m.rage)); if (this.rage >= 1) { this.rage = 0; this.fever = this.feverLen; this.feverAge = 0; this.taps = 0; this.held = false; this.charge = 0; this.stun = 0; this.foeState = 'wait'; this.special = null; this.foeT = this.foe.gap; this.on('fever'); } }
   flurry() {
-    if (this.feverAge < .35 || this.t - (this.lastTap || 0) < .06) return; this.lastTap = this.t; const p = this.arm, side = this.side; this.side = side === 'armR' ? 'armL' : 'armR'; this.taps++;
-    const dmg = atkOf(p) * PARTS[p.id].time * .36 * (1 + this.m.atk) * (.9 + this.rnd() * .2); this.foeHp -= dmg; this.on('flurry', { dmg, side, weapon: p.id, n: this.taps }); if (this.foeHp <= 0) this.end('win');
+    if (this.feverAge < .35 || this.t - (this.lastTap || 0) < .06) return; this.lastTap = this.t; const p = this.arm, side = this.side, ty = TYPE[p.id]; this.side = side === 'armR' ? 'armL' : 'armR'; this.taps++;
+    const dmg = atkOf(p) * PARTS[p.id].time * .36 * (1 + this.m.atk) * (.9 + this.rnd() * .2) * (ty === this.weak[0] ? 1.3 : ty === this.weak[1] ? .72 : 1); this.foeHp -= dmg; this.on('flurry', { dmg, side, weapon: p.id, n: this.taps }); if (this.foeHp <= 0) this.end('win');
   }
   get charging() { return this.foeState === 'wind' && !!this.special; }
   strike() {
     const c = this.charge, p = this.arm, d = PARTS[p.id], perfect = c >= this.zone0 && c <= 1.04, counter = this.foeState === 'wind' && c > .45 && !this.charging, side = this.side, at = this.broken(this.aimAt) ? 'body' : this.aimAt;
     let dmg = atkOf(p) * (.3 + .7 * Math.pow(Math.min(c, 1), 1.6)) * (perfect ? 1.3 : 1) * (counter ? 1.35 + this.m.cnt + (d.cnt || 0) : 1) * (this.foeStun > 0 ? 1.35 : 1) * (.94 + this.rnd() * .12);
     this.combo = perfect ? this.combo + 1 : 0; const m = this.m, crit = c > .45 && this.rnd() < m.crit; dmg *= (1 + Math.min(this.combo, 6) * (.03 + m.chain)) * (1 + m.atk) * (crit ? 2 : 1) * (this.foeHp < this.foeMax * .3 ? 1 + m.exec : 1) * (this.hp < this.maxHp * .3 ? 1 + m.edge : 1);
-    if (at !== 'body') dmg *= 1 + m.part + (d.drill || 0); else if (this.has('plate')) dmg *= .68;
-    const dull = this.has('shell') && !perfect && !counter; if (dull) dmg *= .5; this.hitAt = this.t;
+    if (at !== 'body') dmg *= 1 + m.part + (d.drill || 0); else if (this.has('plate') && !d.pierce) dmg *= .68; if (perfect && d.sharp) dmg *= 1 + d.sharp;
+    const ty = TYPE[p.id], good = ty === this.weak[0] ? 1 : ty === this.weak[1] && !d.pierce ? -1 : 0; dmg *= good > 0 ? 1.3 : good < 0 ? .72 : 1;
+    const dull = this.has('shell') && !d.pierce && !perfect && !counter; if (dull) dmg *= .5; this.hitAt = this.t;
     let zap = 0; if (perfect) { if (m.vamp) this.hp = Math.min(this.maxHp, this.hp + m.vamp); if (m.volt && ++this.zaps % 3 === 0) { zap = atkOf(p) * m.volt; this.foeHp -= zap; } }
     this.charge = 0; this.lock = .30; this.side = side === 'armR' ? 'armL' : 'armR';
     const whole = at === 'body' ? dmg : dmg * .82; this.foeHp -= whole;
     if (counter) { this.foeState = 'wait'; this.foeT = this.foe.gap * .6; this.foeStun = .3; }
     if (d.delay && this.foeState === 'wait') this.foeT += d.delay;
     if (d.bleed) this.bleed += d.bleed * mult(p) * (.4 + .6 * c);
-    if (d.self && this.hp > d.self) this.hp -= d.self;
+    if (d.self && this.hp > d.self) this.hp -= d.self; if (d.leech) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * .022 * (.4 + .6 * c));
     let broke = null; if (at !== 'body') { this.sub[at] -= dmg * 1.25; if (this.sub[at] <= 0) { this.sub[at] = 0; broke = at; if (!this.charging) this.foeStun = Math.max(this.foeStun, .9); if (this.foeState === 'wind' && !this.special) { this.foeState = 'wait'; this.foeT = this.foe.gap; } } }
-    this.on('hit', { dmg: whole, perfect, counter, side, at, c, weapon: p.id, combo: this.combo, broke, crit, zap, dull, stub: this.charging && c > .45 });
-    if (this.foeHp <= 0) return this.end('win'); this.heat((perfect ? .15 : .03) + (counter ? .13 : 0));
+    this.on('hit', { dmg: whole, perfect, counter, side, at, c, weapon: p.id, combo: this.combo, broke, crit, zap, dull, good, stub: this.charging && c > .45 });
+    if (this.foeHp <= 0) return this.end('win'); this.heat((perfect ? .15 : .03) + (counter ? .13 : 0) + (d.fever ? .035 : 0));
   }
-  end(r) { if (this.over) return; this.over = r; this.held = false; this.on(r); }
+  end(r) { if (this.over) return; if (r === 'win' && this.lives > 0) { this.lives--; this.foeHp = this.foeMax * .35; this.bleed = 0; this.foeStun = 1.5; this.special = null; this.foeState = 'wait'; this.foeT = 1.6; this.spIn = 1; this.on('rise'); return; } this.over = r; this.held = false; this.on(r); }
   step(dt) {
     if (this.over) return; this.t += dt; this.guardAge += dt;
     for (const k of ['lock', 'guard', 'stun', 'foeStun']) this[k] = Math.max(0, this[k] - dt);
     if (this.held) { this.heldT += dt; if (!this.moved && this.heldT >= TAP) { if (this.auto) this.drag(); else if (this.dbl) this.block(TAP); } if (this.lock <= 0 && this.moved) this.charge += dt / PARTS[this.arm.id].time * (1 + this.m.fast);
       if (this.charge > this.hot) { this.held = false; this.charge = 0; this.stun = 1.25; this.combo = 0; this.on('overheat'); } }
+    if (this.regen && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * this.regen * dt);
     if (this.bleed > 0) { const b = Math.min(this.bleed, dt * 4.5); this.bleed -= b; this.foeHp -= b; if (this.foeHp <= 0) return this.end('win'); }
     if (this.fever > 0) { this.fever -= dt; this.feverAge += dt; if (this.fever <= 0) { this.foeT = this.foe.gap * .8; this.on('cool', { n: this.taps }); } return; }
     if (this.foeStun > 0) return;
@@ -256,7 +302,8 @@ export class Fight {
       if (this.maybe) this.block(this.heldT);
       let d = this.foe.dmg * (.9 + this.rnd() * .2) * (this.foeSide === 'head' ? .55 : 1) * (1 - .14 * (this.broken('armR') + this.broken('armL')));
       const block = this.guard > 0 && !this.heavy, parry = block && this.guardAge < .3 + this.m.parry; const sp = this.special; if (this.heavy) d *= 1.3; d *= .9; if (sp) d *= 1.7 * (this.foeSide === 'head' ? 1.6 : 1);
-      d *= Math.max(.3, 1 + this.m.def); if (parry) { d = 0; this.foeStun = sp ? 1.3 : .95; if (sp) this.foeHp -= this.foeMax * .06; this.short = false; if (this.m.pay) this.foeHp -= atkOf(this.arm) * this.m.pay; } else if (block) d *= sp ? .15 : .3;
+      d *= Math.max(.3, 1 + this.m.def) * (sp ? 1 - this.tough : 1); if (parry) { d = 0; this.foeStun = sp ? 1.3 : .95; if (sp) this.foeHp -= this.foeMax * .06; this.short = false; if (this.m.pay) this.foeHp -= atkOf(this.arm) * this.m.pay; } else if (block) d *= sp ? .15 : .3;
+      if (!parry && this.thorn) this.foeHp -= atkOf(this.arm) * this.thorn; if (d > 0 && !block && this.has('drain')) this.foeHp = Math.min(this.foeMax, this.foeHp + this.foeMax * .05);
       this.hp -= d; if (!block) { this.charge = 0; this.held = false; this.combo = 0; this.stun = Math.max(this.stun, .22); }
       this.on('hurt', { dmg: d, block, parry, side: this.foeSide, heavy: this.heavy, special: sp }); this.special = null; if (this.hp <= 0 && this.m.revive > 0) { this.m.revive--; this.hp = this.maxHp * .35; this.foeStun = 1.3; this.stun = 0; this.on('revive'); } if (this.hp <= 0) { this.hp = 0; return this.end('lose'); } if (this.foeHp <= 0) return this.end('win'); this.heat(parry ? .2 : block ? .04 : .08);
     }

@@ -7,8 +7,8 @@ export const STYLE = {
   emb: { name: '문양', none: 1, items: { star: ['별', 0], bolt: ['번개', 100], gear: ['톱니', 100], fang: ['이빨', 200], skull: ['해골', 300], crown: ['왕관', 500] } },
   eye: { name: '눈빛', kind: 'color', items: { '#ffc46b': 0, '#ff2a1c': 0, '#8fe0ff': 100, '#7dff8a': 100, '#c77dff': 200, '#ffffff': 200, '#ff6ad0': 200, '#ffd24a': 200 } },
   top: { name: '머리 장식', none: 1, items: { helmet: ['안전모', 0], mohawk: ['볏', 300], horns: ['뿔', 500], siren: ['경광등', 500], crest: ['초승달', 900], crown: ['왕관', 0, 5] } },
-  back: { name: '등 장식', none: 1, items: { flag: ['깃발', 200], tanks: ['연료통', 400], saw: ['등 톱날', 600], crane: ['갈고리팔', 700], wings: ['고철 날개', 0, 4] } },
-  legs: { name: '다리', items: { '': ['두 다리', 0], boots: ['장화', 400], tread: ['무한궤도', 900], wheel: ['외바퀴', 1000], quad: ['네 다리', 1200] } },
+  back: { name: '등 장식', none: 1, items: { flag: ['깃발', 200], tanks: ['연료통', 400], saw: ['등 톱날', 600], crane: ['갈고리팔', 700], wings: ['고철 날개', 0, 4], spines: ['등 가시', 800], cannon: ['어깨 대포', 0, 5], halo: ['후광', 0, 8] } },
+  legs: { name: '다리', items: { '': ['두 다리', 0], boots: ['장화', 400], tread: ['무한궤도', 900], wheel: ['외바퀴', 1000], quad: ['네 다리', 1200], spider: ['거미 다리', 0, 4], hover: ['부유 장치', 0, 6] } },
 };
 export const priceOf = (cat, k) => { const v = STYLE[cat].items[k]; return Array.isArray(v) ? { c: v[1], m: v[2] || 0 } : { c: v || 0, m: 0 }; };
 export const labelOf = (cat, k) => { const v = STYLE[cat].items[k]; return Array.isArray(v) ? v[0] : ''; };

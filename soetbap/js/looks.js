@@ -23,6 +23,14 @@ export function base(kind, { W, p, ps }) {
     const w = new THREE.Group(); w.position.y = .92; w.add(M(new THREE.TorusGeometry(.62, .3, 14, 30), rubber, 0, 0, 0, 0, HP), M(C(.42, .42, .3, 20), steel, 0, 0, 0, 0, 0, HP), M(C(.14, .14, .9, 14), chrome, 0, 0, 0, 0, 0, HP)); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; w.add(M(B(.44, .1, .12, .02), dark, 0, Math.cos(a) * .9, Math.sin(a) * .9, a)); } g.add(w); roll.push(w);
     for (const s of [-1, 1]) { g.add(link([s * .5, .92, 0], [s * .62 * W, 1.95, -.1], .2, .34, p), M(C(.24, .24, .14, 16), ps, s * .52, .92, 0, 0, 0, HP), link([s * .5, 1.0, -.2], [s * .85 * W, .2, -1.05], .12, .16, steel), M(C(.2, .2, .16, 14), rubber, s * .85 * W, .2, -1.08, 0, 0, HP)); } g.add(M(B(.9 * W, .16, 1.5, .05), ps, 0, 1.86, .1), M(B(.6, .3, .1, .03), p, 0, 1.7, .86, .3));
   }
+  if (kind == 'spider') {
+    g.add(M(C(.66 * W, .5 * W, .42, 10), dark, 0, 1.62, 0), M(C(.5, .6, .24, 18), steel, 0, 1.92, 0), M(new THREE.SphereGeometry(.4, 18, 12), p, 0, 1.4, -.1));
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const a = (i - 1) * .85, x = s * Math.cos(a), z = Math.sin(a), k = [x * 1.3 * W, 2.15 - Math.abs(i - 1) * .1, z * 1.25], f = [x * 1.95 * W, .06, z * 1.85]; g.add(link([x * .4 * W, 1.6, z * .4], k, .2, .26, p), link(k, f, .13, 0, steel, .02), link([k[0] + x * .06, 1.95, k[2]], [k[0] + x * .34, .95, k[2] + z * .3], .2, .1, ps), M(new THREE.SphereGeometry(.17, 14, 10), chrome, ...k), link([x * .3, 1.35, z * .3], [x * 1.0 * W, 1.85, z * .95], .05, 0, chrome, .05)); }
+  }
+  if (kind == 'hover') {
+    const gl = glow('#7fe9ff', 3); g.add(M(C(.62 * W, .34, .5, 18), dark, 0, 1.66, 0), M(C(.36, .16, .5, 16), steel, 0, 1.25, 0), M(C(.17, .05, .5, 14), gl, 0, .85, 0), M(new THREE.TorusGeometry(.95 * W, .1, 10, 36), p, 0, 1.2, 0, HP), M(new THREE.TorusGeometry(.95 * W, .035, 8, 36), gl, 0, 1.09, 0, HP), M(new THREE.TorusGeometry(.62 * W, .06, 8, 30), steel, 0, .82, 0, HP));
+    for (let i = 0; i < 4; i++) { const a = i * HP + HP / 2, x = Math.sin(a), z = Math.cos(a); g.add(link([x * .35, 1.55, z * .35], [x * .95 * W, 1.22, z * .95 * W], .1, .16, steel), M(C(.17, .12, .34, 12), ps, x * .95 * W, 1.16, z * .95 * W), M(C(.1, .02, .3, 10), gl, x * .95 * W, .86, z * .95 * W)); }
+  }
   return { g, roll };
 }
 // 장화: 두 다리에 덧대는 넓은 정강이판
@@ -38,6 +46,12 @@ export function torso(kind, body, chest, { W, bp, pn, sp, core }) {
     for (const x of [-1, 1]) chest.add(M(B(.86 * W, .66, .16, .05), x < 0 ? pn : bp, x * .5 * W, .2, .1, -.12, x * .3, x * .1), M(B(.6 * W, .1, .2, .03), sp, x * .52 * W, -.24, -.02, -.2, x * .3, x * .5)); chest.add(M(B(.13, .8, .16, .03), dark, 0, .06, .2), M(B(.06, .66, .06, .02), core, 0, .06, .29), M(B(.5 * W, .24, .3, .05), sp, 0, -.42, -.06, -.3));
   } else if (kind == 'plow') {
     body.add(M(B(2.1 * W, .95, 1.2, .1), bp, 0, .95, -.05), M(B(1.5 * W, .46, 1.0, .1), dark, 0, .42, 0), M(B(1.8 * W, .24, 1, .08), steel, 0, 1.46, -.04)); chest.add(M(B(.8 * W, .5, .18, .05), pn, 0, .24, .06), M(B(2.2 * W, .46, .12, .03), sp, 0, -.26, .3, .5), M(B(2.2 * W, .3, .12, .03), steel, 0, -.54, .42, -.1)); for (let i = 0; i < 5; i++) chest.add(M(new THREE.ConeGeometry(.1, .3, 4), steel, (-.88 + i * .44) * W, -.56, .58, HP)); for (const x of [-1, 1]) for (let i = 0; i < 3; i++) chest.add(M(B(.4 * W, .05, .06, .01), core, x * .68 * W, .12 + i * .13, .06));
+  } else if (kind == 'ribs') {
+    const b = bone(); body.add(M(C(.16, .2, 1.4, 10), steel, 0, .86, -.42), M(B(1.3 * W, .3, .8, .08), bp, 0, 1.46, -.08), M(B(1.0 * W, .34, .8, .08), bp, 0, .2, 0), M(new THREE.SphereGeometry(.34, 18, 14), core, 0, .86, -.02)); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const o = M(new THREE.TorusGeometry(.8 - Math.abs(i - 1.3) * .06, .075, 8, 18, 2.5), i % 2 ? b : steel, 0, .42 + i * .28, -.05, HP, 0, s > 0 ? -.95 : 1.6); o.scale.x = W * 1.06; body.add(o); }
+    chest.add(M(B(.24, 1.02, .16, .04), sp, 0, .02, .16), M(B(.5 * W, .34, .14, .04), pn, 0, .36, .22)); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) chest.add(link([s * .1, .22 - i * .24, .2], [s * .62 * W, .32 - i * .24, -.02], .09, .1, b));
+  } else if (kind == 'orb') {
+    const b = M(new THREE.SphereGeometry(.98, 30, 20), bp, 0, .86, -.08); b.scale.x = W; body.add(b, M(C(.5, .7, .24, 22), steel, 0, 1.68, -.06)); for (const a of [-.5, .5]) { const t = M(new THREE.TorusGeometry(1.04, .055, 8, 36), steel, 0, .86, -.08, HP, a); t.scale.x = W; body.add(t); }
+    chest.add(M(C(.52, .58, .3, 26), dark, 0, -.02, .16, HP), M(new THREE.SphereGeometry(.42, 22, 16), core, 0, -.02, .16), M(new THREE.TorusGeometry(.52, .09, 10, 30), sp, 0, -.02, .32), M(B(.44 * W, .26, .1, .03), pn, 0, .54, .1, -.5)); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + .5; chest.add(link([Math.cos(a) * .5, Math.sin(a) * .5 - .02, .34], [Math.cos(a) * .16, Math.sin(a) * .16 - .02, .56], .11, .08, steel)); }
   } else return false;
   return true;
 }
@@ -54,6 +68,17 @@ export const FACES = {
   hawk(g, e, hc) { g.add(M(B(.6, .5, .66, .1), hc, 0, .24, 0), M(B(.5, .1, .1, .03), dark, 0, .3, .32), M(B(.14, .05, .05, .01), e, -.13, .3, .37, 0, 0, -.2), M(B(.14, .05, .05, .01), e, .13, .3, .37, 0, 0, .2), M(B(.44, .16, .2, .04), steel, 0, .06, .3)); for (let i = 0; i < 6; i++) g.add(M(new THREE.ConeGeometry(.09, .5 - Math.abs(i - 2) * .06, 4), i % 2 ? steel : chrome, 0, .68 - i * .04, .28 - i * .14, .3 - i * .28)); },
 };
 
+Object.assign(FACES, {
+  // 겹눈과 턱을 가진 벌레
+  insect(g, e, hc) { g.add(M(new THREE.ConeGeometry(.4, .72, 3), hc, 0, .3, .04, Math.PI, Math.PI), M(B(.3, .16, .3, .04), steel, 0, .04, .18)); for (const x of [-1, 1]) { const o = M(new THREE.SphereGeometry(.19, 16, 12), e, x * .32, .44, .16); o.scale.set(.8, 1.2, .9); g.add(o, M(new THREE.TorusGeometry(.18, .035, 8, 18), dark, x * .32, .44, .2, 0, x * .5)); horn(g, [[x * .12, .02, .3], [x * .26, -.12, .46], [x * .16, -.26, .6], [x * .02, -.3, .62]], .06, chrome); horn(g, [[x * .12, .62, .1], [x * .26, .95, .2], [x * .5, 1.18, .02], [x * .74, 1.16, -.2]], .035, dark); } },
+  // 커다란 눈 하나
+  mono(g, e, hc) { g.add(M(new THREE.SphereGeometry(.48, 26, 18), hc, 0, .36, -.04), M(new THREE.TorusGeometry(.32, .08, 10, 28), steel, 0, .38, .3), M(C(.3, .3, .06, 26), dark, 0, .38, .32, HP), M(new THREE.SphereGeometry(.17, 18, 12), e, 0, .38, .34), M(B(.7, .1, .3, .03), hc, 0, .7, .26, .45)); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + HP; g.add(link([Math.cos(a) * .3, .38 + Math.sin(a) * .3, .36], [Math.cos(a) * .15, .38 + Math.sin(a) * .15, .42], .05, .03, chrome)); } for (const x of [-1, 1]) g.add(M(C(.13, .13, .14, 14), steel, x * .48, .34, -.02, 0, 0, HP)); },
+  // 표정 없는 가면
+  mask(g, e, hc) { const w = paint('#e4ddcc', { seed: 15, wear: .8, rough: .45 }), s = M(new THREE.SphereGeometry(.42, 22, 16), w, 0, .32, .08); s.scale.set(.86, 1.18, .72); g.add(M(B(.66, .72, .46, .12), hc, 0, .34, -.14), s); for (const x of [-1, 1]) g.add(M(B(.19, .05, .06, .02), dark, x * .15, .38, .36, 0, x * .3, x * -.22), M(B(.13, .025, .05, .01), e, x * .15, .38, .385, 0, x * .3, x * -.22), M(B(.05, .3, .04, .01), paint('#a01f1a', { seed: 15, wear: .4 }), x * .17, .16, .33, .1, x * .3)); g.add(M(B(.12, .03, .04, .01), dark, 0, .06, .35), M(B(.06, .3, .06, .02), gold(), 0, .72, .22, -.5)); },
+  // 왕관과 긴 턱을 가진 우두머리
+  king(g, e, hc) { const G = gold(); g.add(M(B(.64, .62, .6, .1), hc, 0, .3, -.02), M(B(.5, .34, .3, .06), steel, 0, .04, .22), M(B(.17, .06, .05, .01), e, -.15, .34, .3, 0, 0, -.28), M(B(.17, .06, .05, .01), e, .15, .34, .3, 0, 0, .28), M(B(.6, .1, .16, .03), dark, 0, .44, .28), M(C(.42, .38, .16, 18), G, 0, .64, 0)); for (let i = 0; i < 7; i++) { const a = (i - 3) * .55; g.add(M(new THREE.ConeGeometry(.075, .5 - Math.abs(i - 3) * .07, 4), G, Math.sin(a) * .4, .92 - Math.abs(i - 3) * .03, Math.cos(a) * .4 - .02, Math.cos(a) * .12, 0, -Math.sin(a) * .25)); } for (let i = 0; i < 5; i++) g.add(M(B(.05, .26 - Math.abs(i - 2) * .05, .05, .01), chrome, -.16 + i * .08, -.16, .3)); g.add(M(new THREE.OctahedronGeometry(.08), e, 0, .66, .42)); },
+});
+
 /* 어깨 장식 */
 export const SHOULDERS = {
   spike(g, s) { for (let i = 0; i < 3; i++) g.add(M(new THREE.ConeGeometry(.13, .55 - Math.abs(i - 1) * .1, 6), chrome, s * (.05 + i * .22), .9 - i * .12, .1 - i * .05, 0, 0, -s * (.05 + i * .4))); },
@@ -63,6 +88,10 @@ export const SHOULDERS = {
   fin(g, s, p, q) { for (let i = 0; i < 3; i++) g.add(M(B(.07, .9 - i * .16, .62 - i * .1, .03), i % 2 ? p : q, s * (.1 + i * .22), .96 - i * .12, -.22, -.55, 0, -s * (.25 + i * .24))); },
   stack(g, s, p, q) { for (let i = 0; i < 3; i++) g.add(M(C(.12, .12, .8 - i * .14, 14), chrome, s * (.05 + i * .26), 1.0 - i * .1, -.2, -.2), M(C(.15, .15, .1, 14), dark, s * (.05 + i * .26), 1.4 - i * .17, -.28, -.2)); g.add(M(B(.86, .16, .5, .04), q, s * .28, .72, -.15)); },
 };
+Object.assign(SHOULDERS, {
+  crystal(g, s, p, q) { const m = new THREE.MeshStandardMaterial({ color: '#9fdcf0', emissive: '#3aa8d8', emissiveIntensity: .9, roughness: .12, metalness: .2, flatShading: true }); for (const [x, y, z, h, a, b] of [[.18, .98, 0, .9, -.1, .1], [.42, .9, .16, .66, -.45, -.25], [.02, .9, -.2, .6, .25, .3], [.52, .74, -.12, .46, -.85, .15], [.24, .84, .3, .44, -.15, -.6]]) g.add(M(new THREE.CylinderGeometry(.02, .13, h, 5), m, s * x, y, z, -b, 0, s * a)); g.add(M(B(.8, .16, .8, .05), q, s * .24, .62, 0, 0, 0, -s * .14)); },
+  blade(g, s, p, q) { for (let i = 0; i < 3; i++) { g.add(link([s * .1, .62 - i * .05, .2 - i * .28], [s * (.95 - i * .1), 1.5 - i * .22, .1 - i * .34], .3 - i * .04, .06, i % 2 ? q : chrome)); g.add(M(C(.09, .09, .12, 10), dark, s * .16, .66, .2 - i * .28)); } },
+});
 /* 등 장식 */
 export const BACKS = {
   wings(g, W, p, q) { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const o = new THREE.Group(); o.add(M(B(.34 - i * .02, 2.5 - i * .3, .07, .03), i % 2 ? q : p, 0, 1.2 - i * .14, 0), M(B(.08, 2.3 - i * .3, .04, .01), steel, .15, 1.2 - i * .14, .04)); o.position.set(s * .36 * W, 1.35, -.9 - i * .04); o.rotation.set(-.2, 0, -s * (.26 + i * .3)); g.add(o); } },
@@ -71,6 +100,11 @@ export const BACKS = {
   tanks(g, W, p, q, core) { for (const s of [-1, 1]) g.add(M(C(.32, .32, 1.3, 20), p, s * .42 * W, 1.15, -1.1), M(new THREE.SphereGeometry(.32, 18, 10), q, s * .42 * W, 1.8, -1.1), M(C(.335, .335, .12, 20), core, s * .42 * W, 1.3, -1.1), M(C(.34, .34, .08, 20), steel, s * .42 * W, .8, -1.1), M(C(.07, .07, .24, 10), chrome, s * .42 * W, 2.2, -1.1)); },
   flag(g, W, p, q) { const f = new THREE.PlaneGeometry(1.2, .8, 10, 1), a = f.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 4.5) * .1); f.computeVertexNormals(); const m = q.clone(); m.side = THREE.DoubleSide; m.onBeforeCompile = q.onBeforeCompile; m.customProgramCacheKey = q.customProgramCacheKey; g.add(M(C(.035, .035, 2.6, 8), chrome, .6 * W, 2.1, -.95), M(f, m, .6 * W - .62, 2.95, -.95), M(new THREE.SphereGeometry(.08, 10, 8), gold(), .6 * W, 3.42, -.95)); },
 };
+Object.assign(BACKS, {
+  halo(g, W, p, q, core) { g.add(M(new THREE.TorusGeometry(1.25, .07, 10, 48), gold(), 0, 1.95, -.95), M(new THREE.TorusGeometry(1.1, .03, 8, 48), core, 0, 1.95, -.95), link([0, .9, -.9], [0, 1.3, -.98], .16, .12, dark)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.add(link([Math.cos(a) * 1.28, 1.95 + Math.sin(a) * 1.28, -.95], [Math.cos(a) * (i % 2 ? 1.5 : 1.8), 1.95 + Math.sin(a) * (i % 2 ? 1.5 : 1.8), -.98], .09, 0, i % 2 ? steel : gold(), .01)); } },
+  spines(g, W, p, q) { for (let i = 0; i < 5; i++) for (const s of i % 2 ? [-1, 1] : [0]) g.add(link([s * .34 * W, .5 + i * .28, -.7], [s * .85 * W, 1.1 + i * .42, -1.5 - (4 - i) * .06], .15, 0, i % 2 ? q : chrome, .012)); },
+  cannon(g, W, p, q, core) { const x = .72 * W; g.add(link([x, .9, -.8], [x, 1.9, -.7], .3, .3, dark), M(B(.5, .46, 1.0, .06), p, x, 2.15, -.5), M(C(.15, .17, 1.5, 16), steel, x, 2.2, .55, HP), M(C(.21, .21, .26, 16), q, x, 2.2, 1.25, HP), M(C(.11, .11, .04, 14), core, x, 2.2, 1.4, HP)); for (let i = 0; i < 3; i++) g.add(M(new THREE.TorusGeometry(.18, .03, 8, 16), chrome, x, 2.2, .2 + i * .24)); },
+});
 /* 내 로봇 머리 장식 */
 export const TOPS = {
   horns(g) { const b = bone(); for (const x of [-1, 1]) horn(g, [[x * .24, .5, 0], [x * .5, .58, .02], [x * .68, .8, .1], [x * .66, 1.1, .2]], .12, b); },
