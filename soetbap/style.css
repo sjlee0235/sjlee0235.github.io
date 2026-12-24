@@ -85,7 +85,7 @@ body.fever #hurt{opacity:.5!important;box-shadow:inset 0 0 130px 34px #ff5a12}#g
 .warn.guardit.now{background:none;box-shadow:0 0 0 2px #0d0f12,0 0 40px #3ac8ff}
 
 /* 창고, 조립, 군단전 */
-.tabs{grid-template-columns:repeat(4,1fr)}.tabs button{padding:5px 2px 6px;position:relative}.tabs .dot::after{content:'';position:absolute;right:9px;top:8px;width:9px;height:9px;background:var(--o);transform:rotate(45deg)}
+.tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}.tabs button{padding:5px 2px 6px;position:relative}.tabs .dot::after{content:'';position:absolute;right:9px;top:8px;width:9px;height:9px;background:var(--o);transform:rotate(45deg)}
 .mug{display:block;width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 4px 5px #000a)}.mug:not([src]){visibility:hidden}
 .shelf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:4px -4px 0;padding:0 4px}.shelf button{flex:none;width:66px;min-height:60px;padding:3px 3px 5px;background:#14171b;color:var(--p);box-shadow:inset 0 -3px var(--g,var(--ln)),inset 0 0 0 1px var(--ln);font-size:14px}.shelf .face,.shelf .mug{height:38px;width:100%}.shelf small{font-size:12px;white-space:nowrap;overflow:hidden}
 .swapb{padding-top:7px!important}.who{display:flex;align-items:center;gap:7px}.who h2{font-size:23px;white-space:nowrap}.who button{min-height:36px;min-width:34px;padding:0 6px 3px;font-size:22px;background:#2b3035;color:var(--p);box-shadow:none}

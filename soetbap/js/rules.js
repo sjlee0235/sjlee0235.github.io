@@ -113,20 +113,20 @@ export function makeFoe(i, heat = 0, r = Math.random) {
 export const HARD = { hp: .44, dmg: .3 };
 // 끝없는 지하: 열 층마다 구간이 바뀐다. 5층은 문지기, 10층은 주인. 6~8층에는 1~3층 로봇이 검게 칠하고 더 세져서 돌아온다
 export const bossFloor = n => n % 5 == 0, deepName = n => { const k = (n - 1) % 10, b = BANDS[bandOf(n)]; return k == 4 ? b.foes[3].name : k == 9 ? b.foes[4].name : ''; };
-// 층에 어울리는 등급 확률: 일반, 희귀, 영웅, 전설, 신화
-export const deepGrades = n => [Math.max(0, 70 - n * 2.4), Math.max(0, 28 + n * .5 - Math.max(0, n - 40) * 1.4), 4 + n * .7, Math.max(0, n - 18) * .8, Math.max(0, n - 60) * .5];
+// 층에 어울리는 등급 확률: 일반, 희귀, 영웅, 전설, 신화. 다섯 구역을 제패한 뒤에 내려오므로 1층부터 희귀가 흔하다
+export const deepGrades = n => [Math.max(0, 14 - n), Math.max(6, 56 - n * .6), 26 + n * .35, 4 + n * .5, Math.max(0, n - 40) * .4];
 export function deepFoe(n, r = Math.random) {
   const B = BANDS[bandOf(n)], k = (n - 1) % 10, top = k == 9, mid = k == 4, boss = top || mid; let f = top ? B.foes[4] : mid ? B.foes[3] : k == 3 || k == 8 ? drifter(B.foes[k == 3 ? 0 : 1], r) : B.foes[k > 4 ? k - 5 : k];
   if (k > 4 && k < 8) f = { ...f, name: '검은 ' + f.name, color: DUSK, eye: '#ff2a1c', line: '검게 칠하고 다시 나타났다', look: { ...f.look, sub: f.color } }; if (k == 3 || k == 8) { const A = n > 60 ? NEW : n > 20 ? [...ARMS, ...NEW] : ARMS; f.parts.armR = any(A, r); f.parts.armL = any(A, r); }
   const w = deepGrades(n); if (top) { w[0] = 0; if (n > 30) w[1] = 0; if (n > 60) w[2] = 0; if (n == 100) w[3] = 0; }
-  return build(f, boss ? 4 : 0, { w, lv: 1 + Math.min(9, n / 9 | 0), traits: mix(f.traits, Math.min(4, f.traits.length + (k > 4 && !boss ? 1 : 0)), r), wind: Math.max(.6, .92 - n * .0045), gap: Math.max(.78, 1.3 - n * .007), soft: n < 6, hp: deepHp(n), dmg: deepDmg(n) }, r);
+  return build(f, boss ? 4 : 0, { w, lv: 3 + Math.min(7, n / 13 | 0), traits: mix(f.traits, Math.min(4, f.traits.length + (k > 4 && !boss ? 1 : 0)), r), wind: Math.max(.6, .8 - n * .002), gap: Math.max(.78, 1.05 - n * .0027), hp: deepHp(n), dmg: deepDmg(n) }, r);
 }
 const curve = pts => n => { let i = 1; while (i < pts.length - 1 && n > pts[i][0]) i++; const [a, x] = pts[i - 1], [b, y] = pts[i]; return x * Math.pow(y / x, (n - a) / (b - a)); };
 // 다섯 층이 한 묶음이다. 묶음 안에서 점점 세지다 보스가 가장 세고, 다음 묶음 첫 층은 앞 묶음 첫 층보다 세지만 앞 보스보다는 약하다
-const STEP = { hp: [.8, .88, .96, 1.04, 1.5], dmg: [.84, .9, .96, 1.02, 1.3] }, tier = (n, c, k) => c(((n - 1) / 5 | 0) * 5 + 3) * STEP[k][(n - 1) % 5], HP = curve([[3, 230], [13, 620], [28, 1350], [48, 2750], [73, 5000], [98, 9200]]), DMG = curve([[3, 26], [13, 72], [28, 122], [48, 200], [73, 280], [98, 370]]);
+const STEP = { hp: [.8, .88, .96, 1.04, 1.5], dmg: [.84, .9, .96, 1.02, 1.3] }, tier = (n, c, k) => c(((n - 1) / 5 | 0) * 5 + 3) * STEP[k][(n - 1) % 5], HP = curve([[3, 1050], [13, 1750], [23, 2700], [48, 4700], [73, 7000], [98, 10300]]), DMG = curve([[3, 100], [13, 145], [23, 195], [48, 270], [73, 330], [98, 400]]);
 export const deepHp = n => tier(n, HP, 'hp'), deepDmg = n => tier(n, DMG, 'dmg');
-export const deepCards = f => 1 + Math.floor(f / 8);
-export const deepPay = n => Math.round(70 * Math.pow(n, 1.12) / 10) * 10;
+export const deepCards = f => 2 + Math.floor(f / 8);
+export const deepPay = n => Math.round((220 + 60 * n) / 10) * 10;
 // 오늘의 특별 경기: 날짜가 같으면 모두 같은 상대와 규칙을 만난다
 export const RULES = {
   glass: { name: '유리 몸', tip: '서로 주는 피해가 두 배다', m: { atk: 1, def: 1 } },

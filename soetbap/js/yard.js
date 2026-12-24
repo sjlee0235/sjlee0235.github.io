@@ -30,10 +30,10 @@ export function yard(c) {
 
   function bots() {
     const d = D(), me = d.me, left = R.triples(d.store).length;
-    dock(`${tabs('bots')}<div class="row sp"><h2>로봇 <span class="dim" style="font-size:18px">${d.bots.length} / ${R.CREW}</span></h2><span class="money">${num(d.money)}</span></div>
-    <div class="crew">${d.bots.map((b, i) => `<button data-b2="${i}" class="${i == d.cur ? 'sel' : ''}">${mug(b)}<b>${esc(b.name)}</b><small>${num(c.power(b))}</small></button>`).join('')}</div>
-    <div class="box"><h3>${esc(me.name)} <span class="tiny or">경기에 나갈 로봇</span></h3><p>${spec(me)}</p></div>
-    <div class="row"><button id="back">나가기</button><button id="scrapb" ${d.bots.length < 2 ? 'disabled' : ''}>분해</button><button id="new" class="go" style="flex:1.5" ${d.bots.length >= R.CREW ? 'disabled' : ''}>새로 조립<small>${d.bots.length >= R.CREW ? '자리가 꽉 찼다' : `부품 ${d.store.length}개`}</small></button></div>`);
+    dock(`${tabs('bots')}<div class="row sp"><h2>군단 <span class="dim" style="font-size:18px">${d.bots.length - 1} / ${R.CREW}</span></h2><span class="money">${num(d.money)}</span></div>
+    <div class="crew">${d.bots.map((b, i) => `<button data-b2="${i}" class="${i == d.cur ? 'sel' : ''}">${mug(b)}<b>${esc(b.name)}</b><small>${i ? num(c.power(b)) : '주인공'}</small></button>`).join('')}</div>
+    <div class="box"><h3>${esc(me.name)} <span class="tiny or">${d.cur ? '군단전 로봇' : '지하 100층에 나갑니다'}</span></h3><p>${spec(me)}</p></div>
+    <div class="row"><button id="back">나가기</button><button id="scrapb" ${d.cur ? '' : 'disabled'}>분해</button><button id="new" class="go" style="flex:1.5" ${d.bots.length > R.CREW ? 'disabled' : ''}>새로 조립<small>${d.bots.length > R.CREW ? '자리가 꽉 찼다' : `부품 ${d.store.length}개`}</small></button></div>`);
     wireTabs(); mugs(); $$('[data-b2]').forEach(b => b.onclick = () => { wake(); play.click(); d.cur = +b.dataset.b2; G.setMe(d.me, 'shop'); save(); bots(); });
     on('#back', () => wipe(() => home())); on('#new', () => { draft = best(); slot = 'armR'; build(); });
     on('#scrapb', () => ask(`${esc(me.name)}을 분해할까요?`, '부품 네 개는 창고로 들어갑니다. 꾸민 것은 사라집니다.', '분해한다', () => { const [b] = d.bots.splice(d.cur, 1); d.cur = Math.max(0, d.cur - 1); d.army = d.army.map(u => u == b.uid ? null : u); for (const s of SLOTS) stow(b.parts[s]); play.rip(); vib(60); save(); G.setMe(d.me, 'shop'); bots(); }));
@@ -61,6 +61,6 @@ export function yard(c) {
     on('#mrg', () => { let n, fresh = 0; if (can) { [n, fresh] = fuse(g); } else for (let t; t = R.triples(d.store)[0];) { const o = fuse(t); n = o[0]; fresh += o[1]; } pick = R.sameAs(n); play.up(); play.hit(.6, true); play.zap(); vib([30, 20, 70]); toast(`${GRADES[n.g].n} ${PARTS[n.id].name} 완성${fresh ? ' · 도감 등록' : ''}`); save(); store(); });
   }
   // 군단전을 처음 열 때 주는 로봇 두 대와 부품 몇 개
-  function kit() { const d = D(); for (const [a, b, h] of [['hook', 'fist', 'dome'], ['hammer', 'fist', 'visor']]) add(make({ armR: R.part(a, 0, 1), armL: R.part(b, 0, 1), head: R.part(h, 0, 1), body: { ...R.crate(0, 0), id: h == 'dome' ? 'cooler' : 'armor', g: 0, look: h == 'dome' ? 'barrel' : 'wedge', legs: h == 'dome' ? 'quad' : 'tread' } })); for (let i = 0; i < 6; i++) stow(R.crate(i % 2, 0), 1); d.kit = 1; }
+  function kit() { const d = D(); for (const [a, b, h] of [['hook', 'fist', 'dome'], ['hammer', 'fist', 'visor'], ['saw', 'claw', 'cage']]) if (d.bots.length < 4) add(make({ armR: R.part(a, 0, 1), armL: R.part(b, 0, 1), head: R.part(h, 0, 1), body: { ...R.crate(0, 0), id: h == 'dome' ? 'cooler' : 'armor', g: 0, look: { dome: 'barrel', cage: '' }[h] ?? 'wedge', legs: { dome: 'quad', cage: 'wheel' }[h] || 'tread' } })); for (let i = 0; i < 6; i++) stow(R.crate(i % 2, 0), 1); }
   return { bots, store, stow, same, known, forSlot, shelf, mug, mugs, spec, add, make, kit };
 }

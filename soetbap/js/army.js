@@ -98,6 +98,6 @@ export function stage(s) {
   const mk = i => { const f = ZONES[z].foes[i], g = Math.min(3, (s / 11 + r() * .7) | 0), parts = {}; for (const q of SLOTS) { parts[q] = part(f.parts[q], q[0] == 'a' ? g : Math.min(1, g), 1, f.color); const L = f.look, v = q == 'head' ? L.face : q == 'body' ? L.torso : L.shoulder; if (v) parts[q].look = v; if (q == 'body') parts[q].legs = L.legs; } return { ...f, no: String(i + 1), parts, style: {} }; };
   if (boss) foes.push({ bot: mk(4), seat: 1, k: k * .8, boss: 1 }); let a = 0, b = 0; if (boss) a = 1;
   for (let i = 0; i < n; i++) { const bot = mk(r() * 4 | 0), far = FAR.some(w => bot.parts.armR.id == w || bot.parts.armL.id == w), fr = far ? b >= 3 : a < 3; foes.push({ bot, seat: fr ? front[a++] : back[b++], k: k / Math.pow(1.16, Math.min(3, (s / 11) | 0)) }); }
-  return { s, z, boss, foes, name: landName(s), pay: Math.round(180 * (1 + s * .4) * (boss ? 2 : 1) / 10) * 10, parts: boss ? 3 : 2, medal: boss ? 1 : 0 };
+  return { s, z, boss, foes, name: landName(s), pay: Math.round(500 * (1 + s * .4) * (boss ? 2 : 1) / 10) * 10, parts: boss ? 3 : 2, medal: boss ? 1 : 0 };
 }
 export const landIncome = n => Math.round(n * 5 * (1 + n * .06));
