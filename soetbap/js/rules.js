@@ -169,12 +169,15 @@ export const barIncome = l => l ? Math.round(14 * l * Math.pow(1.22, l - 1)) : 0
 export const roomCost = (id, l) => Math.round(ROOMS[id].base * Math.pow(ROOMS[id].k, l) / 10) * 10;
 export const prize = (wins, seats, heat) => wins ? Math.round(BASE_PRIZE * POT[wins - 1] * (1 + seats * .08) * (1 + heat * .6) / 10) * 10 : 0;
 
+// 특수 공격: 기를 모으는 동안 때려도 끊기지 않는다. 막거나 받아쳐야 한다
+export const SPECIALS = { laser: { name: '눈 레이저' }, missile: { name: '미사일' }, flame: { name: '화염 방사' }, stomp: { name: '지면 강타' } };
+export const specialsOf = f => { const L = f.look || {}, o = ['laser']; if (L.shoulder == 'pod' || L.shoulder == 'stack') o.push('missile'); if (L.back == 'tanks' || f.parts?.armR.id == 'flame' || f.parts?.armL.id == 'flame') o.push('flame'); if (['boots', 'tread', 'quad'].includes(L.legs)) o.push('stomp'); return o; };
 const TAP = .19; // 이보다 짧게 눌렀다 떼면 톡 친 것으로 본다
 /* 한 판. 입력은 press/release/aim, 결과는 on(이벤트)로 알린다.
    끌면 장전, 강타 구간에서 놓으면 강타, 제자리에서 두 번 치면 막기. 예고 중인 상대를 때리면 끊긴다. */
 export class Fight {
   constructor(me, foe, hp, garage, on, m, rnd = Math.random) {
-    this.m = m || mods(); this.rage = this.m.rage0; this.fever = 0; this.feverLen = 2.5 + this.m.long; this.moved = false; this.dbl = false; this.winds = 0; this.heavy = false; this.feint = 0; this.mad = false; this.hitAt = 0; this.zaps = 0; this.short = false; this.tapAt = -9;
+    this.m = m || mods(); this.rage = this.m.rage0; this.fever = 0; this.feverLen = 2.5 + this.m.long; this.moved = false; this.dbl = false; this.winds = 0; this.heavy = false; this.feint = 0; this.mad = false; this.hitAt = 0; this.special = null; this.spIn = 3; this.kinds = specialsOf(foe); this.fired = false; this.zaps = 0; this.short = false; this.tapAt = -9;
     this.me = me; this.foe = foe; this.on = on || (() => {}); this.rnd = rnd;
     this.maxHp = maxHp(me, garage); this.hp = hp; this.foeMax = foe.hp; this.foeHp = foe.hp;
     const h = foe.hp; this.sub = { armR: h * .34, armL: h * .34, head: h * .26 }; this.subMax = { ...this.sub };
@@ -205,13 +208,14 @@ export class Fight {
     this.strike();
   }
   // 폭주: 게이지가 차면 잠깐 동안 누르는 대로 때린다. 상대는 그동안 움직이지 못한다
-  heat(v) { if (this.fever > 0 || this.over) return; this.rage = Math.min(1, this.rage + v * (1 + this.m.rage)); if (this.rage >= 1) { this.rage = 0; this.fever = this.feverLen; this.feverAge = 0; this.taps = 0; this.held = false; this.charge = 0; this.stun = 0; this.foeState = 'wait'; this.foeT = this.foe.gap; this.on('fever'); } }
+  heat(v) { if (this.fever > 0 || this.over) return; this.rage = Math.min(1, this.rage + v * (1 + this.m.rage)); if (this.rage >= 1) { this.rage = 0; this.fever = this.feverLen; this.feverAge = 0; this.taps = 0; this.held = false; this.charge = 0; this.stun = 0; this.foeState = 'wait'; this.special = null; this.foeT = this.foe.gap; this.on('fever'); } }
   flurry() {
     if (this.feverAge < .35 || this.t - (this.lastTap || 0) < .06) return; this.lastTap = this.t; const p = this.arm, side = this.side; this.side = side === 'armR' ? 'armL' : 'armR'; this.taps++;
     const dmg = atkOf(p) * PARTS[p.id].time * .36 * (1 + this.m.atk) * (.9 + this.rnd() * .2); this.foeHp -= dmg; this.on('flurry', { dmg, side, weapon: p.id, n: this.taps }); if (this.foeHp <= 0) this.end('win');
   }
+  get charging() { return this.foeState === 'wind' && !!this.special; }
   strike() {
-    const c = this.charge, p = this.arm, d = PARTS[p.id], perfect = c >= this.zone0 && c <= 1.04, counter = this.foeState === 'wind' && c > .45, side = this.side, at = this.broken(this.aimAt) ? 'body' : this.aimAt;
+    const c = this.charge, p = this.arm, d = PARTS[p.id], perfect = c >= this.zone0 && c <= 1.04, counter = this.foeState === 'wind' && c > .45 && !this.charging, side = this.side, at = this.broken(this.aimAt) ? 'body' : this.aimAt;
     let dmg = atkOf(p) * (.3 + .7 * Math.pow(Math.min(c, 1), 1.6)) * (perfect ? 1.3 : 1) * (counter ? 1.35 + this.m.cnt + (d.cnt || 0) : 1) * (this.foeStun > 0 ? 1.35 : 1) * (.94 + this.rnd() * .12);
     this.combo = perfect ? this.combo + 1 : 0; const m = this.m, crit = c > .45 && this.rnd() < m.crit; dmg *= (1 + Math.min(this.combo, 6) * (.03 + m.chain)) * (1 + m.atk) * (crit ? 2 : 1) * (this.foeHp < this.foeMax * .3 ? 1 + m.exec : 1) * (this.hp < this.maxHp * .3 ? 1 + m.edge : 1);
     if (at !== 'body') dmg *= 1 + m.part + (d.drill || 0); else if (this.has('plate')) dmg *= .68;
@@ -223,8 +227,8 @@ export class Fight {
     if (d.delay && this.foeState === 'wait') this.foeT += d.delay;
     if (d.bleed) this.bleed += d.bleed * mult(p) * (.4 + .6 * c);
     if (d.self && this.hp > d.self) this.hp -= d.self;
-    let broke = null; if (at !== 'body') { this.sub[at] -= dmg * 1.25; if (this.sub[at] <= 0) { this.sub[at] = 0; broke = at; this.foeStun = Math.max(this.foeStun, .9); if (this.foeState === 'wind') { this.foeState = 'wait'; this.foeT = this.foe.gap; } } }
-    this.on('hit', { dmg: whole, perfect, counter, side, at, c, weapon: p.id, combo: this.combo, broke, crit, zap, dull });
+    let broke = null; if (at !== 'body') { this.sub[at] -= dmg * 1.25; if (this.sub[at] <= 0) { this.sub[at] = 0; broke = at; if (!this.charging) this.foeStun = Math.max(this.foeStun, .9); if (this.foeState === 'wind' && !this.special) { this.foeState = 'wait'; this.foeT = this.foe.gap; } } }
+    this.on('hit', { dmg: whole, perfect, counter, side, at, c, weapon: p.id, combo: this.combo, broke, crit, zap, dull, stub: this.charging && c > .45 });
     if (this.foeHp <= 0) return this.end('win'); this.heat((perfect ? .15 : .03) + (counter ? .13 : 0));
   }
   end(r) { if (this.over) return; this.over = r; this.held = false; this.on(r); }
@@ -243,16 +247,18 @@ export class Fight {
     this.foeT -= dt;
     if (this.foeState === 'wait' && this.foeT <= 0) {
       const ok = ['armR', 'armL'].filter(s => !this.broken(s)); this.foeSide = ok.length ? ok[this.rnd() * ok.length | 0] : 'head';
-      this.windT = (this.foe.wind + this.warn + (this.broken('head') ? .28 : 0)) * (.92 + this.rnd() * .22); if (this.short) this.windT = Math.max(.46, this.windT * .62); this.heavy = this.has('heavy') && !this.short && ++this.winds % 3 === 0; if (this.heavy) this.windT = Math.max(.95, this.windT * 1.5); this.feint = this.has('feint') && !this.heavy && this.rnd() < .5 ? .25 + this.rnd() * .3 : 0;
-      this.foeState = 'wind'; this.foeT = this.windT; this.on('wind', { side: this.foeSide, t: this.windT, heavy: this.heavy });
+      this.windT = (this.foe.wind + this.warn + (this.broken('head') ? .28 : 0)) * (.92 + this.rnd() * .22); if (this.short) this.windT = Math.max(.46, this.windT * .62); this.special = !this.short && --this.spIn <= 0 ? this.kinds[this.rnd() * this.kinds.length | 0] : null; this.fired = false; if (this.special) { this.spIn = (this.foe.i === 4 ? 3 : 4) + (this.rnd() * 2 | 0); this.windT = Math.max(1.25, this.windT * 1.7); }
+      this.heavy = this.has('heavy') && !this.special && !this.short && ++this.winds % 3 === 0; if (this.heavy) this.windT = Math.max(.95, this.windT * 1.5); this.feint = this.has('feint') && !this.heavy && !this.special && this.rnd() < .5 ? .25 + this.rnd() * .3 : 0;
+      this.foeState = 'wind'; this.foeT = this.windT; this.on('wind', { side: this.foeSide, t: this.windT, heavy: this.heavy, special: this.special });
+    } else if (this.foeState === 'wind' && this.special === 'missile' && !this.fired && this.foeT < .3 && this.foeT > 0) { this.fired = true; this.on('launch');
     } else if (this.foeState === 'wind' && this.foeT <= 0) {
       this.foeState = 'wait'; this.short = !this.short && !!this.has('twice') && !this.heavy && this.rnd() < .5; this.foeT = this.short ? .1 : this.foe.gap * (.75 + this.rnd() * .5) * (this.mad ? .55 : 1);
       if (this.maybe) this.block(this.heldT);
       let d = this.foe.dmg * (.9 + this.rnd() * .2) * (this.foeSide === 'head' ? .55 : 1) * (1 - .14 * (this.broken('armR') + this.broken('armL')));
-      const block = this.guard > 0 && !this.heavy, parry = block && this.guardAge < .3 + this.m.parry; if (this.heavy) d *= 1.3;
-      d *= Math.max(.3, 1 + this.m.def); if (parry) { d = 0; this.foeStun = .95; this.short = false; if (this.m.pay) this.foeHp -= atkOf(this.arm) * this.m.pay; } else if (block) d *= .3;
+      const block = this.guard > 0 && !this.heavy, parry = block && this.guardAge < .3 + this.m.parry; const sp = this.special; if (this.heavy) d *= 1.3; d *= .9; if (sp) d *= 1.7 * (this.foeSide === 'head' ? 1.6 : 1);
+      d *= Math.max(.3, 1 + this.m.def); if (parry) { d = 0; this.foeStun = sp ? 1.3 : .95; if (sp) this.foeHp -= this.foeMax * .06; this.short = false; if (this.m.pay) this.foeHp -= atkOf(this.arm) * this.m.pay; } else if (block) d *= sp ? .15 : .3;
       this.hp -= d; if (!block) { this.charge = 0; this.held = false; this.combo = 0; this.stun = Math.max(this.stun, .22); }
-      this.on('hurt', { dmg: d, block, parry, side: this.foeSide, heavy: this.heavy }); if (this.hp <= 0 && this.m.revive > 0) { this.m.revive--; this.hp = this.maxHp * .35; this.foeStun = 1.3; this.stun = 0; this.on('revive'); } if (this.hp <= 0) { this.hp = 0; return this.end('lose'); } if (this.foeHp <= 0) return this.end('win'); this.heat(parry ? .2 : block ? .04 : .08);
+      this.on('hurt', { dmg: d, block, parry, side: this.foeSide, heavy: this.heavy, special: sp }); this.special = null; if (this.hp <= 0 && this.m.revive > 0) { this.m.revive--; this.hp = this.maxHp * .35; this.foeStun = 1.3; this.stun = 0; this.on('revive'); } if (this.hp <= 0) { this.hp = 0; return this.end('lose'); } if (this.foeHp <= 0) return this.end('win'); this.heat(parry ? .2 : block ? .04 : .08);
     }
   }
 }

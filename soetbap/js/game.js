@@ -17,7 +17,7 @@ if (D.grudge && D.grudge.z === undefined) D.grudge.z = D.heat;
 const owned = !D.news && D.heat > 0; if (owned) { D.medals += 3 * D.heat; D.pick = D.heat; } if (!D.news && D.heat) D.news = 1;
 while (D.jobs.length < 3) D.jobs.push(R.newJob(D.jobs.map(j => j.id)));
 const bookN = () => Object.keys(D.book).length, pk = k => D.perk[k] || 0, gar = () => D.up.garage + pk('bone'), hot = () => N && N.h !== undefined ? N.h : D.pick, today = () => new Date().toLocaleDateString('sv'), pw = () => Math.round(R.power(D.me, gar()) * (1 + bookN() * .006)), pot = w => Math.round(R.prize(w, D.up.seats, hot()) * (1 + R.mods(N ? N.cards : []).gold) / 10) * 10;
-D.me.style ||= {};
+D.me.style ||= {}; if (D.me.style.uni) { for (const s of R.SLOTS) D.me.parts[s].color = D.me.color; delete D.me.style.uni; }
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), nm = () => esc(D.name);
 const ready = j => j.n >= R.JOBS[j.id].n;
 // 의뢰 진행. 채워지는 순간 알린다
@@ -108,8 +108,9 @@ const wireTabs = () => document.querySelectorAll('[data-t]').forEach(b => b.oncl
 /* ---------- 꾸미기: 눌러서 입혀 보고, 마음에 들면 산다 ---------- */
 let cat = 'color', try_ = null;
 const wearing = (c, me = D.me) => c == 'color' ? me.color : c == 'eye' ? me.eye : me.style[c] || '', owns = (c, k) => !k || D.own[c + k] || !(priceOf(c, k).c || priceOf(c, k).m);
-// 내 색을 바꾸면 원래 내 색이던 부품도 함께 칠한다. 뜯어 온 부품은 "전부 내 색으로"를 켰을 때만 바뀐다
-const dressed = (c, k) => { const me = { ...D.me, style: { ...D.me.style }, parts: { ...D.me.parts } }; if (c == 'color') { for (const s of SLOTS) if ((me.parts[s].color || D.me.color) == D.me.color) me.parts[s] = { ...me.parts[s], color: k }; me.color = k; } else if (c == 'eye') me.eye = k; else me.style[c] = k; return me; };
+// 도색, 보조색, 무늬, 마감은 뜯어 온 부품까지 한꺼번에 칠한다. 칠한 뒤에 새로 뜯어 온 부품은 다시 칠하기 전까지 원래 색이다
+const COAT = ['color', 'sub', 'pat', 'fin'], patchy = () => SLOTS.some(s => (D.me.parts[s].color || D.me.color) != D.me.color);
+const dressed = (c, k) => { const me = { ...D.me, style: { ...D.me.style }, parts: { ...D.me.parts } }; if (c == 'color') me.color = k; else if (c == 'eye') me.eye = k; else me.style[c] = k; if (COAT.includes(c)) for (const s of SLOTS) me.parts[s] = { ...me.parts[s], color: me.color }; return me; };
 const show = me => { const y = G.S.me.J.root.rotation.y; G.setMe(me, 'shop'); G.S.me.J.root.rotation.y = y; G.S.me.face = cat == 'back' ? 2.5 : undefined; };
 function drawPaint() {
   const C = STYLE[cat], cur = try_ ? try_.k : wearing(cat), keys = [...(C.none ? [''] : []), ...Object.keys(C.items)].filter((k, i, a) => a.indexOf(k) == i), lock = try_ && !owns(cat, cur), p = priceOf(cat, cur), can = !lock || D.money >= p.c && D.medals >= p.m;
@@ -117,12 +118,10 @@ function drawPaint() {
   dock(`${TABS('paint')}<div class="row sp"><button class="link nameb" id="name">${nm()} <span class="or">이름 바꾸기</span></button><span class="money">${num(D.money)}</span></div>
   <div class="cats">${Object.entries(STYLE).map(([k, s]) => `<button data-c2="${k}" class="${k == cat ? 'sel' : ''}">${s.name}</button>`).join('')}</div>
   <div class="opts ${C.kind || ''}">${keys.map(k => `<button data-k="${k}" class="${k == cur ? 'sel' : ''}" ${C.kind && k ? `style="--c:${k}" aria-label="색 ${k}"` : ''}>${C.kind && k ? '<i></i>' : k == '' && C.none ? '없음' : labelOf(cat, k)}${tag(k)}</button>`).join('')}</div>
-  ${cat == 'color' ? `<button class="link uni" id="uni">${D.me.style.uni ? '☑' : '☐'} 뜯어 온 부품도 전부 내 색으로</button>` : ''}
-  <div class="row"><button id="back">나가기</button><button id="buy" class="go" style="flex:1.5" ${try_ && can ? '' : 'disabled'}>${!try_ ? '입어 볼 것을 고르세요' : lock ? `사서 입기<small>${p.m ? `훈장 ${p.m} (보유 ${D.medals})` : num(p.c)}</small>` : '이대로 입기'}</button></div>`);
+  <div class="row"><button id="back">나가기</button><button id="buy" class="go" style="flex:1.5" ${try_ && can ? '' : 'disabled'}>${!try_ ? '입어 볼 것을 고르세요' : try_.k == wearing(cat) ? '뜯은 부품도 칠하기' : lock ? `사서 입기<small>${p.m ? `훈장 ${p.m} (보유 ${D.medals})` : num(p.c)}</small>` : '이대로 입기'}</button></div>`);
   $('.dock').classList.add('paint'); const sc = $('.cats'), q = sc.querySelector('.sel'); sc.scrollLeft = q.offsetLeft - sc.offsetLeft - 60; wireTabs();
   document.querySelectorAll('[data-c2]').forEach(b => b.onclick = () => { wake(); play.click(); cat = b.dataset.c2; if (try_) try_ = null; show(D.me); drawPaint(); });
-  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { wake(); play.click(); const k = b.dataset.k; if (k == wearing(cat)) { try_ = null; show(D.me); } else { try_ = { k }; show(dressed(cat, k)); play.guard(); } drawPaint(); });
-  on('#uni', () => { D.me.style.uni = !D.me.style.uni; save(); try_ = null; show(D.me); drawPaint(); });
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { wake(); play.click(); const k = b.dataset.k; if (k == wearing(cat) && !(COAT.includes(cat) && patchy())) { try_ = null; show(D.me); } else { try_ = { k }; show(dressed(cat, k)); play.guard(); } drawPaint(); });
   on('#buy', () => { if (!try_ || !can) return; const k = try_.k; if (lock) { D.money -= p.c; D.medals -= p.m; D.own[cat + k] = 1; play.cash(); } else play.up(); T.log('style', { what: cat, pick: k, bought: !!lock }); D.me = dressed(cat, k); try_ = null; save(); G.S.me.set('win', 1.1, 'stand'); vib(30); drawPaint(); });
   on('#back', () => { try_ = null; wipe(() => home()); }); on('#name', rename);
 }
@@ -159,25 +158,28 @@ function beginFight() {
 }
 const revengeOn = () => N.mode == 'zone' && D.grudge && D.grudge.i == N.i && D.grudge.z == N.h, deck = () => { const n = {}; for (const c of N.cards) n[c] = (n[c] || 0) + 1; return Object.entries(n).map(([c, k]) => `<span>${R.CARDS[c].name}${k > 1 ? ` ×${k}` : ''}</span>`).join(''); };
 let tu = null, warnEl = null, lastHp = 0;
-// 첫판 튜토리얼. 하나씩 해 봐야 다음으로 넘어간다. atk는 상대가 공격하는 단계, slow는 맞기 직전에 시간을 늦추는 단계
+// 첫판 튜토리얼. 단계를 넘길 때마다 상대 내구도가 줄고, 마지막에 직접 쓰러뜨린다
+// atk 상대가 공격하는 단계, slow 맞기 직전에 시간을 늦추는 단계, ease 몇 번 해도 안 되면 대신 인정하는 조건
 const TUT = [
   { t: '화면을 누른 채 아래로 끌었다 놓으세요', s: '끌면 주먹을 당기고, 놓으면 때립니다', n: 2, demo: 'drag', ok: e => e == 'hit' },
-  { t: '주황색 구간에서 놓으면 강타', s: '빨간색까지 가면 과열되어 잠깐 멈춥니다', n: 2, demo: 'drag', ok: (e, d) => e == 'hit' && d.perfect },
-  { t: '위로 끌어서 머리를 때리세요', s: '왼쪽과 오른쪽으로 끌면 팔, 아래로 끌면 몸통을 노립니다', n: 1, demo: 'drag up', ok: (e, d) => e == 'hit' && d.at == 'head' },
+  { t: '주황색 구간에서 놓으면 강타', s: '빨간색까지 가면 과열되어 잠깐 멈춥니다', n: 2, demo: 'drag', ok: (e, d) => e == 'hit' && d.perfect, ease: e => e == 'hit' },
+  { t: '위로 끌어서 머리를 때리세요', s: '왼쪽과 오른쪽으로 끌면 팔, 아래로 끌면 몸통을 노립니다', n: 1, demo: 'drag up', ok: (e, d) => e == 'hit' && d.at == 'head', ease: e => e == 'hit' },
   { t: '상대가 때리려 하면 제자리에서 톡톡', s: '끌지 말고 두 번 치면 막습니다', n: 2, demo: 'tap', atk: 1, slow: 1, ok: (e, d) => e == 'hurt' && d.block },
-  { t: '두 원이 겹치기 직전에 톡톡', s: '딱 맞추면 받아치기가 나가 상대가 비틀거립니다', n: 1, demo: 'tap', atk: 1, slow: 1, ok: (e, d) => e == 'hurt' && d.parry },
-  { t: '상대가 때리려는 순간 먼저 때리세요', s: '원이 나타나면 끌었다가 놓으세요. 공격이 끊깁니다', n: 1, demo: 'drag', atk: 1, ok: (e, d) => e == 'hit' && d.counter },
-  { t: '폭주! 마구 두드리세요', s: '때리고 막다 보면 폭주 게이지가 찹니다', n: 1, demo: 'mash', ok: e => e == 'cool' },
-  { t: '이제 쓰러뜨리세요', s: '강타를 이어 가면 피해가 점점 커집니다', n: 1, ok: () => false },
-];
+  { t: '두 원이 겹치기 직전에 톡톡', s: '딱 맞추면 받아치기가 나가 상대가 비틀거립니다', n: 1, demo: 'tap', atk: 1, slow: 1, ok: (e, d) => e == 'hurt' && d.parry, ease: (e, d) => e == 'hurt' && d.block },
+  { t: '상대가 때리려는 순간 먼저 때리세요', s: '원이 나타나면 끌었다가 놓으세요. 공격이 끊깁니다', n: 1, demo: 'drag', atk: 1, ok: (e, d) => e == 'hit' && d.counter, ease: e => e == 'hit' },
+  { t: '눈에 빛이 모이면 톡톡으로 막으세요', s: '특수 공격은 때려도 끊기지 않습니다', n: 1, demo: 'tap', atk: 1, slow: 1, laser: 1, ok: (e, d) => e == 'hurt' && d.special && d.block },
+  { t: '폭주! 마구 두드리세요', s: '때리고 막다 보면 폭주 게이지가 찹니다', n: 1, demo: 'mash', fever: 1, ok: e => e == 'cool' },
+  { t: '이제 쓰러뜨리세요', s: '쓰러뜨리면 바로 첫 경기가 시작됩니다', n: 1, demo: 'drag', end: 1, ok: () => false },
+], tuFloor = i => TUT[i].end ? 0 : F.foeMax * (1 - .08 * (i + 1));
 function tuGo(i) {
-  tu = { i, k: 0, wait: 0 }; const s = TUT[i]; T.log('tutorial', { step: i + 1 }); F.foeHp = Math.max(F.foeHp, F.foeMax * (i == 7 ? .3 : .6)); if (i == 7) F.foeHp = F.foeMax * .3; F.hp = F.maxHp; for (const k in F.sub) F.sub[k] = Math.max(F.sub[k], F.subMax[k] * .7);
-  F.foeState = 'wait'; F.foeT = s.atk ? 1.4 : i == 7 ? 2 : 99; if (i == 6) { F.rage = .99; F.heat(.1); } else F.rage = 0; hint();
+  tu = { i, k: 0, wait: 0, bad: 0 }; const s = TUT[i]; T.log('tutorial', { step: i + 1 }); F.hp = F.maxHp; F.stun = 0; for (const k in F.sub) F.sub[k] = Math.max(F.sub[k], F.subMax[k] * .7);
+  if (s.end) F.foeHp = Math.min(F.foeHp, R.atkOf(F.arm) * 4); F.spIn = s.laser ? 1 : 99; F.special = null; F.kinds = ['laser']; F.foeState = 'wait'; F.foeT = s.atk ? 1.4 : s.end ? 3 : 99; clearWarn(); if (s.fever) { F.rage = .99; F.heat(.1); } else F.rage = 0; hint();
 }
 function tuOn(e, d) {
-  if (!tu || F.over) return; const s = TUT[tu.i]; F.bleed = 0; if (tu.wait) { F.foeHp = Math.max(F.foeHp, F.foeMax * .35); F.hp = Math.max(F.hp, F.maxHp * .5); return; } F.hp = Math.max(F.hp, F.maxHp * .5); if (tu.i < 7) F.foeHp = Math.max(F.foeHp, F.foeMax * .35); if (tu.i < 6 && F.rage > .8) F.rage = .5;
-  if (s.ok(e, d)) { tu.k++; hint(); if (tu.k >= s.n) { tu.wait = 1; play.coin(); pop('좋아!', [innerWidth / 2, innerHeight * .4], 'big'); const f = F; setTimeout(() => { if (F === f && !F.over) tuGo(tu.i + 1); }, 900); return; } }
-  if (e == 'hurt' || e == 'hit') { if (s.atk) F.foeT = Math.min(Math.max(F.foeT, .9), 1.6); else if (tu.i < 6) { F.foeState = 'wait'; F.foeT = 99; } }
+  if (!tu || F.over) return; const s = TUT[tu.i]; F.bleed = 0; F.hp = Math.max(F.hp, F.maxHp * .5); if (!s.end) { F.foeHp = Math.max(F.foeHp, tuFloor(tu.i)); if (!s.fever && F.rage > .8) F.rage = .5; } if (tu.wait) return;
+  const ok = s.ok(e, d) || tu.bad >= 3 && s.ease && s.ease(e, d);
+  if (ok) { tu.k++; hint(); if (tu.k >= s.n) { tu.wait = 1; F.foeHp = tuFloor(tu.i); play.coin(); pop('좋아!', [innerWidth / 2, innerHeight * .4], 'big'); const f = F; setTimeout(() => { if (F === f && !F.over) tuGo(tu.i + 1); }, 900); return; } } else if (e == 'hit' || e == 'hurt') tu.bad++;
+  if (e == 'hurt' || e == 'hit') { if (s.laser && e == 'hurt') F.spIn = 1; if (s.atk) { if (F.foeState == 'wait') F.foeT = Math.min(Math.max(F.foeT, .9), 1.6); } else if (!s.end && !s.fever) { F.foeState = 'wait'; F.foeT = 99; } }
 }
 function hint() {
   const h = $('#help'); if (!h) return; if (!tu) { h.innerHTML = ''; return; } const s = TUT[tu.i]; h.className = 'help tut';
@@ -201,21 +203,24 @@ function onFight(e, d) {
   if (e == 'win' || e == 'lose') G.fever(0);
   if (e == 'guard') { me.set('guard', .36); play.guard(); }
   if (e == 'overheat') { needUp = true; me.set('stun', 1.2); play.heat(); G.puff(me.J.root.position.clone().add(V(0, 3.4, 0)), 9, 2, '#cfcac2', .4); pop('과열', G.partPos(me, 'head'), 'big'); vib(120); }
-  if (e == 'wind') { const s = d.side == 'head' ? 'armR' : d.side; foe.set({ ...G.swingPose(foeWeapon(s), s, 1), k: 10 }); foe.eyeI = 34; play.warn(); warnEl?.remove(); warnEl = document.createElement('div'); warnEl.className = 'warn' + (d.heavy ? ' heavy' : ''); if (d.heavy) { foe.eyeI = 70; play.heat(); vib(60); } warnEl.innerHTML = '<i></i><b></b>'; fx.append(warnEl); }
+  if (e == 'wind' && d.special) { foe.set('roar'); foe.eyeI = 90; play.gather(d.t); vib([20, 60, 20, 60, 20]); pop(R.SPECIALS[d.special].name, [innerWidth / 2, innerHeight * .3], 'big'); warnEl?.remove(); warnEl = document.createElement('div'); warnEl.className = 'warn guardit'; warnEl.innerHTML = '<i></i><b></b>'; fx.append(warnEl); }
+  else if (e == 'wind') { const s = d.side == 'head' ? 'armR' : d.side; foe.set({ ...G.swingPose(foeWeapon(s), s, 1), k: 10 }); foe.eyeI = 34; play.warn(); warnEl?.remove(); warnEl = document.createElement('div'); warnEl.className = 'warn' + (d.heavy ? ' heavy' : ''); if (d.heavy) { foe.eyeI = 70; play.heat(); vib(60); } warnEl.innerHTML = '<i></i><b></b>'; fx.append(warnEl); }
   if (e == 'repair') { pop('수리 중', G.partPos(foe, 'body'), 'mid'); G.puff(G.partPos(foe, 'body'), 4, 1.2, '#9fe8b0', .3); }
   if (e == 'mad') { pop('광분', G.partPos(foe, 'head'), 'big'); foe.eyeI = 60; play.heat(); G.kick(.3 * shakeK, 4); G.puff(G.partPos(foe, 'head'), 7, 1.8, '#ff5a2a', .35); vib([40, 30, 40]); }
   if (e == 'revive') { N.used = 1; pop('두 번째 심장', [innerWidth / 2, innerHeight * .36], 'big'); play.fever(); play.cheer(1.6); me.set('win', .6); foe.set('stun', 1.2); G.flash(G.partPos(me, 'body'), 140, '#ffd0a0'); G.kick(.5 * shakeK, 8); stop = .2; vib([60, 40, 120]); }
+  if (e == 'launch') { play.launch(); const s = ['armR', 'armL'].filter(k => !F.broken(k)).map(k => G.partPos(foe, k).add(V(0, 1.9, .2))); G.missiles(s.length ? s : [G.partPos(foe, 'body')], G.partPos(me, 'body')); }
+  if (e == 'hurt' && d.special) special(d);
   if (e == 'hit') {
-    const p = G.partPos(foe, d.at), W = d.weapon, big = d.perfect || d.counter; me.set(G.swingPose(W, d.side, 1, true), .2); foe.eyeI = 8; if (!F.over) foe.set('hit', .24); if (d.counter) clearWarn();
+    const p = G.partPos(foe, d.at), W = d.weapon, big = d.perfect || d.counter; me.set(G.swingPose(W, d.side, 1, true), .2); foe.eyeI = 8; if (!F.over && !F.charging) foe.set('hit', .24); if (d.counter) clearWarn();
     p.z += .7; G.sparks(p, V(.1, .5, .6), big ? 120 : 45, big ? 12 : 8); G.puff(p, big ? 4 : 2, 1.3, '#ffb070', .28); if (big) { G.sparks(p, V(0, .7, .4), 30, 9, '#fff0d0'); G.chunks(p, 4, foe.J && N.foe.color); } if (W == 'shock') G.sparks(p, V(0, .4, .6), 60, 10, '#7fd4ff');
     G.flash(p, big ? 90 : 40, W == 'shock' ? '#7fc8ff' : '#ff9340'); G.kick((big ? .3 : .12) * shakeK, (big ? 5 : 1.5) * shakeK); stop = big ? .11 : .045; play.hit(d.perfect ? 1 : .45 + d.c * .4, big); vib(big ? 40 : 15);
     pop(num(Math.max(1, d.dmg)), p, ''); if (big) pop(d.counter ? '카운터' : d.combo > 2 ? `강타 ×${d.combo}` : '강타', G.partPos(foe, 'head').add(V(-1.4, .7, 0)), 'big'); if (big) { play.cheer(.7); G.hype(.22); }
-    if (d.broke) { G.tear(foe, d.broke, true); pop(`${d.broke == 'head' ? '머리' : PARTS[N.foe.parts[d.broke].id].name + ' 팔'} 파손`, p.clone().add(V(0, 1.4, 0)), 'mid'); play.rip(); play.cheer(1); G.kick(.4 * shakeK, 6); clearWarn(); }
-    if (d.perfect) job('perfect'); if (d.counter) job('counter'); if (d.broke) job('break'); if (d.dull) pop('껍질에 막힘', p.clone().add(V(.6, .7, 0)), 'mid'); if (d.crit) pop('두 배', p.clone().add(V(.9, .5, 0)), 'mid'); if (d.zap) { play.zap(); G.sparks(p, V(0, .3, .5), 80, 13, '#7fd4ff'); G.flash(p, 110, '#7fc8ff'); pop('번개 ' + num(d.zap), p.clone().add(V(0, 1, 0)), 'mid'); }
+    if (d.broke) { G.tear(foe, d.broke, true); pop(`${d.broke == 'head' ? '머리' : PARTS[N.foe.parts[d.broke].id].name + ' 팔'} 파손`, p.clone().add(V(0, 1.4, 0)), 'mid'); play.rip(); play.cheer(1); G.kick(.4 * shakeK, 6); if (!F.charging) clearWarn(); }
+    if (d.perfect) job('perfect'); if (d.counter) job('counter'); if (d.broke) job('break'); if (d.stub) pop('안 끊긴다!', p.clone().add(V(-.8, .8, 0)), 'mid'); if (d.dull) pop('껍질에 막힘', p.clone().add(V(.6, .7, 0)), 'mid'); if (d.crit) pop('두 배', p.clone().add(V(.9, .5, 0)), 'mid'); if (d.zap) { play.zap(); G.sparks(p, V(0, .3, .5), 80, 13, '#7fd4ff'); G.flash(p, 110, '#7fc8ff'); pop('번개 ' + num(d.zap), p.clone().add(V(0, 1, 0)), 'mid'); }
   }
   if (e == 'hurt') {
-    clearWarn(); foe.eyeI = 8; const s = d.side == 'head' ? 'armR' : d.side; foe.set(d.parry ? 'hit' : G.swingPose(foeWeapon(s), s, 1, true), d.parry ? .5 : .24); const p = G.partPos(me, 'body').add(V(.2, .6, -1.2));
-    if (d.parry) { job('parry'); play.parry(); G.sparks(p, V(.3, .6, -.4), 90, 12, '#fff0d0'); G.flash(p, 90, '#fff0d8'); pop('받아치기', p, 'big'); G.kick(.16 * shakeK, 4); stop = .13; vib(30); play.cheer(.8); }
+    clearWarn(); foe.eyeI = 8; const s = d.side == 'head' ? 'armR' : d.side; foe.set(d.parry ? 'hit' : d.special ? 'blast' : G.swingPose(foeWeapon(s), s, 1, true), d.parry ? .5 : d.special ? .5 : .24); const p = G.partPos(me, 'body').add(V(.2, .6, -1.2));
+    if (d.parry) { job('parry'); play.parry(); G.sparks(p, V(.3, .6, -.4), 90, 12, '#fff0d0'); G.flash(p, 90, '#fff0d8'); pop(d.special == 'laser' ? '되쏘기' : '받아치기', p, 'big'); G.kick(.16 * shakeK, 4); stop = .13; vib(30); play.cheer(.8); }
     else if (d.block) { play.block(); G.sparks(p, V(.2, .5, -.3), 30, 7); G.kick(.1 * shakeK); pop('막음 ' + num(d.dmg), p); }
     else { play.hurt(); me.set('hit', .3); G.sparks(p, V(-.2, .5, .5), 60, 9); G.kick(.34 * shakeK); stop = .08; pop(num(d.dmg), p, 'mid'); vib(80); $('#hurt').animate([{ opacity: .75 }, { opacity: 0 }], 420); }
   }
@@ -224,7 +229,16 @@ function onFight(e, d) {
   if (e == 'lose') { if (N.mode == 'zone') D.grudge = { i: N.i, z: N.h }; clearWarn(); me.eyeI = .3; me.set('ko'); foe.set('win'); ko = 1; play.ko(); play.cheer(1.2); G.kick(.6 * shakeK, 7); music(false); endInput(); setTimeout(() => wipe(() => finish(false)), 2300); }
   hud();
 }
-const foeWeapon = s => N.foe.parts[s].id, clearWarn = () => { warnEl?.remove(); warnEl = null; }, endInput = () => { ring.className.baseVal = ''; play.charge(0); };
+// 특수 공격이 터지는 순간의 그림과 소리
+const TINT = { laser: '#ff3a2a', missile: '#ffb24a', flame: '#ff7a1a', stomp: '#ffd9a0' };
+function special(d) {
+  const foe = G.S.foe, me = G.S.me, a = G.partPos(foe, F.broken('head') ? 'body' : 'head'), b = G.partPos(me, 'body').add(V(.1, .5, -.6)), c = TINT[d.special]; G.gather(a, 0); G.kick((d.block ? .3 : .6) * shakeK, 6); vib(d.block ? 50 : [90, 30, 90]);
+  if (d.special == 'laser') { play.beam(); for (const x of [-.14, .14]) G.beam(a.clone().add(V(x, .1, .3)), b.clone().add(V(x, 0, 0)), c, .5, .15); if (d.parry) setTimeout(() => F && G.beam(b, G.partPos(foe, 'body'), '#9fe8ff', .4, .2), 90); }
+  if (d.special == 'missile') { play.boom(); G.puff(b, 7, 2.2, '#8a7a6c', .4); G.sparks(b, V(0, .7, .2), 90, 12); G.flash(b, 160); }
+  if (d.special == 'flame') { play.beam(); play.heat(); const v = b.clone().sub(a); for (let i = 0; i < 9; i++) { const q = a.clone().addScaledVector(v, i / 8); G.puff(q, 2, .7 + i * .2, i % 2 ? '#ff7a1a' : '#ffc04a', .6); G.sparks(q, v.clone().normalize(), 12, 11, '#ff9a3a'); } G.flash(b, 180, '#ff7a1a'); }
+  if (d.special == 'stomp') { play.boom(); const g = foe.J.root.position.clone(); G.shock(g, c); setTimeout(() => G.shock(g, c), 90); G.chunks(g, 9, N.foe.color); G.puff(g, 8, 2, '#8a8178', .4); }
+}
+const foeWeapon = s => N.foe.parts[s].id, clearWarn = () => { warnEl?.remove(); warnEl = null; G.gather(null, 0); G.S.foe && (G.S.foe.gy = 0); }, endInput = () => { ring.className.baseVal = ''; play.charge(0); };
 
 /* ---------- 뜯기 ---------- */
 let L = null;
@@ -256,7 +270,9 @@ function deepWin() {
   const f = N.f, pay = Math.round(R.deepPay(f) * (1 + D.up.seats * .08)); N.bank += pay; N.f++; if (f <= D.deep) return;
   D.deep = f; N.rec = 1; if (f % 5 == 0) { D.medals++; N.got = (N.got || 0) + 1; toast(`${f}층 돌파 · 훈장 1`); play.cash(); }
 }
-function next() { if (N.mode == 'day' || N.mode == 'tut') return wipe(() => finish(true)); if (N.mode == 'deep') return wipe(descend); if (N.wins >= 5) return wipe(() => finish(true, true)); wipe(greed); }
+// 연습용 로봇을 쓰러뜨리고 부품까지 뜯으면 대기실을 거치지 않고 첫 경기로 이어진다
+function tutDone() { const first = D.tut < 2; D.tut = 2; if (first) { D.money += 200; play.cash(); } save(); startNight(); setTimeout(() => toast(first ? '훈련 끝 +200 · 이제 본판입니다' : '훈련 끝 · 이제 본판입니다'), 450); }
+function next() { if (N.mode == 'tut') return tutDone(); if (N.mode == 'day') return wipe(() => finish(true)); if (N.mode == 'deep') return wipe(descend); if (N.wins >= 5) return wipe(() => finish(true, true)); wipe(greed); }
 // 끝없는 지하의 층 사이: 다음 상대를 보여 주고 카드를 고르게 한다
 function descend() { N.foe = R.deepFoe(N.f); G.zone(Math.random() * 5 | 0); G.setMe(D.me); G.greedStage(N.foe); setMode('greed', true); play.crowd(.02); cards(); }
 function greed() {
@@ -280,7 +296,6 @@ function cards() {
 function finish(ok, clear) {
   const { mode, wins: w, h } = N; let got, title, text, extra = '', again = null, medal = 0;
   if (mode == 'deep') { const f = N.f - 1; got = Math.max(60, N.bank); title = N.rec ? '최고 기록' : ok ? '지상으로 올라왔다' : '더는 못 내려간다'; text = w ? `지하 ${f}층까지 내려갔습니다. ${N.rec ? '새 기록입니다.' : `최고 기록은 ${D.deep}층입니다.`}` : `${N.f}층에서 바로 쓰러졌습니다.`; medal = N.got || 0; again = ['다시 내려간다', startDeep]; }
-  else if (mode == 'tut') { const first = D.tut < 2; D.tut = 2; got = first ? 200 : 0; title = '훈련 끝'; text = '이제 진짜 상대가 기다립니다. 이길 때마다 상금을 챙길지, 한 판 더 싸울지 고르세요.'; extra = '<p class="dim">조작은 설정에서 다시 볼 수 있습니다. 정비소의 꾸미기에서 로봇을 칠해 보세요.</p>'; again = ['경기 열기', startNight]; }
   else if (mode == 'day') { got = ok ? N.day.pay : 60; if (ok) { D.day = { at: today(), streak: D.day.at == yesterday() ? D.day.streak + 1 : 1 }; medal = D.day.streak % 3 ? 1 : 2; D.medals += medal; title = '오늘의 경기 승리'; text = `${D.day.streak}일 연속으로 이겼습니다. 3일마다 훈장을 하나 더 받습니다. 내일은 상대와 규칙이 바뀝니다.`; } else { title = '다시 붙어 볼까'; text = `오늘 안에 이기면 훈장을 받습니다. 몇 번이든 다시 붙을 수 있습니다.`; again = ['다시 붙는다', startDay]; } }
   else {
     const all = pot(w); got = ok ? all : Math.max(60, Math.round(all * R.KEEP)); if (ok && w >= 3) job('bank'); const first = clear && h == D.heat; if (first) { D.heat++; D.pick = D.heat; medal = 3; D.medals += 3; again = ['다음 구역으로 간다', startNight]; }
@@ -331,14 +346,15 @@ function step(dt, raw) {
   if (ko > 0) { ko -= dt * .7; ts = .28; } else ts = 1; let vt = dt * ts; if (stop > 0) { stop -= dt; vt = dt * .04; }
   if (F && st == 'fight' && !F.over) {
     // 처음 막기를 배울 때는 맞기 직전에 시간을 늦춘다
-    let ft = stop > 0 ? 0 : dt; if (tu && TUT[tu.i].slow && F.foeState == 'wind' && F.foeT < .32) ft *= F.foeT < .2 ? .06 : .25; for (let k = ft; k > 0 && !F.over; k -= 1 / 120) F.step(Math.min(k, 1 / 120));
+    let ft = stop > 0 ? 0 : dt; if (tu && TUT[tu.i].slow && F.foeState == 'wind' && F.foeT < .32) ft *= F.foeT < .2 ? .06 : .25; else if (tu && TUT[tu.i].laser && F.charging) ft *= .8; for (let k = ft; k > 0 && !F.over; k -= 1 / 120) F.step(Math.min(k, 1 / 120));
     // 맞아서 장전이 끊겨도 손가락을 떼지 않았으면 다시 장전한다
     if ((dragging !== null || key) && !needUp && !F.held && F.stun <= 0 && F.guard <= 0 && F.fever <= 0 && !F.over && F.lock <= 0) { F.tapAt = -9; F.press(undefined, key); if (slid) F.drag(); pressAt = performance.now() / 1000; }
     const me = G.S.me, c = F.held && F.moved ? F.charge : 0;
     if (F.fever > 0) { } else if (F.held && !F.moved) { ring.className.baseVal = 'on wait'; me.hold <= 0 && me.set('idle'); }
     else if (F.held) { const h = F.hot, z = c >= F.zone0 && c <= 1.04; ring.className.baseVal = 'on' + (z ? ' z' : c > 1.04 ? ' h' : ''); $('#rz').setAttribute('d', arcP(F.zone0 / h, 1.04 / h)); $('#rh').setAttribute('d', arcP(1.04 / h, 1)); $('#rc').setAttribute('d', arcP(0, Math.max(.003, Math.min(1, c / h)))); me.set({ ...G.swingPose(F.arm.id, F.side, Math.min(1, c)) }); me.J.eye.emissiveIntensity = 8 + c * 14; if (c > 1.04 && !calm) G.kick(.03); play.charge(c, c > 1.04); }
     else { if (!F.held) endInput(); if (me.hold <= 0 && F.stun <= 0 && F.guard <= 0) me.set('idle'); }
-    if (warnEl) { if (F.foeState != 'wind') clearWarn(); else { const k = Math.max(0, F.foeT / F.windT), [x, y] = G.toScreen(G.partPos(G.S.foe, 'body')), now = F.foeT < .4; warnEl.style.left = x + 'px'; warnEl.style.top = y + 'px'; warnEl.firstChild.style.scale = 1 + k * 1.5; const hv = F.heavy, fk = F.feint > 0 && F.foeT < F.windT * .5; warnEl.className = 'warn' + (hv ? ' heavy' : now && !fk ? ' now' : ''); put(warnEl.lastChild, hv ? '때려서 끊어!' : fk ? '속임수' : now ? '톡톡!' : '', 'textContent'); } }
+    if (warnEl) { if (F.foeState != 'wind') clearWarn(); else { const k = Math.max(0, F.foeT / F.windT), [x, y] = G.toScreen(G.partPos(G.S.foe, F.special && !F.broken('head') ? 'head' : 'body')), now = F.foeT < .4; warnEl.style.left = x + 'px'; warnEl.style.top = y + 'px'; warnEl.firstChild.style.scale = 1 + k * 1.5; const sp = F.special; if (sp) { const c = 1 - k, f = G.S.foe; if (sp == 'stomp') { f.gy = F.foeT < .32 ? Math.sin(Math.min(1, (1 - F.foeT / .32)) * Math.PI) * 1.7 : 0; } G.gather(G.partPos(f, sp == 'stomp' ? 'body' : F.broken('head') ? 'body' : 'head').add(V(0, .1, 1)), c, TINT[sp]); f.J.root.position.x += (Math.random() - .5) * .06 * c; }
+      const hv = F.heavy, fk = F.feint > 0 && F.foeT < F.windT * .5; warnEl.className = 'warn' + (sp ? ' guardit' + (F.foeT < .5 ? ' now' : '') : hv ? ' heavy' : now && !fk ? ' now' : ''); put(warnEl.lastChild, sp ? F.foeT < .5 ? '톡톡! 막아!' : '기 모으는 중' : hv ? '때려서 끊어!' : fk ? '속임수' : now ? '톡톡!' : '', 'textContent'); } }
     if (F.fever > 0) stop = Math.min(stop, .16);
     const foe = G.S.foe; if (foe.hold <= 0 && F.foeState == 'wait' && foe.pose.k == 10) foe.set('idle'); if (++tick % 4 == 0) hud();
   }
