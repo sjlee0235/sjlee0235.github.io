@@ -63,3 +63,7 @@ body.fever #hurt{opacity:.5!important;box-shadow:inset 0 0 130px 34px #ff5a12}#g
 @media(max-aspect-ratio:8/10){.dock{justify-content:flex-start;max-height:74%}.dock>:first-child{margin-top:auto}}
 @media(max-aspect-ratio:8/10) and (max-height:740px){.slots .face{height:36px}.slots button{min-height:64px;padding:6px 8px;font-size:16px}.dock .box{padding:7px 12px}.dock h2{font-size:24px}.stat{font-size:13px;line-height:1.35}.cmp .face{width:50px}.cmp .face:first-child{width:42px}.greedt{font-size:34px!important}button{min-height:48px}.chips span{padding:4px 6px;font-size:12px}}
 .check{position:fixed;left:0;right:0;bottom:0;z-index:9;pointer-events:none;background:#000c;color:#fff;font-size:12px;padding:3px 8px}
+.dare{display:grid;grid-template-columns:1fr 104px;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}.dare h3{font-size:20px}.dare p{font-size:14px;line-height:1.35}.dare>button{grid-column:2;grid-row:1/4;font-size:18px;padding:5px 6px;min-height:50px}.dare>:not(button){grid-column:1}.dare.hot{border-top:0;background:linear-gradient(100deg,#3a1a0c,#14171b 70%);padding:12px;margin:0 -6px}.dare.shutd{opacity:.55}
+.medal{color:#7fe9ff;font-size:24px}
+.warn.heavy{border-color:var(--r);background:#e5341f55;box-shadow:0 0 0 2px #0d0f12,0 0 34px #e5341f}.warn.heavy i{border-color:#ffd24a}.warn.heavy b{color:#ffd24a}
+.book span{gap:3px}.book i{width:12px}@media(max-aspect-ratio:8/10){.tri{gap:7px}.tri button{font-size:18px;padding:6px 4px 7px}.tri small{font-size:12px;white-space:nowrap}.big small{font-size:13px}}

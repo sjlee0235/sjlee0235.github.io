@@ -9,17 +9,19 @@ const { PARTS, GRADES, SLOTS, SLOT_NAME } = R, num = n => Math.floor(n).toLocale
 const coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 저장 ---------- */
-const KEY = 'soetbap-v1', fresh = () => ({ me: R.newPlayer(), money: 0, up: { seats: 0, bar: 0, garage: 0 }, heat: 0, nights: 0, best: 0, tut: 0, jobs: [], jobsDone: 0, book: { fist0: 1, visor0: 1, plate0: 1 }, grudge: null, sel: 'armR', muted: false, at: Date.now() });
+const KEY = 'soetbap-v1', fresh = () => ({ me: R.newPlayer(), money: 0, up: { seats: 0, bar: 0, garage: 0 }, heat: 0, nights: 0, best: 0, tut: 0, jobs: [], jobsDone: 0, book: { fist0: 1, visor0: 1, plate0: 1 }, grudge: null, pick: 0, medals: 0, perk: {}, deep: 0, day: { at: '', streak: 0 }, news: 0, sel: 'armR', muted: false, at: Date.now() });
 let D = fresh(); try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.me && s.up) D = { ...D, ...s }; } catch { }
 const save = () => { D.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { } };
+if (D.grudge && D.grudge.z === undefined) D.grudge.z = D.heat;
+const owned = !D.news && D.heat > 0; if (owned) { D.medals += 3 * D.heat; D.pick = D.heat; } if (!D.news && D.heat) D.news = 1;
 while (D.jobs.length < 3) D.jobs.push(R.newJob(D.jobs.map(j => j.id)));
-const bookN = () => Object.keys(D.book).length, pw = () => Math.round(R.power(D.me, D.up.garage) * (1 + bookN() * .006)), pot = w => Math.round(R.prize(w, D.up.seats, D.heat) * (1 + R.mods(N ? N.cards : []).gold) / 10) * 10;
+const bookN = () => Object.keys(D.book).length, pk = k => D.perk[k] || 0, gar = () => D.up.garage + pk('bone'), hot = () => N && N.h !== undefined ? N.h : D.pick, today = () => new Date().toLocaleDateString('sv'), pw = () => Math.round(R.power(D.me, gar()) * (1 + bookN() * .006)), pot = w => Math.round(R.prize(w, D.up.seats, hot()) * (1 + R.mods(N ? N.cards : []).gold) / 10) * 10;
 const ready = j => j.n >= R.JOBS[j.id].n;
 // 의뢰 진행. 채워지는 순간 알린다
 const job = (id, n = 1) => { const j = D.jobs.find(j => j.id == id); if (!j || ready(j)) return; j.n += n; if (ready(j)) { toast(`의뢰 완료: ${R.JOBS[id].t}`); play.coin(); } };
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; $('#top').after(e); setTimeout(() => e.remove(), 2600); };
 const face = (s, p, cls = '') => { let u = ''; try { u = G.thumb(s, p, p.color || D.me.color); } catch { } return `<img class="face ${cls}" alt="" src="${u}">`; };
-const maxHp = () => R.maxHp(D.me, D.up.garage), away = Math.min(480, (Date.now() - D.at) / 6e4), earned = Math.floor(away * R.barIncome(D.up.bar)); if (away > 1) D.money += earned;
+const maxHp = () => R.maxHp(D.me, gar()), away = Math.min(480, (Date.now() - D.at) / 6e4), earned = Math.floor(away * R.barIncome(D.up.bar)); if (away > 1) D.money += earned;
 
 /* ---------- 화면 공통 ---------- */
 let st = 'boot', F = null, N = null, ts = 1, stop = 0, ko = 0, dragging = null, busy = false;
@@ -34,32 +36,49 @@ const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch { } 
 
 /* ---------- 투기장(건물) ---------- */
 function home(msg) {
-  G.setHomeBots(D.me, R.makeFoe(Math.min(4, Math.max(0, D.best)), D.heat)); G.homeLevels(D.up); setMode('home', true); music(false); play.crowd(.02); drawHome(msg); save();
+  G.setHomeBots(D.me, R.makeFoe(Math.min(4, Math.max(0, D.best)), D.pick)); G.homeLevels(D.up); setMode('home', true); music(false); play.crowd(.02); drawHome(msg); save();
 }
 function drawHome(msg) {
   if (tall()) return lobby(msg);
-  dock(`${msg ? `<div class="box"><b class="or" style="font-size:19px">${msg}</b></div>` : ''}<div class="box row sp"><span class="money" id="money">${num(D.money)}</span><span class="dim">${D.heat ? `위험도 ${D.heat} · ` : ''}최고 ${D.best}연승</span></div>`
+  dock(`${msg ? `<div class="box"><b class="or" style="font-size:19px">${msg}</b></div>` : ''}<div class="box row sp"><span class="money" id="money">${num(D.money)}</span><span class="dim">${D.heat ? `훈장 <b class="or">${D.medals}</b> · ` : ''}최고 ${D.best}연승</span></div>`
     + '<div class="rooms">' + Object.entries(R.ROOMS).map(([k, r]) => { const l = D.up[k], c = R.roomCost(k, l), max = l >= 10; return `<div class="box room"><h3>${r.name} <span class="or">Lv.${l}</span></h3><span>${max ? r.info(l) : `다음 ${r.info(l + 1)}`}</span><button id="u-${k}" ${max || D.money < c ? 'disabled' : ''}>${max ? '최대' : `증축<small>${num(c)}</small>`}</button></div>`; }).join('') + '</div>'
-    + `${grudgeBox()}${TRI()}<button id="start" class="go big">경기 열기</button><button class="link" id="set">설정</button>`);
+    + `${grudgeBox()}${TRI()}${START()}<button class="link" id="set">설정</button>`);
   ui.insertAdjacentHTML('beforeend', HEAD + ['bar', 'seats', 'garage'].map(k => `<div class="tag" data-r="${k}">${{ bar: 'B1 술집', seats: 'B2 투기장', garage: 'B3 정비실' }[k]}</div>`).join(''));
   wireHome();
 }
-const TRI = () => `<div class="row tri"><button id="toshop">정비소</button><button id="tojobs" class="${D.jobs.some(ready) ? 'hotb' : ''}">의뢰<small>${D.jobs.some(ready) ? '보상 받기' : `${D.jobs.filter(ready).length} / 3`}</small></button><button id="tobook">도감<small>${bookN()} / ${R.BOOK}</small></button></div>`;
+const TRI = () => `<div class="row tri"><button id="toshop">정비소</button>${D.heat ? `<button id="todare" class="${D.day.at != today() || canPerk() ? 'hotb' : ''}">도전<small>${D.day.at != today() ? '오늘의 경기' : canPerk() ? '각성 가능' : `지하 ${D.deep}층`}</small></button>` : ''}<button id="tojobs" class="${D.jobs.some(ready) ? 'hotb' : ''}">의뢰<small>${D.jobs.some(ready) ? '보상 받기' : `${D.jobs.filter(ready).length} / 3`}</small></button><button id="tobook">도감<small>${bookN()} / ${R.BOOK}</small></button></div>`;
+const START = () => `<button id="start" class="go big">경기 열기${D.heat ? `<small>${zoneLabel(D.pick)}</small>` : ''}</button>`, zoneLabel = h => R.zoneOf(h).name + (h > 4 ? ` · 위험도 ${h}` : ''), canPerk = () => Object.entries(R.PERKS).some(([k, p]) => pk(k) < p.max && D.medals >= p.cost);
 const HEAD = '<div class="head"><h1>쇳밥</h1><p>지하 주차장 투기장</p></div>', FLOOR = { bar: 'B1', seats: 'B2', garage: 'B3' };
-const grudgeBox = () => D.grudge ? `<div class="box grudge"><b>${R.FOES[D.grudge.i].name}</b> 복수전 현상금 <b class="or">${num(R.revenge(D.grudge.i, D.heat))}</b></div>` : '';
+const grudgeBox = () => D.grudge ? `<div class="box grudge"><b>${R.foeName(D.grudge)}</b> 복수전 현상금 <b class="or">${num(R.revenge(D.grudge.i, D.grudge.z))}</b></div>` : '';
 const NOTE = '경기 결과, 고른 부품과 카드, 화면 속도, 돌아온 날짜를 무작위 번호로 기록해 난이도와 재미를 고치는 데만 씁니다. 이름과 연락처는 받지 않습니다. 기록은 PostHog의 유럽 서버에 최대 1년 보관합니다.';
 // 처음 한 번만 묻는다. 답하기 전에는 아무것도 보내지 않는다
 function askLog() { if (!T.ready() || T.answer() !== undefined || $('.ask')) return; ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>플레이 기록을 보내 주실래요?</h2><p>${NOTE}</p><p class="dim">만 14세 미만이면 보내지 않기를 골라 주세요. 설정에서 언제든 바꿀 수 있습니다.</p><div class="row"><button id="logno">보내지 않기</button><button id="logyes">보내기</button></div></div></div>`); for (const [id, v] of [['#logno', false], ['#logyes', true]]) on(id, () => { T.choose(v); $('.ask').remove(); }); }
 // 휴대폰 대기실: 건물이 화면을 가득 채우고, 증축 버튼은 각 층에 붙는다
 function lobby(msg) {
-  dock(`${msg ? `<div class="box"><b class="or" style="font-size:17px">${msg}</b></div>` : ''}${grudgeBox()}<div class="row sp wallet"><span class="money" id="money">${num(D.money)}</span><span>${D.heat ? `위험도 ${D.heat} · ` : ''}최고 ${D.best}연승</span><button class="link" id="set">설정</button></div>` + TRI() + '<button id="start" class="go big">경기 열기</button>'); $('.dock').classList.add('lobby');
+  dock(`${msg ? `<div class="box"><b class="or" style="font-size:17px">${msg}</b></div>` : ''}${grudgeBox()}<div class="row sp wallet"><span class="money" id="money">${num(D.money)}</span><span>${D.heat ? `훈장 <b class="or">${D.medals}</b> · ` : ''}최고 ${D.best}연승</span><button class="link" id="set">설정</button></div>` + TRI() + START()); $('.dock').classList.add('lobby');
   ui.insertAdjacentHTML('beforeend', HEAD + Object.keys(FLOOR).map(k => { const l = D.up[k], c = R.roomCost(k, l), max = l >= 10; return `<div class="floor" data-r="${k}"><div><b>${FLOOR[k]} ${R.ROOMS[k].name} <span class="or">Lv.${l}</span></b><small>${max ? R.ROOMS[k].info(l) : `다음 ${R.ROOMS[k].info(l + 1)}`}</small></div><button id="u-${k}" ${max || D.money < c ? 'disabled' : ''}>${max ? '최대' : `증축<small>${num(c)}</small>`}</button></div>`; }).join('')); $('.head p').remove();
   wireHome();
 }
 function wireHome() {
   for (const k in R.ROOMS) on('#u-' + k, () => { const c = R.roomCost(k, D.up[k]); if (D.money < c) return; D.money -= c; D.up[k]++; T.log('upgrade', { what: k, level: D.up[k] }); G.homeLevels(D.up); play.up(); save(); drawHome(`${R.ROOMS[k].name} 증축 완료`); });
-  on('#toshop', () => wipe(shop)); on('#tojobs', jobs); on('#tobook', book); on('#start', startNight);
+  on('#toshop', () => wipe(shop)); on('#todare', dare); on('#tojobs', jobs); on('#tobook', book); on('#start', startNight);
   on('#set', settings);
+}
+// 도전: 구역 고르기, 끝없는 지하, 오늘의 특별 경기, 각성
+function dare() {
+  const b = R.dayBout(today(), D.heat), done = D.day.at == today(), rule = R.RULES[b.rule], top = Math.max(4, D.heat), rows = [...Array(5).keys(), ...(D.heat > 4 ? [D.heat] : [])], streak = D.day.at == today() || D.day.at == yesterday() ? D.day.streak : 0;
+  sheet(`<div class="row sp"><h2>도전</h2><b class="or">훈장 ${D.medals}</b></div>
+  <div class="dare hot"><h3>오늘의 특별 경기</h3><p><b class="or">${rule.name}</b> ${rule.tip}</p><p class="dim">상대 ${b.foe.name} · ${num(b.pay)}${streak ? ` · ${streak}일 연속` : ''}</p><button id="goday" class="go" ${done ? 'disabled' : ''}>${done ? '내일 또' : '붙는다'}<small>${done ? '오늘은 이겼다' : '훈장 1'}</small></button></div>
+  <div class="dare"><h3>끝없는 지하</h3><p>쓰러질 때까지 내려갑니다. 다섯 층마다 우두머리가 나옵니다.</p><p class="dim">최고 ${D.deep}층 · 다음 훈장 ${(Math.floor(D.deep / 5) + 1) * 5}층</p><button id="godeep" class="go">내려간다${deepFrom() > 1 ? `<small>${deepFrom()}층부터</small>` : ''}</button></div>
+  <button id="toperk" class="${canPerk() ? 'hotb' : ''}">각성<small>훈장으로 영구 능력을 산다</small></button>
+  <h3>구역</h3>${rows.map(h => { const z = R.zoneOf(h), open = h <= D.heat, won = h < D.heat; return `<div class="dare ${open ? '' : 'shutd'}"><h3>${zoneLabel(h)} ${won ? '<span class="tiny or">제패</span>' : ''}</h3><p>${open ? z.tip : `${R.zoneOf(h - 1).name} 제패 후 열립니다`}</p><button data-z="${h}" class="${h == D.pick ? 'go' : ''}" ${open ? '' : 'disabled'}>${!open ? '잠김' : h == D.pick ? '선택됨' : '고르기'}${open && !won ? '<small>훈장 3</small>' : ''}</button></div>`; }).join('')}`);
+  document.querySelectorAll('[data-z]').forEach(q => q.onclick = () => { if (busy) return; wake(); play.click(); D.pick = +q.dataset.z; save(); wipe(() => home()); });
+  on('#goday', startDay); on('#godeep', startDeep); on('#toperk', perks);
+}
+const yesterday = () => new Date(Date.now() - 864e5).toLocaleDateString('sv');
+function perks() {
+  sheet(`<div class="row sp"><h2>각성</h2><b class="or">훈장 ${D.medals}</b></div><p class="dim">훈장은 구역 첫 제패, 끝없는 지하 다섯 층마다, 오늘의 특별 경기에서 받습니다.</p>${Object.entries(R.PERKS).map(([k, p]) => { const l = pk(k), max = l >= p.max; return `<div class="dare"><h3>${p.name} <span class="or">${l} / ${p.max}</span></h3><p>${p.tip}</p><button data-p="${k}" class="${!max && D.medals >= p.cost ? 'go' : ''}" ${max || D.medals < p.cost ? 'disabled' : ''}>${max ? '완료' : `훈장 ${p.cost}`}</button></div>`; }).join('')}`);
+  document.querySelectorAll('[data-p]').forEach(q => q.onclick = () => { const k = q.dataset.p, p = R.PERKS[k]; if (pk(k) >= p.max || D.medals < p.cost) return; D.medals -= p.cost; D.perk[k] = pk(k) + 1; T.log('upgrade', { what: 'perk_' + k, level: pk(k) }); play.up(); play.zap(); vib(40); save(); const y = $('.ask .box').scrollTop; perks(); $('.ask .box').scrollTop = y; });
 }
 function settings() {
   sheet(`<h2>설정</h2>${T.ready() ? `<div class="job"><h3>플레이 기록 보내기</h3><span class="tiny">${T.answer() ? '켜짐' : '꺼짐'}</span><p class="dim" style="grid-column:1/3;font-size:14px">${NOTE}</p><button id="rec">${T.answer() ? '끄기' : '켜기'}</button></div>` : ''}<button id="reset">처음부터 다시</button>`);
@@ -71,14 +90,14 @@ function jobs() {
   sheet(`<h2>의뢰</h2>${D.jobs.map((j, i) => { const J = R.JOBS[j.id], ok = ready(j); return `<div class="job"><h3>${J.t}</h3><span class="tiny">${Math.min(j.n, J.n)} / ${J.n}</span>${bar(j.n / J.n)}<button id="j${i}" class="${ok ? 'go' : ''}" ${ok ? '' : 'disabled'}>${ok ? '받기' : '보상'}<small>${num(R.jobPay(j.id, D.heat, D.jobsDone))}</small></button></div>`; }).join('')}`);
   D.jobs.forEach((j, i) => on('#j' + i, () => { const got = R.jobPay(j.id, D.heat, D.jobsDone); D.money += got; D.jobsDone++; T.log('job_done', { id: j.id }); D.jobs[i] = R.newJob(D.jobs.map(k => k.id)); play.cash(); save(); toast(`+${num(got)}`); jobs(); }));
 }
-const COL = { fist: '#b9481a', hammer: '#b98a1e', claw: '#3f6076', saw: '#a3a8ad', piston: '#77736a', shock: '#b98a1e', visor: '#b9481a', dome: '#a3a8ad', cage: '#3f6076', plate: '#b9481a', armor: '#a3a8ad', cooler: '#3f6076' };
+const COL = { drill: '#c8901a', flame: '#a8431a', hook: '#2f5f73', fist: '#b9481a', hammer: '#b98a1e', claw: '#3f6076', saw: '#a3a8ad', piston: '#77736a', shock: '#b98a1e', visor: '#b9481a', dome: '#a3a8ad', cage: '#3f6076', plate: '#b9481a', armor: '#a3a8ad', cooler: '#3f6076' };
 function book() {
   sheet(`<div class="row sp"><h2>부품 도감</h2><b class="or">공격 +${bookN()}%</b></div><p class="dim">처음 뜯은 부품마다 공격이 1%씩 영구히 오릅니다.</p><div class="book">${Object.keys(PARTS).map(id => `<div class="${GRADES.some((_, g) => D.book[id + g]) ? '' : 'no'}">${face(PARTS[id].slot, { id, g: 0, lv: 1, color: COL[id] })}<b>${PARTS[id].name}</b><span>${GRADES.map((g, i) => `<i style="--c:${g.c}" class="${D.book[id + i] ? 'on' : ''}" title="${g.n}"></i>`).join('')}</span></div>`).join('')}</div>`);
 }
 function ask(t, p, yes, fn) { ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>${t}</h2><p>${p}</p><div class="row"><button id="no">그만둔다</button><button id="yes" class="go">${yes}</button></div></div></div>`); on('#no', () => $('.ask').remove()); on('#yes', () => { $('.ask').remove(); fn(); }); }
 
 /* ---------- 정비소 ---------- */
-const val = (s, p) => s == 'head' ? (p.id == 'visor' ? '기본' : p.id == 'dome' ? `감지 +${Math.round(PARTS.dome.warn * R.mult(p) * 100) / 100}초` : `강타 구간 +${Math.round(PARTS.cage.zone * R.mult(p) * 100)}%`) : s == 'body' ? `내구도 ${R.maxHp({ parts: { ...D.me.parts, body: p } }, D.up.garage)}` : `공격 ${R.atkOf(p).toFixed(1)}`;
+const val = (s, p) => s == 'head' ? (p.id == 'visor' ? '기본' : p.id == 'dome' ? `감지 +${Math.round(PARTS.dome.warn * R.mult(p) * 100) / 100}초` : `강타 구간 +${Math.round(PARTS.cage.zone * R.mult(p) * 100)}%`) : s == 'body' ? `내구도 ${R.maxHp({ parts: { ...D.me.parts, body: p } }, gar())}` : `공격 ${R.atkOf(p).toFixed(1)}`;
 function shop() { G.setMe(D.me, 'shop'); setMode('shop', true); drawShop(); }
 function drawShop() {
   const s = D.sel, p = D.me.parts[s], c = R.upCost(p), max = p.lv >= 10, nx = { ...p, lv: p.lv + 1 }, simple = p.id == 'visor', a = D.me.parts;
@@ -93,42 +112,49 @@ function drawShop() {
 
 /* ---------- 하룻밤 ---------- */
 let cnt = {}; const pct = () => Math.round(N.hp / maxHp() * 100);
-function startNight() { T.log('night_start', { heat: D.heat, nights: D.nights, best: D.best, book: bookN() }); N = { cards: [], i: 0, wins: 0, hp: maxHp(), foe: R.makeFoe(0, D.heat) }; D.nights++; save(); wipe(() => { G.setMe(D.me); beginFight(); }); }
+const newNight = o => { N = { cards: [], i: 0, wins: 0, hp: maxHp(), z: 0, h: D.pick, mode: 'zone', ...o }; for (let i = 0; i < pk('ready'); i++) N.cards.push(pool(1)[0]); D.nights++; save(); G.zone(N.z); wipe(() => { G.setMe(D.me); beginFight(); }); };
+function startDay() { const b = R.dayBout(today(), D.heat); T.log('night_start', { mode: 'day', rule: b.rule, foe: b.foe.name }); newNight({ mode: 'day', day: b, z: b.z, h: Math.min(8, D.heat), foe: b.foe }); }
+const deepFrom = () => Math.max(1, Math.floor(D.deep * .5 / 5) * 5 + 1);
+function startDeep() { const f = deepFrom(), z = Math.random() * 5 | 0; T.log('night_start', { mode: 'deep', from: f, best: D.deep }); newNight({ mode: 'deep', f, from: f, bank: 0, z, foe: R.deepFoe(f) }); while (N.cards.length < (f - 1) * .6) N.cards.push(pool(1)[0]); }
+function startNight() { T.log('night_start', { mode: 'zone', heat: D.pick, nights: D.nights, best: D.best, book: bookN() }); newNight({ z: D.pick % 5, foe: R.makeFoe(0, D.pick) }); }
 function beginFight() {
   const foe = N.foe; G.setFoe(foe); G.fightStage(); G.S.me.J.root.visible = true; G.setInset(0, 0); setMode('fight', true); music(true); play.crowd(.04); play.bell(); play.cheer(1); G.hype(.35);
   cnt = {}; F = null; const P = foe.parts;
-  ui.innerHTML = `<div class="fhud"><div class="box foe"><div class="row sp"><h3 style="font-size:23px">${foe.name} <small class="tiny">No.${foe.no}</small></h3><span class="tiny">전투력 ${num(foe.power)}</span></div><div id="fb">${bar(1, '#e5341f')}</div></div><div class="box pot"><small>걸린 상금</small><b class="or">${num(pot(N.wins))}</b></div></div>
+  ui.innerHTML = `<div class="fhud"><div class="box foe"><div class="row sp"><h3 style="font-size:23px">${foe.name} <small class="tiny">No.${foe.no}</small></h3><span class="tiny">전투력 ${num(foe.power)}</span></div><div id="fb">${bar(1, '#e5341f')}</div></div><div class="box pot">${N.mode == 'deep' ? `<small>끝없는 지하</small><b class="or">${N.f}층</b>` : N.mode == 'day' ? `<small>${R.RULES[N.day.rule].name}</small><b class="or">${num(N.day.pay)}</b>` : `<small>걸린 상금</small><b class="or">${num(pot(N.wins))}</b>`}</div></div>
   <div class="chips">${[['armR', PARTS[P.armR.id].name], ['head', '머리'], ['armL', PARTS[P.armL.id].name], ['body', '몸통']].map(([k, n]) => `<span data-c="${k}">${n}<em style="font-style:normal"></em></span>`).join('')}</div>
-  <div class="mine">${N.cards.length ? `<div class="deck">${N.cards.map(c => `<span>${R.CARDS[c].name}</span>`).join('')}</div>` : ''}<div class="row sp"><b>7호 넝마</b><span id="hpn"></span></div><div id="mb"></div><div id="rb"><i></i><span>폭주</span></div></div><div class="help" id="help"></div><div class="card"><p>${N.i + 1}번째 경기</p><h2>${foe.name}</h2><p>${revengeOn() ? '지난번에 나를 쓰러뜨린 놈이다' : foe.line}</p>${foe.traits.map(k => `<p class="or">${R.TRAITS[k].name}: ${R.TRAITS[k].tip}</p>`).join('')}</div>`;
-  setTimeout(() => { if (st != 'fight') return; $('.card')?.remove(); F = new R.Fight(D.me, foe, N.hp, D.up.garage, onFight, R.mods(N.cards, bookN() * .01)); if (!D.tut) F.foeT = 99; tut = D.tut ? 9 : 1; hud(); hint(); }, 1500);
+  <div class="mine">${N.cards.length ? `<div class="deck">${deck()}</div>` : ''}<div class="row sp"><b>7호 넝마</b><span id="hpn"></span></div><div id="mb"></div><div id="rb"><i></i><span>폭주</span></div></div><div class="help" id="help"></div><div class="card"><p>${N.mode == 'deep' ? `지하 ${N.f}층${N.f % 5 ? '' : ' 우두머리'}` : N.mode == 'day' ? `오늘의 규칙: ${R.RULES[N.day.rule].tip}` : `${zoneLabel(N.h)} ${N.i + 1}번째 경기`}</p><h2>${foe.name}</h2><p>${revengeOn() ? '지난번에 나를 쓰러뜨린 놈이다' : foe.line}</p>${foe.traits.map(k => `<p class="or">${R.TRAITS[k].name}: ${R.TRAITS[k].tip}</p>`).join('')}</div>`;
+  setTimeout(() => { if (st != 'fight') return; $('.card')?.remove(); F = new R.Fight(D.me, foe, N.hp, gar(), onFight, R.mods(N.cards, bookN() * .01, { parry: .05 * pk('sense'), rage0: .15 * pk('engine'), long: .4 * pk('long'), revive: N.used ? 0 : pk('heart') }, N.day ? R.RULES[N.day.rule].m : {})); if (!D.tut) F.foeT = 99; tut = D.tut ? 9 : 1; hud(); hint(); }, 1500);
 }
-const revengeOn = () => D.grudge && D.grudge.i == N.i;
+const revengeOn = () => N.mode == 'zone' && D.grudge && D.grudge.i == N.i && D.grudge.z == N.h, deck = () => { const n = {}; for (const c of N.cards) n[c] = (n[c] || 0) + 1; return Object.entries(n).map(([c, k]) => `<span>${R.CARDS[c].name}${k > 1 ? ` ×${k}` : ''}</span>`).join(''); };
 let tut = 9, tutHits = 0, warnEl = null, lastHp = 0;
 function hint() { const h = $('#help'); if (!h) return; h.innerHTML = tut == 1 ? `화면을 꾹 눌러 장전하고, 주황색 구간에서 놓으세요<small>${coarse ? '' : '마우스나 스페이스 바를 씁니다. '}빨간색까지 가면 과열됩니다</small>` : tut == 2 ? '상대가 때리려고 할 때 톡톡, 두 번 치면 막습니다<small>두 원이 겹치기 직전에 치면 받아칩니다</small>' : tut == 3 ? '누른 채로 밀면 노릴 부위를 고릅니다<small>왼쪽과 오른쪽은 팔, 위는 머리입니다. 부순 부품은 뜯어 갈 수 없습니다</small>' : ''; }
 const seenH = new WeakMap(), put = (e, h, k = 'innerHTML') => { if (e && seenH.get(e) !== h) { seenH.set(e, h); e[k] = h; } };
 function hud() {
-  if (!F || st != 'fight') return; put($('#fb'), bar(F.foeHp / F.foeMax, '#e5341f')); put($('#mb'), bar(F.hp / F.maxHp, F.hp / F.maxHp < .3 ? '#e5341f' : '#ff6b1f')); const rb = $('#rb'), rv = F.fever > 0 ? F.fever / 2.5 : F.rage; rb.className = F.fever > 0 ? 'on' : rv > .75 ? 'near' : ''; rb.firstChild.style.scale = rv + ' 1'; put($('#hpn'), `내구도 ${Math.ceil(F.hp)} / ${F.maxHp}`);
+  if (!F || st != 'fight') return; put($('#fb'), bar(F.foeHp / F.foeMax, '#e5341f')); put($('#mb'), bar(F.hp / F.maxHp, F.hp / F.maxHp < .3 ? '#e5341f' : '#ff6b1f')); const rb = $('#rb'), rv = F.fever > 0 ? F.fever / F.feverLen : F.rage; rb.className = F.fever > 0 ? 'on' : rv > .75 ? 'near' : ''; rb.firstChild.style.scale = rv + ' 1'; put($('#hpn'), `내구도 ${Math.ceil(F.hp)} / ${F.maxHp}`);
   document.querySelectorAll('[data-c]').forEach(e => { const k = e.dataset.c, b = F.broken(k); e.className = b ? 'out' : F.held && F.heldT > .17 && F.aimAt == k ? 'aim' : ''; put(e.lastChild, k == 'body' ? '' : b ? '파손' : Math.round(F.sub[k] / F.subMax[k] * 100) + '%', 'textContent'); });
 }
 const shakeK = calm ? .25 : 1;
 function onFight(e, d) {
   const add = k => cnt[k] = (cnt[k] || 0) + 1; if (e == 'hit') { add('swing'); if (d.perfect) add('perfect'); if (d.counter) add('counter'); if (d.broke) add('broke'); } else if (e == 'hurt') add(d.parry ? 'parry' : d.block ? 'block' : 'hurt'); else if (e == 'guard' || e == 'overheat' || e == 'fever') add(e);
-  if (e == 'win' || e == 'lose') { const q = G.quality(); T.log('fight_end', { foe: N.i + 1, win: e == 'win', sec: Math.round(F.t), hp: Math.round(F.hp / F.maxHp * 100), foe_hp: Math.max(0, Math.round(F.foeHp / F.foeMax * 100)), heat: D.heat, cards: N.cards, armR: D.me.parts.armR.id, armL: D.me.parts.armL.id, tutorial: !D.tut, ...cnt, frame_ms: Math.round(q.slow), quality: q.lv, plain: !!q.plain }); }
+  if (e == 'win' || e == 'lose') { const q = G.quality(); T.log('fight_end', { mode: N.mode, zone: N.z, floor: N.f, name: N.foe.name, foe: N.i + 1, win: e == 'win', sec: Math.round(F.t), hp: Math.round(F.hp / F.maxHp * 100), foe_hp: Math.max(0, Math.round(F.foeHp / F.foeMax * 100)), heat: N.h, cards: N.cards, armR: D.me.parts.armR.id, armL: D.me.parts.armL.id, tutorial: !D.tut, ...cnt, frame_ms: Math.round(q.slow), quality: q.lv, plain: !!q.plain }); }
   const me = G.S.me, foe = G.S.foe;
-  if (e == 'fever') { job('fever'); clearWarn(); endInput(); foe.set('stun', 2.5); foe.eyeI = 3; me.eyeI = 40; G.fever(1); play.fever(); play.cheer(1.4); G.hype(.4); G.kick(.3 * shakeK, 10); G.puff(G.partPos(me, 'body'), 8, 2, '#ff8a4a', .35); vib([30, 40, 60]); pop('폭주', [innerWidth / 2, innerHeight * .36], 'big'); $('#help').innerHTML = `<b class="mash">마구 연타하세요</b>`; stop = .16; }
+  if (e == 'fever') { job('fever'); clearWarn(); endInput(); foe.set('stun', F.feverLen); foe.eyeI = 3; me.eyeI = 40; G.fever(1); play.fever(); play.cheer(1.4); G.hype(.4); G.kick(.3 * shakeK, 10); G.puff(G.partPos(me, 'body'), 8, 2, '#ff8a4a', .35); vib([30, 40, 60]); pop('폭주', [innerWidth / 2, innerHeight * .36], 'big'); $('#help').innerHTML = `<b class="mash">마구 연타하세요</b>`; stop = .16; }
   if (e == 'flurry') { const p = G.partPos(foe, d.n % 5 == 0 ? 'head' : 'body').add(V((Math.random() - .5) * .9, (Math.random() - .3) * .8, .7)); me.set({ ...G.swingPose(d.weapon, d.side, 1, true), k: 60 }, .1); foe.set({ ...foe.pose, b: [-.3 + Math.random() * .3, d.side == 'armR' ? .35 : -.35, 0], k: 30 }, .5, 'stun'); G.sparks(p, V(0, .5, .6), 34, 11); G.flash(p, 45); G.kick(.13 * shakeK, 2); play.jab(Math.min(20, d.n)); vib(12); pop(num(Math.max(1, d.dmg)), p, 'mid'); if (d.n % 6 == 0) G.chunks(p, 2, N.foe.color); }
   if (e == 'cool') { G.fever(0); me.eyeI = 8; pop(`${d.n}연타`, G.partPos(foe, 'body'), 'big'); hint(); }
   if (e == 'win' || e == 'lose') G.fever(0);
   if (e == 'guard') { me.set('guard', .36); play.guard(); }
   if (e == 'overheat') { needUp = true; me.set('stun', 1.2); play.heat(); G.puff(me.J.root.position.clone().add(V(0, 3.4, 0)), 9, 2, '#cfcac2', .4); pop('과열', G.partPos(me, 'head'), 'big'); vib(120); }
-  if (e == 'wind') { const s = d.side == 'head' ? 'armR' : d.side; foe.set({ ...G.swingPose(foeWeapon(s), s, 1), k: 10 }); foe.eyeI = 34; play.warn(); warnEl?.remove(); warnEl = document.createElement('div'); warnEl.className = 'warn'; warnEl.innerHTML = '<i></i><b></b>'; fx.append(warnEl); }
+  if (e == 'wind') { const s = d.side == 'head' ? 'armR' : d.side; foe.set({ ...G.swingPose(foeWeapon(s), s, 1), k: 10 }); foe.eyeI = 34; play.warn(); warnEl?.remove(); warnEl = document.createElement('div'); warnEl.className = 'warn' + (d.heavy ? ' heavy' : ''); if (d.heavy) { foe.eyeI = 70; play.heat(); vib(60); } warnEl.innerHTML = '<i></i><b></b>'; fx.append(warnEl); }
+  if (e == 'repair') { pop('수리 중', G.partPos(foe, 'body'), 'mid'); G.puff(G.partPos(foe, 'body'), 4, 1.2, '#9fe8b0', .3); }
+  if (e == 'mad') { pop('광분', G.partPos(foe, 'head'), 'big'); foe.eyeI = 60; play.heat(); G.kick(.3 * shakeK, 4); G.puff(G.partPos(foe, 'head'), 7, 1.8, '#ff5a2a', .35); vib([40, 30, 40]); }
+  if (e == 'revive') { N.used = 1; pop('두 번째 심장', [innerWidth / 2, innerHeight * .36], 'big'); play.fever(); play.cheer(1.6); me.set('win', .6); foe.set('stun', 1.2); G.flash(G.partPos(me, 'body'), 140, '#ffd0a0'); G.kick(.5 * shakeK, 8); stop = .2; vib([60, 40, 120]); }
   if (e == 'hit') {
     const p = G.partPos(foe, d.at), W = d.weapon, big = d.perfect || d.counter; me.set(G.swingPose(W, d.side, 1, true), .2); foe.eyeI = 8; if (!F.over) foe.set('hit', .24); if (d.counter) clearWarn();
     p.z += .7; G.sparks(p, V(.1, .5, .6), big ? 120 : 45, big ? 12 : 8); G.puff(p, big ? 4 : 2, 1.3, '#ffb070', .28); if (big) { G.sparks(p, V(0, .7, .4), 30, 9, '#fff0d0'); G.chunks(p, 4, foe.J && N.foe.color); } if (W == 'shock') G.sparks(p, V(0, .4, .6), 60, 10, '#7fd4ff');
     G.flash(p, big ? 90 : 40, W == 'shock' ? '#7fc8ff' : '#ff9340'); G.kick((big ? .3 : .12) * shakeK, (big ? 5 : 1.5) * shakeK); stop = big ? .11 : .045; play.hit(d.perfect ? 1 : .45 + d.c * .4, big); vib(big ? 40 : 15);
     pop(num(Math.max(1, d.dmg)), p, ''); if (big) pop(d.counter ? '카운터' : d.combo > 2 ? `강타 ×${d.combo}` : '강타', G.partPos(foe, 'head').add(V(-1.4, .7, 0)), 'big'); if (big) { play.cheer(.7); G.hype(.22); }
     if (d.broke) { G.tear(foe, d.broke, true); pop(`${d.broke == 'head' ? '머리' : PARTS[N.foe.parts[d.broke].id].name + ' 팔'} 파손`, p.clone().add(V(0, 1.4, 0)), 'mid'); play.rip(); play.cheer(1); G.kick(.4 * shakeK, 6); clearWarn(); }
-    if (d.perfect) job('perfect'); if (d.counter) job('counter'); if (d.broke) job('break'); if (d.crit) pop('두 배', p.clone().add(V(.9, .5, 0)), 'mid'); if (d.zap) { play.zap(); G.sparks(p, V(0, .3, .5), 80, 13, '#7fd4ff'); G.flash(p, 110, '#7fc8ff'); pop('번개 ' + num(d.zap), p.clone().add(V(0, 1, 0)), 'mid'); }
+    if (d.perfect) job('perfect'); if (d.counter) job('counter'); if (d.broke) job('break'); if (d.dull) pop('껍질에 막힘', p.clone().add(V(.6, .7, 0)), 'mid'); if (d.crit) pop('두 배', p.clone().add(V(.9, .5, 0)), 'mid'); if (d.zap) { play.zap(); G.sparks(p, V(0, .3, .5), 80, 13, '#7fd4ff'); G.flash(p, 110, '#7fc8ff'); pop('번개 ' + num(d.zap), p.clone().add(V(0, 1, 0)), 'mid'); }
     if (tut == 1 && ++tutHits >= 2) { tut = 2; F.foeT = .8; hint(); } else if (tut == 3 && d.at != 'body') { tut = 9; D.tut = 1; save(); hint(); }
   }
   if (e == 'hurt') {
@@ -138,8 +164,8 @@ function onFight(e, d) {
     else { play.hurt(); me.set('hit', .3); G.sparks(p, V(-.2, .5, .5), 60, 9); G.kick(.34 * shakeK); stop = .08; pop(num(d.dmg), p, 'mid'); vib(80); $('#hurt').animate([{ opacity: .75 }, { opacity: 0 }], 420); }
     if (tut == 2) { tut = 3; hint(); setTimeout(() => { if (tut == 3) { tut = 9; D.tut = 1; save(); hint(); } }, 9000); }
   }
-  if (e == 'win') { job('win'); if (revengeOn()) { const g = R.revenge(N.i, D.heat); D.money += g; D.grudge = null; toast(`복수 성공 +${num(g)}`); play.cash(); } clearWarn(); foe.eyeI = .4; foe.set('ko'); foe.spin = 0; me.next = 'idle'; ko = 1; play.ko(); play.cheer(1.6); G.hype(.5); G.kick(.6 * shakeK, 9); const p = G.partPos(foe, 'body'); G.sparks(p, V(0, .8, .5), 150, 13); G.chunks(p, 12, N.foe.color); G.puff(p, 9, 2.6, '#6b6660', .35); G.flash(p, 160); pop('KO', [innerWidth / 2, innerHeight * .34], 'big'); music(false); endInput(); N.hp = F.hp; N.wins++; N.i++; D.best = Math.max(D.best, N.wins); setTimeout(loot, 2100); }
-  if (e == 'lose') { D.grudge = { i: N.i }; clearWarn(); me.eyeI = .3; me.set('ko'); foe.set('win'); ko = 1; play.ko(); play.cheer(1.2); G.kick(.6 * shakeK, 7); music(false); endInput(); setTimeout(() => wipe(() => finish(false)), 2300); }
+  if (e == 'win') { job('win'); if (revengeOn()) { const g = R.revenge(N.i, N.h); D.money += g; D.grudge = null; toast(`복수 성공 +${num(g)}`); play.cash(); } clearWarn(); foe.eyeI = .4; foe.set('ko'); foe.spin = 0; me.next = 'idle'; ko = 1; play.ko(); play.cheer(1.6); G.hype(.5); G.kick(.6 * shakeK, 9); const p = G.partPos(foe, 'body'); G.sparks(p, V(0, .8, .5), 150, 13); G.chunks(p, 12, N.foe.color); G.puff(p, 9, 2.6, '#6b6660', .35); G.flash(p, 160); pop('KO', [innerWidth / 2, innerHeight * .34], 'big'); music(false); endInput(); N.hp = F.hp; N.hp = Math.min(F.maxHp, N.hp + F.maxHp * .05 * pk('eat')); N.wins++; if (N.mode == 'zone') { N.i++; D.best = Math.max(D.best, N.wins); } else if (N.mode == 'deep') deepWin(); setTimeout(loot, 2100); }
+  if (e == 'lose') { if (N.mode == 'zone') D.grudge = { i: N.i, z: N.h }; clearWarn(); me.eyeI = .3; me.set('ko'); foe.set('win'); ko = 1; play.ko(); play.cheer(1.2); G.kick(.6 * shakeK, 7); music(false); endInput(); setTimeout(() => wipe(() => finish(false)), 2300); }
   hud();
 }
 const foeWeapon = s => N.foe.parts[s].id, clearWarn = () => { warnEl?.remove(); warnEl = null; }, endInput = () => { ring.className.baseVal = ''; play.charge(0); };
@@ -170,42 +196,61 @@ function ripDone() {
 }
 
 /* ---------- 한 판 더 ---------- */
-function next() { if (N.wins >= 5) return wipe(() => finish(true, true)); wipe(greed); }
+function deepWin() {
+  const f = N.f, pay = Math.round(R.deepPay(f) * (1 + D.up.seats * .08)); N.bank += pay; N.f++; if (f <= D.deep) return;
+  D.deep = f; N.rec = 1; if (f % 5 == 0) { D.medals++; N.got = (N.got || 0) + 1; toast(`${f}층 돌파 · 훈장 1`); play.cash(); }
+}
+function next() { if (N.mode == 'day') return wipe(() => finish(true)); if (N.mode == 'deep') return wipe(descend); if (N.wins >= 5) return wipe(() => finish(true, true)); wipe(greed); }
+// 끝없는 지하의 층 사이: 다음 상대를 보여 주고 카드를 고르게 한다
+function descend() { N.foe = R.deepFoe(N.f); G.zone(Math.random() * 5 | 0); G.setMe(D.me); G.greedStage(N.foe); setMode('greed', true); play.crowd(.02); cards(); }
 function greed() {
-  N.foe = R.makeFoe(N.i, D.heat); G.setMe(D.me); G.greedStage(N.foe); setMode('greed', true); play.crowd(.02);
+  N.foe = R.makeFoe(N.i, N.h); G.setMe(D.me); G.greedStage(N.foe); setMode('greed', true); play.crowd(.02);
   const now = pot(N.wins), nx = pot(N.wins + 1), v = N.hp / maxHp();
   dock(`<h2 class="greedt" style="font-size:44px">한 판 더?</h2><div class="ladder">${R.POT.map((m, i) => `<b class="${i == N.wins - 1 ? 'now' : i == N.wins ? 'nx' : ''}">×${m}</b>`).join('')}</div>
-  <div class="box"><div class="row sp"><h3>내구도 ${Math.round(v * 100)}%</h3><div style="flex:1;max-width:190px">${bar(v, v < .4 ? '#e5341f' : '#ff6b1f')}</div></div><p><b style="font-size:19px">${N.foe.name}</b> 전투력 ${num(N.foe.power)} <span class="dim">· 나 ${num(pw())}</span></p>${revengeOn() ? `<p class="or">복수전 현상금 ${num(R.revenge(N.i, D.heat))}</p>` : ''}${N.foe.traits.map(k => `<p class="or">${R.TRAITS[k].name}: ${R.TRAITS[k].tip}</p>`).join('')}<p class="rd">지면 ${num(now * R.KEEP)}만 남습니다</p></div>
+  <div class="box"><div class="row sp"><h3>내구도 ${Math.round(v * 100)}%</h3><div style="flex:1;max-width:190px">${bar(v, v < .4 ? '#e5341f' : '#ff6b1f')}</div></div><p><b style="font-size:19px">${N.foe.name}</b> 전투력 ${num(N.foe.power)} <span class="dim">· 나 ${num(pw())}</span></p>${revengeOn() ? `<p class="or">복수전 현상금 ${num(R.revenge(N.i, N.h))}</p>` : ''}${N.foe.traits.map(k => `<p class="or">${R.TRAITS[k].name}: ${R.TRAITS[k].tip}</p>`).join('')}<p class="rd">지면 ${num(now * R.KEEP)}만 남습니다</p></div>
   <div class="row"><button id="take">챙긴다<small>${num(now)} 확정</small></button><button id="more" class="go">한 판 더<small>이기면 ${num(nx)} · 카드 1장</small></button></div>`);
   const chose = go => T.log('greed', { go, wins: N.wins, hp: pct(), pot: now, next: nx, cards: N.cards });
   on('#take', () => { chose(false); wipe(() => finish(true)); }); on('#more', () => { chose(true); cards(); });
 }
-// 개조 카드: 한 판 더 할 때마다 세 장 중 하나
+// 개조 카드: 한 판 더 할 때마다 한 장. 다 모으면 같은 카드가 겹쳐 쌓인다
+const pool = n => { const all = Object.keys(R.CARDS), rest = all.filter(c => !N.cards.includes(c)); return (rest.length >= n ? rest : all).sort(() => Math.random() - .5).slice(0, n); };
 function cards() {
-  const pool = []; while (pool.length < 3) { const c = R.deal(1)[0]; if (!pool.includes(c) && !N.cards.includes(c)) pool.push(c); }
-  dock(`<h2>개조 카드 한 장</h2><p class="dim">오늘 밤 동안 계속 쌓입니다.</p><div class="cards">${pool.map((c, i) => `<button id="c${i}" style="animation-delay:${i * .07}s"><b>${R.CARDS[c].name}</b><small>${R.CARDS[c].tip}</small></button>`).join('')}</div>${N.cards.length ? `<div class="deck">${N.cards.map(c => `<span>${R.CARDS[c].name}</span>`).join('')}</div>` : ''}`); play.card();
-  pool.forEach((c, i) => on('#c' + i, () => { T.log('card', { pick: c, offered: pool, wins: N.wins }); N.cards.push(c); play.card(); play.hit(.4); wipe(beginFight); }));
+  const deep = N.mode == 'deep', list = pool(3 + pk('hand')), v = N.hp / maxHp();
+  dock(`${deep ? `<div class="row sp"><h2>지하 ${N.f}층</h2><span class="dim">최고 ${D.deep}층 · 모은 돈 ${num(N.bank)}</span></div><p><b style="font-size:19px">${N.foe.name}</b> <span class="or">${N.foe.traits.map(k => R.TRAITS[k].name).join(', ')}</span> <span class="dim">· 내구도 ${Math.round(v * 100)}%</span></p>` : '<h2>개조 카드 한 장</h2><p class="dim">오늘 밤 동안 계속 쌓입니다.</p>'}<div class="cards">${list.map((c, i) => `<button id="c${i}" style="animation-delay:${i * .07}s"><b>${R.CARDS[c].name}</b><small>${R.CARDS[c].tip}</small></button>`).join('')}</div>${N.cards.length ? `<div class="deck">${deck()}</div>` : ''}${deep ? '<button class="link" id="quit">여기까지 하고 올라가기</button>' : ''}`); play.card();
+  list.forEach((c, i) => on('#c' + i, () => { T.log('card', { mode: N.mode, pick: c, offered: list, wins: N.wins }); N.cards.push(c); play.card(); play.hit(.4); wipe(beginFight); })); on('#quit', () => wipe(() => finish(true)));
 }
 
 /* ---------- 정산 ---------- */
 function finish(ok, clear) {
-  const all = pot(N.wins), got = ok ? all : Math.max(60, Math.round(all * R.KEEP)); if (ok && N.wins >= 3) job('bank'); D.money += got; if (clear) D.heat++; T.log('settle', { ok, clear: !!clear, wins: N.wins, got }); const w = N.wins; N = null; F = null; home(); play.cash();
-  ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>${clear ? '지하 주차장 제패' : ok ? '상금을 챙겼다' : '고철이 됐다'}</h2><p>${clear ? `용광로를 쓰러뜨렸습니다. 이제 위험도 ${D.heat}입니다. 상대가 더 세지고 상금도 커집니다.` : ok ? `${w}연승으로 마무리했습니다.` : w ? `${w}연승 뒤에 쓰러져 상금의 30%만 건졌습니다. 뜯은 부품은 그대로 남습니다.` : '빈손은 면했습니다. 구경꾼들이 던진 돈을 주웠습니다.'}</p>${ok ? '' : `<p class="or">${R.FOES[D.grudge.i].name}에게 복수하면 현상금을 받습니다.</p>`}<span class="money or">+${num(got)}</span><button id="okb" class="go">확인</button></div></div>`); on('#okb', () => { $('.ask').remove(); drawHome(); }); save();
+  const { mode, wins: w, h } = N; let got, title, text, extra = '', again = null, medal = 0;
+  if (mode == 'deep') { const f = N.f - 1; got = Math.max(60, N.bank); title = N.rec ? '최고 기록' : ok ? '지상으로 올라왔다' : '더는 못 내려간다'; text = w ? `지하 ${f}층까지 내려갔습니다. ${N.rec ? '새 기록입니다.' : `최고 기록은 ${D.deep}층입니다.`}` : `${N.f}층에서 바로 쓰러졌습니다.`; medal = N.got || 0; again = ['다시 내려간다', startDeep]; }
+  else if (mode == 'day') { got = ok ? N.day.pay : 60; if (ok) { D.day = { at: today(), streak: D.day.at == yesterday() ? D.day.streak + 1 : 1 }; medal = D.day.streak % 3 ? 1 : 2; D.medals += medal; title = '오늘의 경기 승리'; text = `${D.day.streak}일 연속으로 이겼습니다. 3일마다 훈장을 하나 더 받습니다. 내일은 상대와 규칙이 바뀝니다.`; } else { title = '다시 붙어 볼까'; text = `오늘 안에 이기면 훈장을 받습니다. 몇 번이든 다시 붙을 수 있습니다.`; again = ['다시 붙는다', startDay]; } }
+  else {
+    const all = pot(w); got = ok ? all : Math.max(60, Math.round(all * R.KEEP)); if (ok && w >= 3) job('bank'); const first = clear && h == D.heat; if (first) { D.heat++; D.pick = D.heat; medal = 3; D.medals += 3; again = ['다음 구역으로 간다', startNight]; }
+    title = clear ? `${R.zoneOf(h).name} 제패` : ok ? '상금을 챙겼다' : '고철이 됐다'; text = clear ? first ? `새 구역이 열렸습니다. <b class="or">${zoneLabel(D.heat)}</b><br>${R.zoneOf(D.heat).tip}.` : '이 구역의 주인은 여전히 7호 넝마입니다.' : ok ? `${w}연승으로 마무리했습니다.` : w ? `${w}연승 뒤에 쓰러져 상금의 30%만 건졌습니다. 뜯은 부품은 그대로 남습니다.` : '빈손은 면했습니다. 구경꾼들이 던진 돈을 주웠습니다.';
+    if (first && h == 0) extra = '<p class="or">끝없는 지하, 오늘의 특별 경기, 각성도 열렸습니다. 대기실의 도전에서 볼 수 있습니다.</p>'; if (!ok) extra = `<p class="or">${R.foeName(D.grudge)}에게 복수하면 현상금을 받습니다.</p>`; if (first) D.news = 1;
+  }
+  D.money += got; T.log('settle', { mode, ok, clear: !!clear, wins: w, floor: N.f, got, medal }); N = null; F = null; home(); play.cash(); if (clear || medal) play.cheer(1.4);
+  ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>${title}</h2><p>${text}</p>${extra}<div class="row sp"><span class="money or">+${num(got)}</span>${medal ? `<b class="medal">훈장 +${medal}</b>` : ''}</div>${again ? `<button id="again" class="go">${again[0]}</button>` : ''}<button id="okb" class="${again ? '' : 'go'}">${again ? '대기실로' : '확인'}</button></div></div>`); on('#okb', () => { $('.ask').remove(); drawHome(); }); again && on('#again', () => { $('.ask').remove(); again[1](); }); save();
 }
+// 이미 제패한 적이 있는 사람에게 새로 생긴 것을 한 번 알린다
+function whatsNew() { if (!owned || $('.ask')) return; ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>새 구역이 열렸다</h2><p>지하 주차장 바깥에 폐차장, 제철소, 부두, 마천루 옥상이 생겼습니다. 구역마다 새 상대와 새 공격이 기다립니다.</p><p>끝없는 지하, 매일 바뀌는 특별 경기, 훈장으로 사는 각성도 생겼습니다. 이미 제패한 기록으로 <b class="or">훈장 ${D.medals}개</b>를 드립니다.</p><button id="okb" class="go">둘러보기</button></div></div>`); on('#okb', () => { $('.ask').remove(); dare(); }); }
 
 /* ---------- 입력 ---------- */
-let px = 0, py = 0, key = false, needUp = false, downAt = 0;
-const press = (x, y) => { if (st != 'fight' || !F || F.over) return; px = x; py = y; ring.style.left = x + 'px'; ring.style.top = y + 'px'; F.press(); };
-const release = () => { needUp = false; if (F && st == 'fight') { F.release(); hud(); } endInput(); };
+let px = 0, py = 0, key = false, needUp = false, downAt = 0, pressAt = 0, second = null; const SLIP = coarse ? 13 : 8;
+const press = (x, y) => { if (st != 'fight' || !F || F.over) return; px = x; py = y; pressAt = performance.now() / 1000; ring.style.left = x + 'px'; ring.style.top = y + 'px'; F.press(performance.now() / 1000); };
+const release = () => { needUp = false; if (F && st == 'fight') { const n = performance.now() / 1000; F.release(n, n - pressAt); hud(); } endInput(); };
 // 뜯기 화면에서는 이름표가 아니라 로봇 몸을 눌러도 가장 가까운 부위가 골라진다
 const pickPart = (x, y) => { let best = null, bd = 130; for (const s of SLOTS) if (!F.broken(s)) { const [a, b] = G.toScreen(G.partPos(G.S.foe, s)), d = Math.hypot(a - x, b - y); if (d < bd) { bd = d; best = s; } } if (best) choose(best); };
 gl.addEventListener('pointerdown', e => {
   wake(); if (e.button > 0) return; e.preventDefault(); if (st == 'loot' && L) return pickPart(e.clientX, e.clientY);
-  if (dragging !== null) { if (F && st == 'fight') F.fever > 0 ? F.press() : e.timeStamp - downAt < 380 && F.block(); return; } // 두 손가락으로 번갈아 쳐도 받는다
+  // 두 손가락으로 번갈아 톡톡 쳐도 막는다. 단, 첫 손가락이 움직였거나 오래 눌렀으면 공격 중이므로 무시한다
+  if (dragging !== null) { if (F && st == 'fight') { if (F.fever > 0) F.press(); else if (F.held && !F.moved && e.timeStamp - downAt < 190) second = { id: e.pointerId, t: e.timeStamp }; } return; }
+  second = null;
   dragging = e.pointerId; downAt = e.timeStamp; try { gl.setPointerCapture(e.pointerId); } catch { } press(e.clientX, e.clientY);
 });
-gl.addEventListener('pointermove', e => { if (e.pointerId !== dragging || !F || !F.held) return; const x = e.clientX - px, y = e.clientY - py, m = coarse ? 32 : 42; F.aim(y < -m && -y > Math.abs(x) ? 'head' : x < -m ? 'armR' : x > m ? 'armL' : 'body'); });
-const lift = e => { if (e.pointerId === dragging) { dragging = null; release(); } }; gl.addEventListener('pointerup', lift);
+gl.addEventListener('pointermove', e => { if (e.pointerId !== dragging || !F || !F.held) return; const x = e.clientX - px, y = e.clientY - py, m = coarse ? 32 : 42; if (Math.hypot(x, y) > SLIP) F.drag(); F.aim(y < -m && -y > Math.abs(x) ? 'head' : x < -m ? 'armR' : x > m ? 'armL' : 'body'); });
+const lift = e => { if (second && e.pointerId === second.id) { if (F && st == 'fight' && F.held && !F.moved && e.timeStamp - second.t < 190 && e.timeStamp - downAt < 320) F.block(); second = null; return; } if (e.pointerId === dragging) { dragging = null; release(); } }; gl.addEventListener('pointerup', lift);
 const drop = e => { if (e.pointerId === dragging) { dragging = null; needUp = false; if (F) { F.held = false; F.charge = 0; } endInput(); } }; gl.addEventListener('pointercancel', drop); gl.addEventListener('lostpointercapture', drop);
 for (const k of ['touchstart', 'touchend', 'gesturestart', 'dblclick']) gl.addEventListener(k, e => e.cancelable && e.preventDefault(), { passive: false });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -227,11 +272,11 @@ function step(dt, raw) {
     // 처음 막기를 배울 때는 맞기 직전에 시간을 늦춘다
     let ft = stop > 0 ? 0 : dt; if (tut == 2 && F.foeState == 'wind' && F.foeT < .32) ft *= F.foeT < .2 ? .06 : .25; for (let k = ft; k > 0 && !F.over; k -= 1 / 120) F.step(Math.min(k, 1 / 120));
     // 맞아서 장전이 끊겨도 손가락을 떼지 않았으면 다시 장전한다
-    if ((dragging !== null || key) && !needUp && !F.held && F.stun <= 0 && F.guard <= 0 && F.fever <= 0 && !F.over && F.lock <= 0) { F.tapAt = -9; F.press(); }
+    if ((dragging !== null || key) && !needUp && !F.held && F.stun <= 0 && F.guard <= 0 && F.fever <= 0 && !F.over && F.lock <= 0) { F.tapAt = -9; F.press(); F.drag(); pressAt = performance.now() / 1000; }
     const me = G.S.me, c = F.held && F.heldT > .1 ? F.charge : 0;
     if (F.fever > 0) { } else if (F.held && F.heldT > .12) { const h = F.hot, z = c >= F.zone0 && c <= 1.04; ring.className.baseVal = 'on' + (z ? ' z' : c > 1.04 ? ' h' : ''); $('#rz').setAttribute('d', arcP(F.zone0 / h, 1.04 / h)); $('#rh').setAttribute('d', arcP(1.04 / h, 1)); $('#rc').setAttribute('d', arcP(0, Math.max(.003, Math.min(1, c / h)))); me.set({ ...G.swingPose(F.arm.id, F.side, Math.min(1, c)) }); me.J.eye.emissiveIntensity = 8 + c * 14; if (c > 1.04 && !calm) G.kick(.03); play.charge(c, c > 1.04); }
     else { if (!F.held) endInput(); if (me.hold <= 0 && F.stun <= 0 && F.guard <= 0) me.set('idle'); }
-    if (warnEl) { if (F.foeState != 'wind') clearWarn(); else { const k = Math.max(0, F.foeT / F.windT), [x, y] = G.toScreen(G.partPos(G.S.foe, 'body')), now = F.foeT < .4; warnEl.style.left = x + 'px'; warnEl.style.top = y + 'px'; warnEl.firstChild.style.scale = 1 + k * 1.5; warnEl.className = 'warn' + (now ? ' now' : ''); warnEl.lastChild.textContent = now ? '톡톡!' : ''; } }
+    if (warnEl) { if (F.foeState != 'wind') clearWarn(); else { const k = Math.max(0, F.foeT / F.windT), [x, y] = G.toScreen(G.partPos(G.S.foe, 'body')), now = F.foeT < .4; warnEl.style.left = x + 'px'; warnEl.style.top = y + 'px'; warnEl.firstChild.style.scale = 1 + k * 1.5; const hv = F.heavy, fk = F.feint > 0 && F.foeT < F.windT * .5; warnEl.className = 'warn' + (hv ? ' heavy' : now && !fk ? ' now' : ''); put(warnEl.lastChild, hv ? '때려서 끊어!' : fk ? '속임수' : now ? '톡톡!' : '', 'textContent'); } }
     if (F.fever > 0) stop = Math.min(stop, .16);
     const foe = G.S.foe; if (foe.hold <= 0 && F.foeState == 'wait' && foe.pose.k == 10) foe.set('idle'); if (++tick % 4 == 0) hud();
   }
@@ -247,7 +292,7 @@ function step(dt, raw) {
   try {
     setMute(); await say('불을 켜는 중', 15); await Promise.race([Promise.all([document.fonts.load("40px 'Black Han Sans'", '7X1234쇳밥지하투기장정비소폐차'), document.fonts.load("700 15px 'IBM Plex Sans KR'", '가')]), wait(2500)]).catch(() => { });
     const jobs = G.init(gl), msg = ['지하 주차장을 치우는 중', '정비소 문을 여는 중', '술집에 술을 채우는 중', '조명을 맞추는 중']; for (let i = 0; i < jobs.length; i++) { await say(msg[i], 30 + i * 14); jobs[i](); }
-    await say('관중을 들이는 중', 90); G.resize(innerWidth, innerHeight); G.setMe(D.me); G.setFoe(R.makeFoe(0, D.heat)); try { await G.warm(); } catch { } home(earned > 5 && away > 1 ? `자리를 비운 사이 ${num(earned)} 벌었습니다` : ''); step(.016, .016); await wait(60); requestAnimationFrame(draw3); T.opened({ device: coarse ? 'phone' : 'pc' }); setTimeout(askLog, 700); $('#wipe').className = 'off'; setTimeout(() => { $('#boot').remove(); $('#wipe').style.transition = 'none'; $('#wipe').className = ''; $('#wipe').offsetWidth; $('#wipe').style.transition = ''; }, 400);
+    await say('관중을 들이는 중', 90); G.resize(innerWidth, innerHeight); G.setMe(D.me); G.zone(D.pick % 5); G.setFoe(R.makeFoe(0, D.pick)); try { await G.warm(); } catch { } home(earned > 5 && away > 1 ? `자리를 비운 사이 ${num(earned)} 벌었습니다` : ''); step(.016, .016); await wait(60); requestAnimationFrame(draw3); T.opened({ device: coarse ? 'phone' : 'pc' }); setTimeout(whatsNew, 600); setTimeout(askLog, 700); $('#wipe').className = 'off'; setTimeout(() => { $('#boot').remove(); $('#wipe').style.transition = 'none'; $('#wipe').className = ''; $('#wipe').offsetWidth; $('#wipe').style.transition = ''; }, 400);
   } catch (e) { console.error(e); $('#bootmsg').textContent = '3D 화면을 열지 못했습니다. 브라우저를 새로 고치거나 다른 브라우저에서 열어 주세요.'; }
 })();
 // 점검용: 주소 뒤에 #check를 붙이면 기기와 속도를 화면에 보여 준다
