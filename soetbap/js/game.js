@@ -3,6 +3,7 @@ import * as R from './rules.js';
 import * as G from './view.js';
 import { play, wake, music, mute } from './sound.js';
 import { V } from './props.js';
+import * as T from './log.js';
 const $ = s => document.querySelector(s), ui = $('#ui'), fx = $('#fx'), ring = $('#ring'), gl = $('#gl');
 const { PARTS, GRADES, SLOTS, SLOT_NAME } = R, num = n => Math.floor(n).toLocaleString('ko-KR'), wait = ms => new Promise(r => setTimeout(r, ms));
 const coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -39,28 +40,36 @@ function drawHome(msg) {
   if (tall()) return lobby(msg);
   dock(`${msg ? `<div class="box"><b class="or" style="font-size:19px">${msg}</b></div>` : ''}<div class="box row sp"><span class="money" id="money">${num(D.money)}</span><span class="dim">${D.heat ? `위험도 ${D.heat} · ` : ''}최고 ${D.best}연승</span></div>`
     + '<div class="rooms">' + Object.entries(R.ROOMS).map(([k, r]) => { const l = D.up[k], c = R.roomCost(k, l), max = l >= 10; return `<div class="box room"><h3>${r.name} <span class="or">Lv.${l}</span></h3><span>${max ? r.info(l) : `다음 ${r.info(l + 1)}`}</span><button id="u-${k}" ${max || D.money < c ? 'disabled' : ''}>${max ? '최대' : `증축<small>${num(c)}</small>`}</button></div>`; }).join('') + '</div>'
-    + `${grudgeBox()}${TRI()}<button id="start" class="go big">경기 열기</button><button class="link" id="reset">처음부터 다시</button>`);
+    + `${grudgeBox()}${TRI()}<button id="start" class="go big">경기 열기</button><button class="link" id="set">설정</button>`);
   ui.insertAdjacentHTML('beforeend', HEAD + ['bar', 'seats', 'garage'].map(k => `<div class="tag" data-r="${k}">${{ bar: 'B1 술집', seats: 'B2 투기장', garage: 'B3 정비실' }[k]}</div>`).join(''));
   wireHome();
 }
 const TRI = () => `<div class="row tri"><button id="toshop">정비소</button><button id="tojobs" class="${D.jobs.some(ready) ? 'hotb' : ''}">의뢰<small>${D.jobs.some(ready) ? '보상 받기' : `${D.jobs.filter(ready).length} / 3`}</small></button><button id="tobook">도감<small>${bookN()} / ${R.BOOK}</small></button></div>`;
 const HEAD = '<div class="head"><h1>쇳밥</h1><p>지하 주차장 투기장</p></div>', FLOOR = { bar: 'B1', seats: 'B2', garage: 'B3' };
 const grudgeBox = () => D.grudge ? `<div class="box grudge"><b>${R.FOES[D.grudge.i].name}</b> 복수전 현상금 <b class="or">${num(R.revenge(D.grudge.i, D.heat))}</b></div>` : '';
+const NOTE = '경기 결과, 고른 부품과 카드, 화면 속도, 돌아온 날짜를 무작위 번호로 기록해 난이도와 재미를 고치는 데만 씁니다. 이름과 연락처는 받지 않습니다. 기록은 PostHog의 유럽 서버에 최대 1년 보관합니다.';
+// 처음 한 번만 묻는다. 답하기 전에는 아무것도 보내지 않는다
+function askLog() { if (!T.ready() || T.answer() !== undefined || $('.ask')) return; ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>플레이 기록을 보내 주실래요?</h2><p>${NOTE}</p><p class="dim">만 14세 미만이면 보내지 않기를 골라 주세요. 설정에서 언제든 바꿀 수 있습니다.</p><div class="row"><button id="logno">보내지 않기</button><button id="logyes">보내기</button></div></div></div>`); for (const [id, v] of [['#logno', false], ['#logyes', true]]) on(id, () => { T.choose(v); $('.ask').remove(); }); }
 // 휴대폰 대기실: 건물이 화면을 가득 채우고, 증축 버튼은 각 층에 붙는다
 function lobby(msg) {
-  dock(`${msg ? `<div class="box"><b class="or" style="font-size:17px">${msg}</b></div>` : ''}${grudgeBox()}<div class="row sp wallet"><span class="money" id="money">${num(D.money)}</span><span>${D.heat ? `위험도 ${D.heat} · ` : ''}최고 ${D.best}연승</span><button class="link" id="reset">초기화</button></div>` + TRI() + '<button id="start" class="go big">경기 열기</button>'); $('.dock').classList.add('lobby');
+  dock(`${msg ? `<div class="box"><b class="or" style="font-size:17px">${msg}</b></div>` : ''}${grudgeBox()}<div class="row sp wallet"><span class="money" id="money">${num(D.money)}</span><span>${D.heat ? `위험도 ${D.heat} · ` : ''}최고 ${D.best}연승</span><button class="link" id="set">설정</button></div>` + TRI() + '<button id="start" class="go big">경기 열기</button>'); $('.dock').classList.add('lobby');
   ui.insertAdjacentHTML('beforeend', HEAD + Object.keys(FLOOR).map(k => { const l = D.up[k], c = R.roomCost(k, l), max = l >= 10; return `<div class="floor" data-r="${k}"><div><b>${FLOOR[k]} ${R.ROOMS[k].name} <span class="or">Lv.${l}</span></b><small>${max ? R.ROOMS[k].info(l) : `다음 ${R.ROOMS[k].info(l + 1)}`}</small></div><button id="u-${k}" ${max || D.money < c ? 'disabled' : ''}>${max ? '최대' : `증축<small>${num(c)}</small>`}</button></div>`; }).join('')); $('.head p').remove();
   wireHome();
 }
 function wireHome() {
-  for (const k in R.ROOMS) on('#u-' + k, () => { const c = R.roomCost(k, D.up[k]); if (D.money < c) return; D.money -= c; D.up[k]++; G.homeLevels(D.up); play.up(); save(); drawHome(`${R.ROOMS[k].name} 증축 완료`); });
+  for (const k in R.ROOMS) on('#u-' + k, () => { const c = R.roomCost(k, D.up[k]); if (D.money < c) return; D.money -= c; D.up[k]++; T.log('upgrade', { what: k, level: D.up[k] }); G.homeLevels(D.up); play.up(); save(); drawHome(`${R.ROOMS[k].name} 증축 완료`); });
   on('#toshop', () => wipe(shop)); on('#tojobs', jobs); on('#tobook', book); on('#start', startNight);
+  on('#set', settings);
+}
+function settings() {
+  sheet(`<h2>설정</h2>${T.ready() ? `<div class="job"><h3>플레이 기록 보내기</h3><span class="tiny">${T.answer() ? '켜짐' : '꺼짐'}</span><p class="dim" style="grid-column:1/3;font-size:14px">${NOTE}</p><button id="rec">${T.answer() ? '끄기' : '켜기'}</button></div>` : ''}<button id="reset">처음부터 다시</button>`);
+  on('#rec', () => { T.choose(!T.answer()); settings(); });
   on('#reset', () => ask('처음부터 다시 할까요?', '돈, 부품, 증축 내용이 모두 지워집니다.', '지운다', () => { D = { ...fresh(), muted: D.muted }; save(); wipe(() => home()); }));
 }
 const sheet = html => { $('.ask')?.remove(); ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box wide">${html}<button id="shut">닫기</button></div></div>`); on('#shut', () => { $('.ask').remove(); drawHome(); }); };
 function jobs() {
   sheet(`<h2>의뢰</h2>${D.jobs.map((j, i) => { const J = R.JOBS[j.id], ok = ready(j); return `<div class="job"><h3>${J.t}</h3><span class="tiny">${Math.min(j.n, J.n)} / ${J.n}</span>${bar(j.n / J.n)}<button id="j${i}" class="${ok ? 'go' : ''}" ${ok ? '' : 'disabled'}>${ok ? '받기' : '보상'}<small>${num(R.jobPay(j.id, D.heat, D.jobsDone))}</small></button></div>`; }).join('')}`);
-  D.jobs.forEach((j, i) => on('#j' + i, () => { const got = R.jobPay(j.id, D.heat, D.jobsDone); D.money += got; D.jobsDone++; D.jobs[i] = R.newJob(D.jobs.map(k => k.id)); play.cash(); save(); toast(`+${num(got)}`); jobs(); }));
+  D.jobs.forEach((j, i) => on('#j' + i, () => { const got = R.jobPay(j.id, D.heat, D.jobsDone); D.money += got; D.jobsDone++; T.log('job_done', { id: j.id }); D.jobs[i] = R.newJob(D.jobs.map(k => k.id)); play.cash(); save(); toast(`+${num(got)}`); jobs(); }));
 }
 const COL = { fist: '#b9481a', hammer: '#b98a1e', claw: '#3f6076', saw: '#a3a8ad', piston: '#77736a', shock: '#b98a1e', visor: '#b9481a', dome: '#a3a8ad', cage: '#3f6076', plate: '#b9481a', armor: '#a3a8ad', cooler: '#3f6076' };
 function book() {
@@ -79,14 +88,15 @@ function drawShop() {
   <div class="box"><h3>${PARTS[p.id].name} <span style="color:${GRADES[p.g].c}">${GRADES[p.g].n}</span></h3><p>${PARTS[p.id].tip}</p><p class="dim">${val(s, p)}${max || simple ? '' : ` → <span class="or">${val(s, nx)}</span>`}</p></div>
   <div class="row"><button id="back">나가기</button><button id="up" class="go" style="flex:1.5" ${max || simple || D.money < c ? 'disabled' : ''}>${simple ? '강화 불가' : max ? '최대 강화' : `강화<small>${num(c)}</small>`}</button></div>`);
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { wake(); play.click(); D.sel = b.dataset.s; drawShop(); });
-  on('#back', () => wipe(() => home())); on('#up', () => { if (D.money < c) return; D.money -= c; p.lv++; play.up(); play.hit(.5); save(); drawShop(); });
+  on('#back', () => wipe(() => home())); on('#up', () => { if (D.money < c) return; D.money -= c; p.lv++; T.log('upgrade', { what: p.id, level: p.lv }); play.up(); play.hit(.5); save(); drawShop(); });
 }
 
 /* ---------- 하룻밤 ---------- */
-function startNight() { N = { cards: [], i: 0, wins: 0, hp: maxHp(), foe: R.makeFoe(0, D.heat) }; D.nights++; save(); wipe(() => { G.setMe(D.me); beginFight(); }); }
+let cnt = {}; const pct = () => Math.round(N.hp / maxHp() * 100);
+function startNight() { T.log('night_start', { heat: D.heat, nights: D.nights, best: D.best, book: bookN() }); N = { cards: [], i: 0, wins: 0, hp: maxHp(), foe: R.makeFoe(0, D.heat) }; D.nights++; save(); wipe(() => { G.setMe(D.me); beginFight(); }); }
 function beginFight() {
   const foe = N.foe; G.setFoe(foe); G.fightStage(); G.S.me.J.root.visible = true; G.setInset(0, 0); setMode('fight', true); music(true); play.crowd(.04); play.bell(); play.cheer(1); G.hype(.35);
-  F = null; const P = foe.parts;
+  cnt = {}; F = null; const P = foe.parts;
   ui.innerHTML = `<div class="fhud"><div class="box foe"><div class="row sp"><h3 style="font-size:23px">${foe.name} <small class="tiny">No.${foe.no}</small></h3><span class="tiny">전투력 ${num(foe.power)}</span></div><div id="fb">${bar(1, '#e5341f')}</div></div><div class="box pot"><small>걸린 상금</small><b class="or">${num(pot(N.wins))}</b></div></div>
   <div class="chips">${[['armR', PARTS[P.armR.id].name], ['head', '머리'], ['armL', PARTS[P.armL.id].name], ['body', '몸통']].map(([k, n]) => `<span data-c="${k}">${n}<em style="font-style:normal"></em></span>`).join('')}</div>
   <div class="mine">${N.cards.length ? `<div class="deck">${N.cards.map(c => `<span>${R.CARDS[c].name}</span>`).join('')}</div>` : ''}<div class="row sp"><b>7호 넝마</b><span id="hpn"></span></div><div id="mb"></div><div id="rb"><i></i><span>폭주</span></div></div><div class="help" id="help"></div><div class="card"><p>${N.i + 1}번째 경기</p><h2>${foe.name}</h2><p>${revengeOn() ? '지난번에 나를 쓰러뜨린 놈이다' : foe.line}</p>${foe.traits.map(k => `<p class="or">${R.TRAITS[k].name}: ${R.TRAITS[k].tip}</p>`).join('')}</div>`;
@@ -102,6 +112,8 @@ function hud() {
 }
 const shakeK = calm ? .25 : 1;
 function onFight(e, d) {
+  const add = k => cnt[k] = (cnt[k] || 0) + 1; if (e == 'hit') { add('swing'); if (d.perfect) add('perfect'); if (d.counter) add('counter'); if (d.broke) add('broke'); } else if (e == 'hurt') add(d.parry ? 'parry' : d.block ? 'block' : 'hurt'); else if (e == 'guard' || e == 'overheat' || e == 'fever') add(e);
+  if (e == 'win' || e == 'lose') { const q = G.quality(); T.log('fight_end', { foe: N.i + 1, win: e == 'win', sec: Math.round(F.t), hp: Math.round(F.hp / F.maxHp * 100), foe_hp: Math.max(0, Math.round(F.foeHp / F.foeMax * 100)), heat: D.heat, cards: N.cards, armR: D.me.parts.armR.id, armL: D.me.parts.armL.id, tutorial: !D.tut, ...cnt, frame_ms: Math.round(q.slow), quality: q.lv, plain: !!q.plain }); }
   const me = G.S.me, foe = G.S.foe;
   if (e == 'fever') { job('fever'); clearWarn(); endInput(); foe.set('stun', 2.5); foe.eyeI = 3; me.eyeI = 40; G.fever(1); play.fever(); play.cheer(1.4); G.hype(.4); G.kick(.3 * shakeK, 10); G.puff(G.partPos(me, 'body'), 8, 2, '#ff8a4a', .35); vib([30, 40, 60]); pop('폭주', [innerWidth / 2, innerHeight * .36], 'big'); $('#help').innerHTML = `<b class="mash">마구 연타하세요</b>`; stop = .16; }
   if (e == 'flurry') { const p = G.partPos(foe, d.n % 5 == 0 ? 'head' : 'body').add(V((Math.random() - .5) * .9, (Math.random() - .3) * .8, .7)); me.set({ ...G.swingPose(d.weapon, d.side, 1, true), k: 60 }, .1); foe.set({ ...foe.pose, b: [-.3 + Math.random() * .3, d.side == 'armR' ? .35 : -.35, 0], k: 30 }, .5, 'stun'); G.sparks(p, V(0, .5, .6), 34, 11); G.flash(p, 45); G.kick(.13 * shakeK, 2); play.jab(Math.min(20, d.n)); vib(12); pop(num(Math.max(1, d.dmg)), p, 'mid'); if (d.n % 6 == 0) G.chunks(p, 2, N.foe.color); }
@@ -147,14 +159,14 @@ function drawLoot() {
   <button class="go rip" id="rip"><i></i><span>꾹 눌러 뜯기</span></button><button id="heal">뜯지 않고 고철로 때우기<small>${heal >= 1 ? `내구도 +${Math.round(heal)}` : '이미 멀쩡합니다'}</small></button>`);
   ui.insertAdjacentHTML('beforeend', SLOTS.map(k => `<button class="brk ${k == s ? 'sel' : ''}" data-b="${k}" ${F.broken(k) ? 'disabled' : ''}>${F.broken(k) ? '파손' : PARTS[foe.parts[k].id].name + (D.book[foe.parts[k].id + foe.parts[k].g] ? '' : '<u></u>')}</button>`).join(''));
   document.querySelectorAll('[data-b]').forEach(b => { b.onpointerdown = e => { e.preventDefault(); let best = b, bd = 1e9; document.querySelectorAll('[data-b]:not(:disabled)').forEach(o => { const q = o.getBoundingClientRect(), d = Math.hypot(q.x + q.width / 2 - e.clientX, q.y + q.height / 2 - e.clientY); if (d < bd) { bd = d; best = o; } }); choose(best.dataset.b); }; b.onclick = e => e.detail || choose(b.dataset.b); }); tags(); on('#sw', () => { L.to = L.to == 'armR' ? 'armL' : 'armR'; drawLoot(); });
-  on('#heal', () => { N.hp += heal; play.up(); L = null; next(); });
+  on('#heal', () => { T.log('loot', { foe: N.i, pick: 'heal', hp: pct() }); N.hp += heal; play.up(); L = null; next(); });
   const r = $('#rip'), down = e => { e.preventDefault(); if (L) L.on = 1; }, up = () => { if (L) L.on = 0; }; r.onpointerdown = e => { try { r.setPointerCapture(e.pointerId); } catch { } down(e); }; r.onpointerup = r.onpointercancel = up; r.onkeydown = e => (e.code == 'Space' || e.code == 'Enter') && down(e); r.onkeyup = r.onblur = up; r.oncontextmenu = e => e.preventDefault();
 }
 const choose = s => { wake(); if (!L || L.s == s) return; play.click(); vib(10); L.s = s; L.to = s.startsWith('arm') ? weak() : null; L.hold = 0; L.on = 0; drawLoot(); };
 // 이름표를 로봇 위에 붙이고, 겹치면 아래로 밀어 손가락으로 하나씩 고를 수 있게 한다
 const tags = () => { const put = []; for (const s of ['head', 'body', 'armR', 'armL']) { const b = $(`[data-b=${s}]`); if (!b) continue; if (F.broken(s)) { b.style.display = 'none'; continue; } let [x, y] = G.toScreen(G.partPos(G.S.foe, s)); const w = b.offsetWidth / 2 + 4, h = b.offsetHeight + 6; y = Math.max(h, y); x = Math.max(w + 2, Math.min(innerWidth - w - 2 - (tall() ? 0 : 400), x)); for (const o of put) if (Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < h) y = o.y + h; put.push({ x, y, w }); b.style.left = x + 'px'; b.style.top = y + 'px'; } };
 function ripDone() {
-  const s = L.s, to = s.startsWith('arm') ? L.to : s, p = { ...N.foe.parts[s] }, m0 = maxHp(); L = null; G.tear(G.S.foe, s, true); play.rip(); play.cheer(1.3); G.hype(.4); G.kick(.45 * shakeK, 8); stop = .1; vib(90); pop(PARTS[p.id].name + ' 확보', [innerWidth * (tall() ? .5 : .32), innerHeight * .24], 'big'); D.me.parts[to] = p; job('rip'); if (!D.book[p.id + p.g]) { D.book[p.id + p.g] = 1; toast(`도감 등록 ${bookN()} / ${R.BOOK} · 공격 +1%`); } N.hp = Math.min(maxHp(), N.hp + Math.max(0, maxHp() - m0)); save(); ui.innerHTML = ''; busy = true; setTimeout(() => { busy = false; next(); }, 1100);
+  const s = L.s, to = s.startsWith('arm') ? L.to : s, p = { ...N.foe.parts[s] }, m0 = maxHp(); T.log('loot', { foe: N.i, pick: p.id, grade: p.g, slot: to, is_new: !D.book[p.id + p.g], hp: pct(), left: SLOTS.filter(k => k != s && !F.broken(k)).map(k => N.foe.parts[k].id) }); L = null; G.tear(G.S.foe, s, true); play.rip(); play.cheer(1.3); G.hype(.4); G.kick(.45 * shakeK, 8); stop = .1; vib(90); pop(PARTS[p.id].name + ' 확보', [innerWidth * (tall() ? .5 : .32), innerHeight * .24], 'big'); D.me.parts[to] = p; job('rip'); if (!D.book[p.id + p.g]) { D.book[p.id + p.g] = 1; toast(`도감 등록 ${bookN()} / ${R.BOOK} · 공격 +1%`); } N.hp = Math.min(maxHp(), N.hp + Math.max(0, maxHp() - m0)); save(); ui.innerHTML = ''; busy = true; setTimeout(() => { busy = false; next(); }, 1100);
 }
 
 /* ---------- 한 판 더 ---------- */
@@ -165,18 +177,19 @@ function greed() {
   dock(`<h2 class="greedt" style="font-size:44px">한 판 더?</h2><div class="ladder">${R.POT.map((m, i) => `<b class="${i == N.wins - 1 ? 'now' : i == N.wins ? 'nx' : ''}">×${m}</b>`).join('')}</div>
   <div class="box"><div class="row sp"><h3>내구도 ${Math.round(v * 100)}%</h3><div style="flex:1;max-width:190px">${bar(v, v < .4 ? '#e5341f' : '#ff6b1f')}</div></div><p><b style="font-size:19px">${N.foe.name}</b> 전투력 ${num(N.foe.power)} <span class="dim">· 나 ${num(pw())}</span></p>${revengeOn() ? `<p class="or">복수전 현상금 ${num(R.revenge(N.i, D.heat))}</p>` : ''}${N.foe.traits.map(k => `<p class="or">${R.TRAITS[k].name}: ${R.TRAITS[k].tip}</p>`).join('')}<p class="rd">지면 ${num(now * R.KEEP)}만 남습니다</p></div>
   <div class="row"><button id="take">챙긴다<small>${num(now)} 확정</small></button><button id="more" class="go">한 판 더<small>이기면 ${num(nx)} · 카드 1장</small></button></div>`);
-  on('#take', () => wipe(() => finish(true))); on('#more', cards);
+  const chose = go => T.log('greed', { go, wins: N.wins, hp: pct(), pot: now, next: nx, cards: N.cards });
+  on('#take', () => { chose(false); wipe(() => finish(true)); }); on('#more', () => { chose(true); cards(); });
 }
 // 개조 카드: 한 판 더 할 때마다 세 장 중 하나
 function cards() {
   const pool = []; while (pool.length < 3) { const c = R.deal(1)[0]; if (!pool.includes(c) && !N.cards.includes(c)) pool.push(c); }
   dock(`<h2>개조 카드 한 장</h2><p class="dim">오늘 밤 동안 계속 쌓입니다.</p><div class="cards">${pool.map((c, i) => `<button id="c${i}" style="animation-delay:${i * .07}s"><b>${R.CARDS[c].name}</b><small>${R.CARDS[c].tip}</small></button>`).join('')}</div>${N.cards.length ? `<div class="deck">${N.cards.map(c => `<span>${R.CARDS[c].name}</span>`).join('')}</div>` : ''}`); play.card();
-  pool.forEach((c, i) => on('#c' + i, () => { N.cards.push(c); play.card(); play.hit(.4); wipe(beginFight); }));
+  pool.forEach((c, i) => on('#c' + i, () => { T.log('card', { pick: c, offered: pool, wins: N.wins }); N.cards.push(c); play.card(); play.hit(.4); wipe(beginFight); }));
 }
 
 /* ---------- 정산 ---------- */
 function finish(ok, clear) {
-  const all = pot(N.wins), got = ok ? all : Math.max(60, Math.round(all * R.KEEP)); if (ok && N.wins >= 3) job('bank'); D.money += got; if (clear) D.heat++; const w = N.wins; N = null; F = null; home(); play.cash();
+  const all = pot(N.wins), got = ok ? all : Math.max(60, Math.round(all * R.KEEP)); if (ok && N.wins >= 3) job('bank'); D.money += got; if (clear) D.heat++; T.log('settle', { ok, clear: !!clear, wins: N.wins, got }); const w = N.wins; N = null; F = null; home(); play.cash();
   ui.insertAdjacentHTML('beforeend', `<div class="ask"><div class="box"><h2>${clear ? '지하 주차장 제패' : ok ? '상금을 챙겼다' : '고철이 됐다'}</h2><p>${clear ? `용광로를 쓰러뜨렸습니다. 이제 위험도 ${D.heat}입니다. 상대가 더 세지고 상금도 커집니다.` : ok ? `${w}연승으로 마무리했습니다.` : w ? `${w}연승 뒤에 쓰러져 상금의 30%만 건졌습니다. 뜯은 부품은 그대로 남습니다.` : '빈손은 면했습니다. 구경꾼들이 던진 돈을 주웠습니다.'}</p>${ok ? '' : `<p class="or">${R.FOES[D.grudge.i].name}에게 복수하면 현상금을 받습니다.</p>`}<span class="money or">+${num(got)}</span><button id="okb" class="go">확인</button></div></div>`); on('#okb', () => { $('.ask').remove(); drawHome(); }); save();
 }
 
@@ -234,7 +247,7 @@ function step(dt, raw) {
   try {
     setMute(); await say('불을 켜는 중', 15); await Promise.race([Promise.all([document.fonts.load("40px 'Black Han Sans'", '7X1234쇳밥지하투기장정비소폐차'), document.fonts.load("700 15px 'IBM Plex Sans KR'", '가')]), wait(2500)]).catch(() => { });
     const jobs = G.init(gl), msg = ['지하 주차장을 치우는 중', '정비소 문을 여는 중', '술집에 술을 채우는 중', '조명을 맞추는 중']; for (let i = 0; i < jobs.length; i++) { await say(msg[i], 30 + i * 14); jobs[i](); }
-    await say('관중을 들이는 중', 90); G.resize(innerWidth, innerHeight); G.setMe(D.me); G.setFoe(R.makeFoe(0, D.heat)); try { await G.warm(); } catch { } home(earned > 5 && away > 1 ? `자리를 비운 사이 ${num(earned)} 벌었습니다` : ''); step(.016, .016); await wait(60); requestAnimationFrame(draw3); $('#wipe').className = 'off'; setTimeout(() => { $('#boot').remove(); $('#wipe').style.transition = 'none'; $('#wipe').className = ''; $('#wipe').offsetWidth; $('#wipe').style.transition = ''; }, 400);
+    await say('관중을 들이는 중', 90); G.resize(innerWidth, innerHeight); G.setMe(D.me); G.setFoe(R.makeFoe(0, D.heat)); try { await G.warm(); } catch { } home(earned > 5 && away > 1 ? `자리를 비운 사이 ${num(earned)} 벌었습니다` : ''); step(.016, .016); await wait(60); requestAnimationFrame(draw3); T.opened({ device: coarse ? 'phone' : 'pc' }); setTimeout(askLog, 700); $('#wipe').className = 'off'; setTimeout(() => { $('#boot').remove(); $('#wipe').style.transition = 'none'; $('#wipe').className = ''; $('#wipe').offsetWidth; $('#wipe').style.transition = ''; }, 400);
   } catch (e) { console.error(e); $('#bootmsg').textContent = '3D 화면을 열지 못했습니다. 브라우저를 새로 고치거나 다른 브라우저에서 열어 주세요.'; }
 })();
 // 점검용: 주소 뒤에 #check를 붙이면 기기와 속도를 화면에 보여 준다
