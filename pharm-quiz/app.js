@@ -691,6 +691,37 @@
       return { part: part, kind: kind, q: by[id], pool: pool, id: id };
     });
   }
+  // 생약학 5지선다: 최근 3개년 시험의 유형 비율대로 80%를 채우고, 나머지 20%는 심화·그 밖의 유형(f 없음)으로 채운다
+  // f: h 생약·약용식물 / c 화합물 / g 화합물군·생합성·확인시험·작용 / b 본초 효능 / r 한약제제 / z 장부·기(氣)
+  var HERB_MIX = [['h', 6], ['c', 4], ['g', 3], ['b', 1], ['r', 1], ['z', 1]];
+  function pickHerb(part, qs, n) {
+    var pool = 'hb:' + part + ':blank:x';
+    var h = hist[pool] || { seen: [], wrong: [] };
+    var by = {}, ids = [], out = [], used = {}, concept = {}, left = {};
+    qs.forEach(function (q, i) { if (q.x) { var id = part + ':blank:' + i; by[id] = q; ids.push(id); } });
+    // 이미 푼 문항은 점수를 매기지 않아 오래전에 푼 것부터 다시 나온다
+    var prio = function (id) { return h.seen.indexOf(id) < 0 ? by[id].pri || 0 : 0; };
+    var key = function (id) { return by[id].s || by[id].c[by[id].a]; };
+    var add = function (id) { used[id] = true; concept[key(id)] = true; out.push(id); };
+    var take = function (ok, cnt) {
+      var order = pick(pool, ids.filter(function (id) { return !used[id] && !by[id].set && ok(by[id]); }), ids.length, prio);
+      var got = 0;
+      [true, false].forEach(function (distinct) { // 한 회에 같은 생약·성분이 겹치지 않게 먼저 고른다
+        order.forEach(function (id) {
+          if (got < cnt && !used[id] && !(distinct && concept[key(id)])) { add(id); got++; }
+        });
+      });
+      return got;
+    };
+    HERB_MIX.forEach(function (m) { left[m[0]] = m[1]; });
+    // 두 문항 사례: 안 풀었거나 틀린 것이 있으면 한 묶음
+    var sets = shuffle(ids.filter(function (id) { return by[id].set && (h.seen.indexOf(id) < 0 || h.wrong.indexOf(id) > -1); }));
+    if (sets.length) ids.forEach(function (id) { if (by[id].set === by[sets[0]].set) { add(id); left[by[id].f]--; } });
+    take(function (q) { return !q.f; }, Math.round(n * 0.2)); // 심화(pri가 높아 먼저) → 그 밖의 유형
+    HERB_MIX.forEach(function (m) { take(function (q) { return q.f === m[0]; }, left[m[0]]); });
+    if (out.length < n) take(function (q) { return q.f === 'h'; }, n - out.length);
+    return out.map(function (id) { return { part: part, kind: 'blank', q: by[id], pool: pool, id: id }; });
+  }
   // 약물치료학: 최근 출제 개념이 아닌 주변·다른 개념 문항. 사례 문항은 n, 5지선다는 e가 없는 것,
   // O,X는 e·과거 출제(past)·중요/개정(tag) 표시가 모두 없는 것
   function isNewConcept(q) { return q.x ? !!q.n : q.c ? !q.e : !!q.adv || !(q.e || q.past || q.tag); }
@@ -777,15 +808,11 @@
           list = list.concat(pickItems('hb:' + id + ':' + state.hbType, id, state.hbType, qs, HB_PER_PART.ox, function (q) { return !!q.adv; }));
           return;
         }
-        // 5지선다: 국시형(기출 유사) 문항만 출제 — 설명형 → 성분·확인시험 → 생약 식별 순으로 우선
-        var xs = [];
-        qs.forEach(function (q, i) { if (q.x) xs.push(id + ':blank:' + i); });
-        var pool = 'hb:' + id + ':blank:x';
-        list = list.concat(pickMix(pool, xs, HB_PER_PART.blank, function (k) { return qs[+k.split(':').pop()].pri || 0; }, function (k) { return !!qs[+k.split(':').pop()].adv; }).map(function (k) {
-          return { part: id, kind: 'blank', q: qs[+k.split(':').pop()], pool: pool, id: k };
-        }));
+        list = list.concat(pickHerb(id, qs, HB_PER_PART.blank));
       });
-      return shuffle(list);
+      // 같은 사례를 함께 쓰는 두 문항은 시험처럼 맨 뒤에 이어서 낸다
+      var pairs = list.filter(function (it) { return it.q.set; });
+      return shuffle(list.filter(function (it) { return !it.q.set; })).concat(pairs);
     }
     state.parts.forEach(function (id) {
       list = list.concat(pickItems('pharm:' + id + ':' + state.type, id, state.type, DATA[id][state.type], PER_PART[state.type], isNewConcept));
