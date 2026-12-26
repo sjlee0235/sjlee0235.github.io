@@ -22,7 +22,7 @@ window.initMock = function (dep) {
 
   function xs(pid) {
     var d = dep.data()[pid];
-    return d ? d.mcq.filter(function (q) { return q.x; }) : [];
+    return d ? d.mcq.filter(function (q) { return q.x && !q.off; }) : [];
   }
   function ready() { return PARTS.every(function (p) { return xs(p.id).length >= p.mock; }); }
   function idOf(pid, q) { return pid + ':mcq:' + q.k; }

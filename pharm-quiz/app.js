@@ -673,7 +673,9 @@
   function pickItems(pool, part, kind, qs, n, isNew) {
     // 사례 문항은 고유 키(k)로, 나머지는 순번으로 기억한다
     var by = {};
-    var ids = qs.map(function (q, i) { var id = part + ':' + kind + ':' + (q.k || i); by[id] = q; return id; });
+    // off: 출제에서 뺀 문항. 순번 기억이 밀리지 않게 데이터에는 남겨 둔다
+    var ids = qs.map(function (q, i) { var id = part + ':' + kind + ':' + (q.k || i); by[id] = q; return id; })
+      .filter(function (id) { return !by[id].off; });
     var prio = function (id) { return by[id].e ? 2 : by[id].past ? 1 : 0; };
     var h = hist[pool] || { seen: [], wrong: [] };
     // 사례(x) 문항이 있으면 안 풀었거나 틀린 것부터 60%까지 먼저 채운다
@@ -722,9 +724,9 @@
     if (out.length < n) take(function (q) { return q.f === 'h'; }, n - out.length);
     return out.map(function (id) { return { part: part, kind: 'blank', q: by[id], pool: pool, id: id }; });
   }
-  // 약물치료학: 최근 출제 개념이 아닌 주변·다른 개념 문항. 사례 문항은 n, 5지선다는 e가 없는 것,
+  // 약물치료학: 최근 출제 개념이 아닌 주변·다른 개념 문항. 사례 문항은 n, 5지선다는 e·과거 출제(past) 표시가 모두 없는 것,
   // O,X는 e·과거 출제(past)·중요/개정(tag) 표시가 모두 없는 것
-  function isNewConcept(q) { return q.x ? !!q.n : q.c ? !q.e : !!q.adv || !(q.e || q.past || q.tag); }
+  function isNewConcept(q) { return q.x ? !!q.n : q.c ? !(q.e || q.past) : !!q.adv || !(q.e || q.past || q.tag); }
   function buildQuestions() {
     if (state.subject === 'synth') return buildSynth();
     var list = [];
