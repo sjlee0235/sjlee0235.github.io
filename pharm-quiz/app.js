@@ -24,6 +24,8 @@
   var AN_COUNT = 20;
   var MB = null;       // 미생물학 데이터 { parts, topics, mcq } (면역학 포함)
   var MB_PER = 10;     // 미생물학: 파트당 1회 출제 수 (파트 데이터의 per로 덮어쓸 수 있음)
+  var PP = null;       // 병태생리학 데이터 { parts, topics, mcq }
+  var PP_PER = 10;     // 병태생리학: 선택한 범위마다 출제 수
   function mbPer(pid) { var p = mbPart(pid); return p.per || MB_PER; }
   var BC = null;       // 생화학 데이터 { topics, ox, mcq } (입장 후 필요할 때 로드)
   var BC_COUNT = { ox: 30, mcq: 20, blank: 20, struct: 20 };
@@ -40,6 +42,7 @@
   state.pcParts = state.pcParts || [];
   state.plParts = state.plParts || [];
   state.mbParts = state.mbParts || [];
+  state.ppParts = state.ppParts || [];
   state.bcParts = state.bcParts || [];
   var session = null;
 
@@ -116,7 +119,7 @@
   }
 
   // ───── 화면 전환 ─────
-  var screens = ['home', 'gate', 'subject', 'syn', 'hbparts', 'hbtype', 'bctype', 'bcparts', 'anparts', 'pcparts', 'pctype', 'plparts', 'pltype', 'mbparts', 'parts', 'type', 'quiz', 'result', 'mockcover', 'mock', 'mockresult'];
+  var screens = ['home', 'gate', 'subject', 'syn', 'hbparts', 'hbtype', 'bctype', 'bcparts', 'anparts', 'pcparts', 'pctype', 'plparts', 'pltype', 'mbparts', 'ppparts', 'parts', 'type', 'quiz', 'result', 'mockcover', 'mock', 'mockresult'];
   function show(name) {
     screens.forEach(function (s) { $('screen-' + s).hidden = s !== name; });
     document.body.classList.toggle('exam-mode', name === 'mock');
@@ -128,6 +131,7 @@
     if (name === 'hbparts') renderHbParts();
     if (name === 'hbtype') renderHbType();
     if (name === 'mbparts') renderMbParts();
+    if (name === 'ppparts') renderPpParts();
     if (name === 'bctype') renderBcType();
     if (name === 'pcparts') renderPcParts();
     if (name === 'bcparts') renderBcParts();
@@ -237,6 +241,7 @@
     if (state.subject === 'synth') hasSetting = !!state.synMode;
     if (state.subject === 'herb') hasSetting = state.hbParts.length && state.hbType;
     if (state.subject === 'micro') hasSetting = state.mbParts.length > 0;
+    if (state.subject === 'patho') hasSetting = state.ppParts.length > 0;
     if (state.subject === 'biochem') hasSetting = !!state.bcType && (state.bcType !== 'blank' || state.bcParts.length);
     if (state.subject === 'pharmaceutics') hasSetting = state.pcParts.length && state.pcType;
     if (state.subject === 'pharmacol') hasSetting = state.plParts.length && state.plType;
@@ -246,6 +251,8 @@
       ? '합성학' + (state.synMode ? ' · ' + SYN_LABEL[state.synMode] : '')
       : state.subject === 'micro'
         ? '미생물학' + (MB && state.mbParts.length ? ' · ' + mbNames(state.mbParts) : '')
+      : state.subject === 'patho'
+        ? '병태생리학' + (PP && state.ppParts.length ? ' · ' + ppNames(state.ppParts) : '')
       : state.subject === 'biochem'
         ? '생화학' + (state.bcType ? ' · ' + BC_LABEL[state.bcType] : '') + (state.bcType === 'blank' && BC && state.bcParts.length ? ' · ' + bcPartNames(state.bcParts) : '')
       : state.subject === 'analysis'
@@ -291,6 +298,8 @@
           ? { name: '약제학', loaded: !!PC, load: window.loadPharmaceutics, set: function (d) { PC = d; var ok = {}; d.parts.forEach(function (p) { ok[p.id] = true; }); state.pcParts = state.pcParts.filter(function (id) { return ok[id]; }); }, screen: 'pcparts' }
         : sub === 'micro'
           ? { name: '미생물학', loaded: !!MB, load: window.loadMicro, set: function (d) { MB = d; var ok = {}; d.parts.forEach(function (p) { ok[p.id] = true; }); state.mbParts = state.mbParts.filter(function (id) { return ok[id]; }); }, screen: 'mbparts' }
+        : sub === 'patho'
+          ? { name: '병태생리학', loaded: !!PP, load: window.loadPatho, set: function (d) { PP = d; var ok = {}; d.parts.forEach(function (p) { ok[p.id] = true; }); state.ppParts = state.ppParts.filter(function (id) { return ok[id]; }); }, screen: 'ppparts' }
         : sub === 'biochem'
           ? { name: '생화학', loaded: !!BC, load: window.loadBiochem, set: function (d) { BC = d; }, screen: 'bctype' }
           : { name: '생약학', loaded: !!HB, load: window.loadHerb, set: setHerb, screen: 'hbparts' };
@@ -448,6 +457,37 @@
     save(); renderMbParts();
   });
   $('btn-mb-next').addEventListener('click', function () { if (state.mbParts.length) startQuiz(); });
+
+  // ───── 병태생리학 범위 선택 ─────
+  function ppFind(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return { id: id, name: id, emoji: '🩺' };
+  }
+  function ppNames(ids) { return ids.map(function (id) { return ppFind(PP.parts, id).name; }).join(', '); }
+  function renderPpParts() {
+    var grid = $('pp-grid');
+    grid.innerHTML = '';
+    PP.parts.forEach(function (p) {
+      var b = document.createElement('button');
+      b.className = 'part' + (state.ppParts.indexOf(p.id) > -1 ? ' selected' : '');
+      b.innerHTML = '<span class="emoji">' + p.emoji + '</span><span class="pc-name"><span class="name">' + esc(p.name) + '</span><small>' + esc(p.desc || '') + '</small></span>';
+      b.addEventListener('click', function () {
+        var i = state.ppParts.indexOf(p.id);
+        if (i > -1) state.ppParts.splice(i, 1); else state.ppParts.push(p.id);
+        state.ppParts = PP.parts.map(function (x) { return x.id; }).filter(function (id) { return state.ppParts.indexOf(id) > -1; });
+        save(); renderPpParts();
+      });
+      grid.appendChild(b);
+    });
+    $('btn-pp-all').textContent = state.ppParts.length === PP.parts.length ? '전체 해제' : '전체 선택';
+    $('pp-summary').textContent = !state.ppParts.length ? '' : '5지선다 ' + state.ppParts.length * PP_PER + '문제 · 순서 랜덤';
+    $('btn-pp-next').disabled = state.ppParts.length === 0;
+  }
+  $('btn-pp-all').addEventListener('click', function () {
+    state.ppParts = state.ppParts.length === PP.parts.length ? [] : PP.parts.map(function (x) { return x.id; });
+    save(); renderPpParts();
+  });
+  $('btn-pp-next').addEventListener('click', function () { if (state.ppParts.length) startQuiz(); });
 
   // ───── 생화학 유형 선택 ─────
   function renderBcType() {
@@ -779,6 +819,17 @@
       });
       return shuffle(list);
     }
+    if (state.subject === 'patho') {
+      var ppq = function (id) { return PP.mcq[+id.split(':').pop()]; };
+      state.ppParts.forEach(function (pid) {
+        var pool = 'pp:' + pid, ids = [];
+        PP.mcq.forEach(function (q, i) { if (q.part === pid) ids.push('pp:' + i); });
+        list = list.concat(pickMix(pool, ids, PP_PER, function (id) { return ppq(id).pri || 0; }, function (id) { return !!ppq(id).adv; }).map(function (id) {
+          return { part: pid, kind: 'mcq', q: ppq(id), pool: pool, id: id };
+        }));
+      });
+      return shuffle(list);
+    }
     if (state.subject === 'biochem' && state.bcType === 'struct') return buildBcStruct();
     if (state.subject === 'biochem' && state.bcType === 'blank') {
       var blq = BC.blank;
@@ -928,6 +979,9 @@
     } else if (state.subject === 'micro') {
       var mt2 = mbTopic(q.topic);
       meta = '<span class="tag">' + mt2.emoji + ' ' + esc(mt2.name) + '</span>';
+    } else if (state.subject === 'patho') {
+      var pt2 = ppFind(PP.topics, q.topic);
+      meta = '<span class="tag">' + pt2.emoji + ' ' + esc(pt2.name) + '</span>';
     } else if (state.subject === 'biochem') {
       var bt = bcTopic(it.part);
       meta = '<span class="tag">' + bt.emoji + ' ' + esc(bt.name) + '</span>';
@@ -1064,6 +1118,7 @@
     var isSyn = session.items[0] && /^syn/.test(session.items[0].kind);
     var isHb = state.subject === 'herb' && !isSyn;
     var isMb = state.subject === 'micro' && !isSyn;
+    var isPp = state.subject === 'patho' && !isSyn;
     var isBc = state.subject === 'biochem' && !isSyn;
     var isPc = state.subject === 'pharmaceutics' && !isSyn;
     var isPl = state.subject === 'pharmacol' && !isSyn;
@@ -1073,6 +1128,7 @@
       : isPl ? '약물학 · ' + plNames(state.plParts) + ' · ' + PL_LABEL[state.plType]
       : isPc ? '약제학 · ' + pcNames(state.pcParts) + ' · ' + PC_LABEL[state.pcType]
       : isMb ? '미생물학 · ' + mbNames(state.mbParts)
+      : isPp ? '병태생리학 · ' + ppNames(state.ppParts)
       : isBc ? '생화학 · ' + BC_LABEL[state.bcType] + (state.bcType === 'blank' ? ' · ' + bcPartNames(state.bcParts) : '')
       : isHb ? '생약학 · ' + hbNames(state.hbParts) + ' · ' + HB_LABEL[state.hbType]
       : partNames(state.parts) + ' · ' + TYPE_LABEL[state.type];
@@ -1093,6 +1149,7 @@
       : isPl ? PL.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isPc ? PC.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isMb ? MB.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
+      : isPp ? PP.parts.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : isBc ? BC.topics.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; })
       : PARTS.filter(function (p) { return by[p.id]; }).map(function (p) { return { id: p.id, label: p.emoji + ' ' + p.name }; });
     $('breakdown').innerHTML = rowsSrc.map(function (p) {

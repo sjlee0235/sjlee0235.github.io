@@ -32,6 +32,8 @@ const IM_SRC = path.join(SRC, 'immuno.json');
 const IM_OUT = path.join(ROOT, 'data', 'vault-im.json');
 const MB_SRC = path.join(SRC, 'micro.json');
 const MB_OUT = path.join(ROOT, 'data', 'vault-mb.json');
+const PP_SRC = path.join(SRC, 'patho.json');
+const PP_OUT = path.join(ROOT, 'data', 'vault-pp.json');
 const ITER = 250000;
 
 const cmd = process.argv[2];
@@ -166,6 +168,16 @@ if (cmd === 'encrypt') {
     await seal(new TextEncoder().encode(JSON.stringify(mb)), MB_OUT, true);
     console.log('→ data/vault-mb.json 저장 완료');
   }
+  if (fs.existsSync(PP_SRC)) {
+    const pp = JSON.parse(fs.readFileSync(PP_SRC, 'utf8'));
+    const tmap = new Map(pp.topics.map((t) => [t.id, t.part]));
+    pp.mcq.forEach((q, i) => {
+      if (q.c.length !== 5 || new Set(q.c).size !== 5 || !(q.a >= 0 && q.a < 5) || !q.why || q.why.length !== 5 || !q.exp || tmap.get(q.topic) !== q.part) throw new Error(`병태생리학 5지선다 #${i} 형식 오류`);
+    });
+    for (const p of pp.parts) console.log(`병태생리학 ${p.name}: 5지선다 ${pp.mcq.filter((q) => q.part === p.id).length}`);
+    await seal(new TextEncoder().encode(JSON.stringify(pp)), PP_OUT, true);
+    console.log('→ data/vault-pp.json 저장 완료');
+  }
   if (fs.existsSync(AN_SRC)) {
     const an = JSON.parse(fs.readFileSync(AN_SRC, 'utf8'));
     const tids = new Set(an.topics.map((t) => t.id)), pids = new Set(an.parts.map((p) => p.id));
@@ -213,5 +225,9 @@ if (cmd === 'encrypt') {
   if (fs.existsSync(MB_OUT)) {
     fs.writeFileSync(MB_SRC, await open(MB_OUT));
     console.log('src-data/micro.json (미생물학)');
+  }
+  if (fs.existsSync(PP_OUT)) {
+    fs.writeFileSync(PP_SRC, await open(PP_OUT));
+    console.log('src-data/patho.json (병태생리학)');
   }
 }

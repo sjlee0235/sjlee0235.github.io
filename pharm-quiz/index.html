@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#6d5dfc">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💊</text></svg>">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="style.css?v=89">
+  <link rel="stylesheet" href="style.css?v=90">
 </head>
 <body>
   <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -112,6 +112,11 @@
         <button class="type-card subject-card" data-subject="micro">
           <span class="type-icon">🦠</span>
           <span class="type-body"><strong>미생물학</strong><small>면역 포함 4개 파트 · 5지선다</small></span>
+          <span class="go" aria-hidden="true">›</span>
+        </button>
+        <button class="type-card subject-card" data-subject="patho">
+          <span class="type-icon">🩺</span>
+          <span class="type-body"><strong>병태생리학</strong><small>5개 범위 · 5지선다</small></span>
           <span class="go" aria-hidden="true">›</span>
         </button>
         <button class="type-card subject-card" data-subject="biochem">
@@ -345,6 +350,22 @@
       </footer>
     </section>
 
+    <!-- 병태생리학 범위 선택 -->
+    <section class="screen" id="screen-ppparts" hidden>
+      <header class="step-head">
+        <span class="step">병태생리학</span>
+        <h2>범위를 골라주세요</h2>
+        <p class="muted">여러 개 선택할 수 있어요 · 범위당 5지선다 10문제</p>
+      </header>
+      <button class="btn btn-ghost btn-block select-all" id="btn-pp-all">전체 선택</button>
+      <div class="part-grid hb-grid pc-grid" id="pp-grid"></div>
+      <p class="type-summary" id="pp-summary"></p>
+      <footer class="nav">
+        <button class="btn btn-ghost" data-go="subject">이전</button>
+        <button class="btn btn-primary" id="btn-pp-next" disabled>시작</button>
+      </footer>
+    </section>
+
     <!-- 생화학 유형 선택 -->
     <section class="screen" id="screen-bctype" hidden>
       <header class="step-head">
@@ -542,11 +563,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data/parts.js?v=89"></script>
-  <script src="gate.js?v=89"></script>
-  <script src="mock.js?v=89"></script>
-  <script src="app.js?v=89"></script>
-  <script src="comments-config.js?v=89"></script>
-  <script type="module" src="comments.js?v=89"></script>
+  <script src="data/parts.js?v=90"></script>
+  <script src="gate.js?v=90"></script>
+  <script src="mock.js?v=90"></script>
+  <script src="app.js?v=90"></script>
+  <script src="comments-config.js?v=90"></script>
+  <script type="module" src="comments.js?v=90"></script>
 </body>
 </html>
