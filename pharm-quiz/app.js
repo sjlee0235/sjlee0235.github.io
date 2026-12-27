@@ -874,7 +874,7 @@
   }
 
   function startQuiz() {
-    session = { items: buildQuestions(), idx: 0, last: 0, results: [] };
+    session = { items: buildQuestions(), idx: 0, results: [] };
     show('quiz');
     renderQuestion();
   }
@@ -1044,23 +1044,21 @@
     renderNav();
   }
   function renderNav() {
-    var back = session.idx < session.last;
-    $('back-bar').hidden = !back;
-    $('btn-prev').hidden = session.idx === 0;
-    $('btn-next').hidden = !session.locked;
+    $('quiz-nav').hidden = !session.locked;
+    $('btn-prev').disabled = session.idx === 0; // 숨기면 연달아 누르다가 '다음 문제'를 누르게 된다
     $('btn-next').textContent = session.idx === session.items.length - 1 ? '결과 보기' : '다음 문제';
-    $('quiz-nav').hidden = $('btn-prev').hidden && $('btn-next').hidden;
   }
   function goTo(i) {
     session.idx = i;
-    session.last = Math.max(session.last, i); // 지금까지 나아간 문제
-    if (document.activeElement) document.activeElement.blur();
     renderQuestion();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (session.locked) session.movedAt = Date.now();
+    window.scrollTo({ top: 0, behavior: session.locked ? 'auto' : 'smooth' });
   }
+  // 버튼을 연달아 누르며 넘기던 중인지 (안 푼 문제의 보기나 '결과 보기'가 잘못 눌리지 않게)
+  function tapping() { return Date.now() - (session.movedAt || 0) < 450; }
 
   function answer(choice) {
-    if (session.locked) return;
+    if (session.locked || Date.now() < (session.holdUntil || 0)) return;
     var it = session.items[session.idx];
     session.results.push({ item: it, choice: choice, correct: choice === it.q.a });
     reveal(choice);
@@ -1101,11 +1099,13 @@
   }
 
   $('btn-next').addEventListener('click', function () {
-    if (session.idx < session.items.length - 1) goTo(session.idx + 1);
-    else finish();
+    var fast = tapping();
+    if (session.idx < session.items.length - 1) {
+      goTo(session.idx + 1);
+      if (fast && !session.locked) session.holdUntil = Date.now() + 450;
+    } else if (!fast) finish();
   });
   $('btn-prev').addEventListener('click', function () { if (session.idx > 0) goTo(session.idx - 1); });
-  $('btn-resume').addEventListener('click', function () { goTo(session.last); });
 
   $('btn-quit').addEventListener('click', function () {
     if (confirm('퀴즈를 그만두고 처음 화면으로 돌아갈까요?\n(현재 풀이 기록은 저장되지 않아요)')) show('home');
@@ -1116,8 +1116,8 @@
     if ($('screen-quiz').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
     var btns = $('answers').children;
     var k = e.key.toLowerCase();
-    if (k === 'enter' && (e.target.id === 'btn-prev' || e.target.id === 'btn-resume')) return;
-    if (k === 'arrowleft' && !e.target.closest('.struct-box')) { if (session.idx > 0) goTo(session.idx - 1); return; }
+    if (k === 'enter' && e.target.id === 'btn-prev') return;
+    if (k === 'arrowleft' && !e.target.closest('.struct-box')) { if (session.locked && session.idx > 0) goTo(session.idx - 1); return; }
     if (!session.locked) {
       var it = session.items[session.idx];
       if (it.kind === 'ox' && (k === 'o' || k === 'x')) btns[k === 'o' ? 0 : 1].click();
