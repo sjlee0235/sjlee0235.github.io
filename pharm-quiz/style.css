@@ -229,6 +229,8 @@ button { font: inherit; color: inherit; }
 .type-summary { text-align: center; color: var(--muted); font-size: 14px; margin: 16px 0 0; min-height: 22px; }
 
 /* 퀴즈 */
+.quiz-nav { margin-top: 14px; }
+.back-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 14px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .quiz-top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
 .progress { flex: 1; height: 10px; background: var(--primary-soft); border-radius: 999px; overflow: hidden; }
 .progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 999px; transition: width 0.35s ease; }

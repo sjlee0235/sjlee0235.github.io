@@ -874,7 +874,7 @@
   }
 
   function startQuiz() {
-    session = { items: buildQuestions(), idx: 0, results: [] };
+    session = { items: buildQuestions(), idx: 0, last: 0, results: [] };
     show('quiz');
     renderQuestion();
   }
@@ -959,7 +959,7 @@
     var q = it.q;
     var total = session.items.length;
     $('q-counter').textContent = (session.idx + 1) + ' / ' + total;
-    $('progress-bar').style.width = (session.idx / total * 100) + '%';
+    $('progress-bar').style.width = (session.results.length / total * 100) + '%';
 
     var syn = it.kind === 'syn-name' || it.kind === 'syn-struct';
     var meta;
@@ -1016,7 +1016,7 @@
         b.className = 'ans struct';
         b.setAttribute('aria-label', (i + 1) + '번 구조');
         b.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="svg">' + o.svg + '</span>';
-        b.addEventListener('click', function () { answer(i, b); });
+        b.addEventListener('click', function () { answer(i); });
         box.appendChild(b);
       });
     } else if (it.kind === 'ox') {
@@ -1025,7 +1025,7 @@
         b.className = 'ans ' + o[2];
         b.textContent = o[0];
         b.setAttribute('aria-label', o[0]);
-        b.addEventListener('click', function () { answer(o[1], b); });
+        b.addEventListener('click', function () { answer(o[1]); });
         box.appendChild(b);
       });
     } else {
@@ -1033,16 +1033,44 @@
         var b = document.createElement('button');
         b.className = 'ans';
         b.innerHTML = '<span class="num">' + (i + 1) + '</span><span>' + (it.kind === 'blank' && !q.x ? blankOpt(text) : esc(text)) + '</span>';
-        b.addEventListener('click', function () { answer(i, b); });
+        b.addEventListener('click', function () { answer(i); });
         box.appendChild(b);
       });
     }
     $('feedback').hidden = true;
     session.locked = false;
+    var done = session.results[session.idx]; // 이미 푼 문제면 고른 답과 해설을 다시 보여 준다
+    if (done) reveal(done.choice);
+    renderNav();
+  }
+  function renderNav() {
+    var back = session.idx < session.last;
+    $('back-bar').hidden = !back;
+    $('btn-prev').hidden = session.idx === 0;
+    $('btn-next').hidden = !session.locked;
+    $('btn-next').textContent = session.idx === session.items.length - 1 ? '결과 보기' : '다음 문제';
+    $('quiz-nav').hidden = $('btn-prev').hidden && $('btn-next').hidden;
+  }
+  function goTo(i) {
+    session.idx = i;
+    session.last = Math.max(session.last, i); // 지금까지 나아간 문제
+    if (document.activeElement) document.activeElement.blur();
+    renderQuestion();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function answer(choice, btn) {
+  function answer(choice) {
     if (session.locked) return;
+    var it = session.items[session.idx];
+    session.results.push({ item: it, choice: choice, correct: choice === it.q.a });
+    reveal(choice);
+    renderNav();
+    $('progress-bar').style.width = (session.results.length / session.items.length * 100) + '%';
+    $('feedback').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // 채점 표시와 해설
+  function reveal(choice) {
     session.locked = true;
     var it = session.items[session.idx];
     var q = it.q;
@@ -1051,6 +1079,7 @@
     btns.forEach(function (b) { b.disabled = true; });
 
     var correctIdx = it.kind === 'ox' ? (q.a ? 0 : 1) : q.a;
+    var btn = btns[it.kind === 'ox' ? (choice ? 0 : 1) : choice];
     btns[correctIdx].classList.add('correct');
     if (!correct) btn.classList.add('wrong');
     btns.forEach(function (b, i) { if (i !== correctIdx && b !== btn) b.classList.add('dim'); });
@@ -1068,33 +1097,27 @@
     $('exp-detail').hidden = !q.detail;
     $('exp-detail').textContent = q.detail || '';
     $('exp-adv').hidden = !(q.adv || q.n);
-    $('btn-next').textContent = session.idx === session.items.length - 1 ? '결과 보기' : '다음 문제';
     $('feedback').hidden = false;
-
-    session.results.push({ item: it, choice: choice, correct: correct });
-    $('progress-bar').style.width = ((session.idx + 1) / session.items.length * 100) + '%';
-    $('feedback').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   $('btn-next').addEventListener('click', function () {
-    if (session.idx < session.items.length - 1) {
-      session.idx++;
-      renderQuestion();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      finish();
-    }
+    if (session.idx < session.items.length - 1) goTo(session.idx + 1);
+    else finish();
   });
+  $('btn-prev').addEventListener('click', function () { if (session.idx > 0) goTo(session.idx - 1); });
+  $('btn-resume').addEventListener('click', function () { goTo(session.last); });
 
   $('btn-quit').addEventListener('click', function () {
     if (confirm('퀴즈를 그만두고 처음 화면으로 돌아갈까요?\n(현재 풀이 기록은 저장되지 않아요)')) show('home');
   });
 
-  // 키보드: O/X, 1~5, Enter
+  // 키보드: O/X, 1~5, Enter, ←(이전 문제)
   document.addEventListener('keydown', function (e) {
     if ($('screen-quiz').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
     var btns = $('answers').children;
     var k = e.key.toLowerCase();
+    if (k === 'enter' && (e.target.id === 'btn-prev' || e.target.id === 'btn-resume')) return;
+    if (k === 'arrowleft' && !e.target.closest('.struct-box')) { if (session.idx > 0) goTo(session.idx - 1); return; }
     if (!session.locked) {
       var it = session.items[session.idx];
       if (it.kind === 'ox' && (k === 'o' || k === 'x')) btns[k === 'o' ? 0 : 1].click();
