@@ -6,7 +6,7 @@
  */
 window.initMock = function (dep) {
   'use strict';
-  var $ = dep.$, esc = dep.esc, PARTS = dep.PARTS;
+  var $ = dep.$, esc = dep.esc, PARTS = dep.PARTS.filter(function (p) { return p.mock; });
   var KEY = 'pharmquiz-mock';
   var C = ['①', '②', '③', '④', '⑤'];
   // 파트별 두 문제짜리 사례 수 (실제 시험의 구성에 맞춤)
