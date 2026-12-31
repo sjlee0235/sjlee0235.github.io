@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#6d5dfc">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💊</text></svg>">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="style.css?v=96">
+  <link rel="stylesheet" href="style.css?v=97">
 </head>
 <body>
   <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -117,6 +117,11 @@
         <button class="type-card subject-card" data-subject="patho">
           <span class="type-icon">🩺</span>
           <span class="type-body"><strong>병태생리학</strong><small>5개 범위 · 5지선다</small></span>
+          <span class="go" aria-hidden="true">›</span>
+        </button>
+        <button class="type-card subject-card" data-subject="social">
+          <span class="type-icon">🏛️</span>
+          <span class="type-body"><strong>사회약학</strong><small>5개 범위 · 5지선다</small></span>
           <span class="go" aria-hidden="true">›</span>
         </button>
         <button class="type-card subject-card" data-subject="biochem">
@@ -366,6 +371,22 @@
       </footer>
     </section>
 
+    <!-- 사회약학 범위 선택 -->
+    <section class="screen" id="screen-soparts" hidden>
+      <header class="step-head">
+        <span class="step">사회약학</span>
+        <h2>범위를 골라주세요</h2>
+        <p class="muted">여러 개 선택할 수 있어요 · 범위당 5지선다 10문제</p>
+      </header>
+      <button class="btn btn-ghost btn-block select-all" id="btn-so-all">전체 선택</button>
+      <div class="part-grid hb-grid pc-grid" id="so-grid"></div>
+      <p class="type-summary" id="so-summary"></p>
+      <footer class="nav">
+        <button class="btn btn-ghost" data-go="subject">이전</button>
+        <button class="btn btn-primary" id="btn-so-next" disabled>시작</button>
+      </footer>
+    </section>
+
     <!-- 생화학 유형 선택 -->
     <section class="screen" id="screen-bctype" hidden>
       <header class="step-head">
@@ -458,6 +479,7 @@
         <div class="q-meta" id="q-meta"></div>
         <p class="q-text" id="q-text"></p>
         <pre class="q-box" id="q-box" hidden></pre>
+        <div class="q-data" id="q-data" hidden></div>
         <div class="struct-box" id="q-struct" hidden></div>
         <div class="answers" id="answers"></div>
       </article>
@@ -566,11 +588,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data/parts.js?v=96"></script>
-  <script src="gate.js?v=96"></script>
-  <script src="mock.js?v=96"></script>
-  <script src="app.js?v=96"></script>
-  <script src="comments-config.js?v=96"></script>
-  <script type="module" src="comments.js?v=96"></script>
+  <script src="data/parts.js?v=97"></script>
+  <script src="gate.js?v=97"></script>
+  <script src="mock.js?v=97"></script>
+  <script src="app.js?v=97"></script>
+  <script src="comments-config.js?v=97"></script>
+  <script type="module" src="comments.js?v=97"></script>
 </body>
 </html>

@@ -8,16 +8,17 @@
 (function () {
   'use strict';
 
-  var VAULT_URL = 'data/vault.json?v=96';
-  var SYN_URL = 'data/vault-syn.json?v=96'; // 합성학 (구조식 이미지 포함, gzip 압축 후 암호화)
-  var HERB_URL = 'data/vault-herb.json?v=96'; // 생약학 (gzip 압축 후 암호화)
-  var BIO_URL = 'data/vault-bio.json?v=96'; // 생화학 (gzip 압축 후 암호화)
-  var PC_URL = 'data/vault-pc.json?v=96'; // 약제학 (gzip 압축 후 암호화)
-  var AN_URL = 'data/vault-an.json?v=96'; // 분석학 (gzip 압축 후 암호화)
-  var PL_URL = 'data/vault-pl.json?v=96'; // 약물학 (gzip 압축 후 암호화)
-  var IM_URL = 'data/vault-im.json?v=96'; // 면역학 (미생물학 파트로 통합, 데이터 보존용)
-  var MB_URL = 'data/vault-mb.json?v=96'; // 미생물학 (gzip 압축 후 암호화)
-  var PP_URL = 'data/vault-pp.json?v=96'; // 병태생리학 (gzip 압축 후 암호화)
+  var VAULT_URL = 'data/vault.json?v=97';
+  var SYN_URL = 'data/vault-syn.json?v=97'; // 합성학 (구조식 이미지 포함, gzip 압축 후 암호화)
+  var HERB_URL = 'data/vault-herb.json?v=97'; // 생약학 (gzip 압축 후 암호화)
+  var BIO_URL = 'data/vault-bio.json?v=97'; // 생화학 (gzip 압축 후 암호화)
+  var PC_URL = 'data/vault-pc.json?v=97'; // 약제학 (gzip 압축 후 암호화)
+  var AN_URL = 'data/vault-an.json?v=97'; // 분석학 (gzip 압축 후 암호화)
+  var PL_URL = 'data/vault-pl.json?v=97'; // 약물학 (gzip 압축 후 암호화)
+  var IM_URL = 'data/vault-im.json?v=97'; // 면역학 (미생물학 파트로 통합, 데이터 보존용)
+  var MB_URL = 'data/vault-mb.json?v=97'; // 미생물학 (gzip 압축 후 암호화)
+  var PP_URL = 'data/vault-pp.json?v=97'; // 병태생리학 (gzip 압축 후 암호화)
+  var SO_URL = 'data/vault-so.json?v=97'; // 사회약학 (gzip 압축 후 암호화)
   var currentCode = null;
   var CODE_KEY = 'pharmquiz-code';
   // 조회수: 페이지를 열 때마다 1씩 증가 (같은 사람이 3번 열면 +3)
@@ -90,6 +91,7 @@
   window.loadImmuno = function () { return loadExtra(IM_URL); };
   window.loadMicro = function () { return loadExtra(MB_URL); };
   window.loadPatho = function () { return loadExtra(PP_URL); };
+  window.loadSocial = function () { return loadExtra(SO_URL); };
 
   function enter(data) {
     window.QUIZ_DATA = data;
